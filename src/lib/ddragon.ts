@@ -57,6 +57,8 @@ const CHAMPION_NAME_ALIASES: Record<string, string> = {
   "rek'sai": "RekSai",
   velkoz: "Velkoz",
   "vel'koz": "Velkoz",
+  fiddlesticks: "FiddleSticks",
+  fiddlestick: "FiddleSticks",
 };
 
 export function setDdragonVersion(version: string, cdnBase?: string) {
@@ -119,7 +121,12 @@ export function championIconUrl(championIdOrName: string | number) {
     if (!name) return "";
     return `${cachedCdn}/img/champion/${name}.png`;
   }
-  return `${cachedCdn}/img/champion/${championIdOrName}.png`;
+  // Resolve display / Match-V5 names (e.g. "Fiddlesticks") to DDragon ids ("FiddleSticks").
+  const resolved =
+    championNameFromId(championIdFromName(championIdOrName) ?? 0) ??
+    String(championIdOrName).trim();
+  if (!resolved || resolved === "—") return "";
+  return `${cachedCdn}/img/champion/${resolved}.png`;
 }
 
 export function itemIconUrl(itemId: number | string) {

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import {
   championIconUrl,
   itemIconUrl,
@@ -12,6 +13,7 @@ import {
 import { formatCompact } from "../lib/championTier";
 import { queueLabel } from "../lib/queueNames";
 import type { SummonerInfo } from "../lib/types";
+import type { UrbanBadgeAward } from "../lib/urbanApi";
 import type { MatchParticipant, MatchSummary } from "./MatchHistoryPanel";
 import { GameTooltip } from "./GameTooltip";
 import { ROLE_ICONS } from "./TeamPlayerCell";
@@ -52,6 +54,64 @@ function TipIcon({
   );
   if (!tip) return img;
   return <GameTooltip content={tip}>{img}</GameTooltip>;
+}
+
+const BADGE_MAX_PCT = 0.32;
+
+function MatchRowBadges({ badges }: { badges: UrbanBadgeAward[] }) {
+  const clipRef = useRef<HTMLSpanElement>(null);
+  const trackRef = useRef<HTMLSpanElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+
+  useEffect(() => {
+    const clip = clipRef.current;
+    const track = trackRef.current;
+    if (!clip || !track) return;
+
+    const measure = () => {
+      const parent = clip.parentElement;
+      if (!parent) return;
+      // Cap layout width to the percentage — not just paint — so flex
+      // wrapping / row snap ignore the clipped chips.
+      const cap = parent.clientWidth * BADGE_MAX_PCT;
+      const content = track.scrollWidth;
+      const used = Math.min(content, cap);
+      clip.style.width = `${Math.max(0, used)}px`;
+      setOverflowing(content > cap + 1);
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(clip.parentElement ?? clip);
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, [badges]);
+
+  return (
+    <span
+      ref={clipRef}
+      className={`match-row-badges${overflowing ? " is-overflowing" : ""}`}
+      aria-label="Badges"
+    >
+      <span ref={trackRef} className="match-row-badges-track">
+        {badges.map((b) => (
+          <GameTooltip
+            key={`${b.matchId}-${b.key}`}
+            content={{
+              title: b.title,
+              body: b.description || undefined,
+            }}
+          >
+            <span
+              className={`match-badge-chip ${b.polarity === "negative" ? "is-neg" : "is-pos"}`}
+            >
+              {b.title}
+            </span>
+          </GameTooltip>
+        ))}
+      </span>
+    </span>
+  );
 }
 
 function TeamColumn({
@@ -212,9 +272,10 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
             )}
           </div>
 
-          <div className="match-row-stack">
+          <div className="match-row-stack match-row-runes">
             {keystone ? (
               <TipIcon
+                className="match-row-rune"
                 src={keystone}
                 tip={runeTip(match.keystoneId)}
                 size={22}
@@ -224,6 +285,7 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
             )}
             {secondary ? (
               <TipIcon
+                className="match-row-rune"
                 src={secondary}
                 tip={runeTip(match.secondaryStyleId)}
                 size={22}
@@ -303,23 +365,7 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
             {match.ccScore != null ? `${match.ccScore} CC` : "— CC"}
           </span>
           {(match.badges?.length ?? 0) > 0 && (
-            <span className="match-row-badges" aria-label="Badges">
-              {match.badges!.map((b) => (
-                <GameTooltip
-                  key={`${b.matchId}-${b.key}`}
-                  content={{
-                    title: b.title,
-                    body: b.description || undefined,
-                  }}
-                >
-                  <span
-                    className={`match-badge-chip ${b.polarity === "negative" ? "is-neg" : "is-pos"}`}
-                  >
-                    {b.title}
-                  </span>
-                </GameTooltip>
-              ))}
-            </span>
+            <MatchRowBadges badges={match.badges!} />
           )}
         </div>
       </div>

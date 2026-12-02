@@ -132,21 +132,39 @@ function parsePerks(me: Record<string, unknown> | undefined): {
   return { keystoneId, secondaryStyleId };
 }
 
-/** Unfinished role-quest tracker items are in 1200–1299 and destroyed on completion. */
+/**
+ * In-progress role-quest trackers (CDragon). Completed games put a reward /
+ * boots / Unleashed TP in `roleBoundItem` — many rewards are still 12xx, so
+ * a blanket 1200–1299 check wrongly marks them incomplete.
+ */
+const ROLE_QUEST_IN_PROGRESS_IDS = new Set([
+  1090, // Quest: Top
+  1091, // Quest: Mid
+  1092, // Quest: Bot
+  1093, // Quest: Support
+  1094, // Quest: Jungle
+  1200, // Top Lane Quest
+  1201, // Mid Lane Quest
+  1202, // Bot Lane Quest
+  1203, // Support Quest
+  1204, // Jungle Quest
+  1222, // Top Lane Quest (alt)
+]);
+
 function isRoleQuestComplete(
   me: Record<string, unknown> | undefined,
-  role: string,
+  _role: string,
 ): boolean {
   if (!me) return false;
-  if (role === "SUPPORT") {
-    const challenges = me.challenges as
-      | { completeSupportQuestInTime?: number }
-      | undefined;
-    return Number(challenges?.completeSupportQuestInTime ?? 0) > 0;
-  }
+  const challenges = me.challenges as
+    | { completeSupportQuestInTime?: number }
+    | undefined;
+  if (Number(challenges?.completeSupportQuestInTime ?? 0) > 0) return true;
+
   const item = Number(me.roleBoundItem ?? 0);
   if (item <= 0) return false;
-  if (item >= 1200 && item < 1300) return false;
+  if (ROLE_QUEST_IN_PROGRESS_IDS.has(item)) return false;
+  // Reward item, boots in role slot, Unleashed Teleport, etc.
   return true;
 }
 
