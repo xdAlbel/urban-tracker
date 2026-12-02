@@ -1,0 +1,77 @@
+import type { LucideIcon } from "lucide-react";
+import { Gamepad2, Settings2 } from "lucide-react";
+import type { NavId, SummonerInfo } from "../lib/types";
+import { PlayerCard } from "./PlayerCard";
+
+type Props = {
+  nav: NavId;
+  onNav: (id: NavId) => void;
+  patch: string | null;
+  connected: boolean;
+  phase: string;
+  inGame: boolean;
+  lobbyMemberCount: number;
+  summoner: SummonerInfo | null;
+  onOpenProfile?: () => void;
+};
+
+const ITEMS: { id: NavId; label: string; icon: LucideIcon }[] = [
+  { id: "session", label: "Session", icon: Gamepad2 },
+  { id: "settings", label: "Settings", icon: Settings2 },
+];
+
+export function Sidebar({
+  nav,
+  onNav,
+  patch,
+  connected,
+  phase,
+  inGame,
+  lobbyMemberCount,
+  summoner,
+  onOpenProfile,
+}: Props) {
+  return (
+    <aside className="sidebar" aria-label="Main navigation">
+      <div className="sidebar-top">
+        {patch && (
+          <div className="sidebar-patch">
+            <span className="sidebar-patch-full">Patch {patch}</span>
+          </div>
+        )}
+        <nav className="sidebar-nav">
+          {ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={nav === item.id ? "active" : ""}
+                onClick={(e) => {
+                  onNav(item.id);
+                  // Drop focus so the rail collapses on mouse leave (not stuck open)
+                  (e.currentTarget as HTMLButtonElement).blur();
+                }}
+                title={item.label}
+                aria-label={item.label}
+              >
+                <span className="nav-icon">
+                  <Icon size={20} strokeWidth={1.75} absoluteStrokeWidth />
+                </span>
+                <span className="nav-label">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+      <PlayerCard
+        connected={connected}
+        phase={phase}
+        inGame={inGame}
+        lobbyMemberCount={lobbyMemberCount}
+        summoner={summoner}
+        onOpenProfile={onOpenProfile}
+      />
+    </aside>
+  );
+}

@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  championSplashUrl,
+  pickMostPlayedChampion,
+  profileIconUrl,
+} from "../lib/ddragon";
+import { api } from "../lib/tauri";
+import type { SummonerInfo } from "../lib/types";
+import { hasSummonerIdentity, mergeSummoner, summonerRiotId } from "../lib/types";
+import { BadgesTab } from "./BadgesTab";
+import { ChampionsTab } from "./ChampionsTab";
+import { MasteryTab } from "./MasteryTab";
+import {
+  MatchHistoryPanel,
+  type MatchSummary,
+} from "./MatchHistoryPanel";
+
+type Props = {
+  summoner: SummonerInfo | null;
+  /** When true, identity.puuid is Riot Match-V5 (clicked player), not LCU. */
+  trustPuuid?: boolean;
+  onSelectPlayer?: (player: SummonerInfo) => void;
+};
+
+type ProfileTab = "history" | "champions" | "mastery" | "badges" | "tips";
+
+const TABS: { id: ProfileTab; label: string }[] = [
+  { id: "history", label: "History" },
+  { id: "champions", label: "Champions" },
+  { id: "mastery", label: "Mastery" },
+  { id: "badges", label: "Badges" },
+  { id: "tips", label: "Tips" },
+];
+
+function playerKey(summoner: SummonerInfo | null, trustPuuid: boolean): string {
+  if (trustPuuid && summoner?.puuid?.trim()) {
+    return `puuid:${summoner.puuid.trim()}`;
+  }
+  const riot = summonerRiotId(summoner);
+  if (riot) return `riot:${riot.gameName}#${riot.tagLine}`;
+  return `puuid:${summoner?.puuid?.trim() ?? ""}`;
+}
+
+function Placeholder({ label }: { label: string }) {
+  return (
+    <div className="profile-tab-placeholder">
+      <p className="muted">{label} — coming soon.</p>
+    </div>
+  );
+}
+
+export function ProfilePage({
+  summoner,
+  trustPuuid = false,
+  onSelectPlayer,
+}: Props) {
+  const summonerKey = playerKey(summoner, trustPuuid);
+  const [tab, setTab] = useState<ProfileTab>("history");
+  const [splashUrl, setSplashUrl] = useState<string | null>(null);
+  const [matches, setMatches] = useState<MatchSummary[]>([]);
+  const [matchesLoading, setMatchesLoading] = useState(true);
+  const [masteryVisited, setMasteryVisited] = useState(false);
+  const [historyEpoch, setHistoryEpoch] = useState(0);
+  const [profileIdentity, setProfileIdentity] = useState<SummonerInfo | null>(
+    summoner,
+  );
+  const [identityKey, setIdentityKey] = useState(summonerKey);
+
+  if (summonerKey !== identityKey) {
+    setIdentityKey(summonerKey);
+    setProfileIdentity(summoner);
+    setMatches([]);
+    setMatchesLoading(true);
+    setSplashUrl(null);
+    setMasteryVisited(false);
+    setHistoryEpoch(0);
+    setTab("history");
+  }
+
+  const riotId = summonerRiotId(profileIdentity);
+  const iconId = profileIdentity?.profileIconId ?? 29;
+  const src = profileIconUrl(iconId);
+  const level = profileIdentity?.summonerLevel;
+
+  const onMatchesLoaded = useCallback((next: MatchSummary[]) => {
+    setMatches(next);
+    setMatchesLoading(false);
+    const champ = pickMostPlayedChampion(next.map((m) => m.champion));
+    setSplashUrl(champ ? championSplashUrl(champ) : null);
+    if (next.some((m) => Array.isArray(m.badges)) || next.length === 0) {
+      setHistoryEpoch((n) => n + 1);
+    }
+  }, []);
+
+  const onIdentityResolved = useCallback(
+    (partial: SummonerInfo) => {
+      setProfileIdentity((prev) => {
+        if (!trustPuuid) {
+          const { puuid: _drop, ...rest } = partial;
+          return mergeSummoner(prev, rest);
+        }
+        return mergeSummoner(prev, partial);
+      });
+    },
+    [trustPuuid],
+  );
+
+  // Clicked players only: Account-V1 + Summoner-V4 (LCU puuid is not Riot API-safe)
+  useEffect(() => {
+    const puuid = summoner?.puuid?.trim() ?? "";
+    if (!trustPuuid || !puuid) return;
+    let cancelled = false;
+
+    async function enrich() {
+      const patch: SummonerInfo = { puuid };
+      try {
+        const account = (await api.riotAccountByPuuid(puuid)) as Record<
+          string,
+          unknown
+        >;
+        if (cancelled) return;
+        const gameName = String(account.gameName ?? "").trim();
+        const tagLine = String(account.tagLine ?? "").trim();
+        if (gameName) patch.gameName = gameName;
+        if (tagLine) patch.tagLine = tagLine;
+        if (gameName && tagLine) patch.displayName = `${gameName}#${tagLine}`;
+      } catch {
+        /* Match-V5 harvest may still fill #tag */
+      }
+      try {
+        const raw = (await api.riotSummonerByPuuid(puuid)) as Record<
+          string,
+          unknown
+        >;
+        if (cancelled) return;
+        const profileIconId = Number(raw.profileIconId ?? 0);
+        const summonerLevel = Number(raw.summonerLevel ?? 0);
+        if (Number.isFinite(profileIconId) && profileIconId > 0) {
+          patch.profileIconId = profileIconId;
+        }
+        if (Number.isFinite(summonerLevel) && summonerLevel > 0) {
+          patch.summonerLevel = summonerLevel;
+        }
+      } catch {
+        /* keep match icon */
+      }
+      if (!cancelled) setProfileIdentity((prev) => mergeSummoner(prev, patch));
+    }
+
+    void enrich();
+    return () => {
+      cancelled = true;
+    };
+  }, [summoner?.puuid, trustPuuid]);
+
+  useEffect(() => {
+    if (tab === "mastery") setMasteryVisited(true);
+  }, [tab]);
+
+  if (!hasSummonerIdentity(summoner)) {
+    return (
+      <section className="panel">
+        <h2>Profile</h2>
+        <p className="muted">Connect to the League Client to view your profile.</p>
+      </section>
+    );
+  }
+
+  return (
+    <div className="profile-page">
+      <section className={`profile-header${splashUrl ? " has-splash" : ""}`}>
+        {splashUrl && (
+          <div
+            className="profile-header-splash"
+            style={{ backgroundImage: `url(${splashUrl})` }}
+            aria-hidden
+          />
+        )}
+        <div className="profile-header-fade" aria-hidden />
+        <div className="profile-header-content">
+          <div className="profile-avatar-wrap">
+            {src ? (
+              <img className="profile-header-avatar" src={src} alt="" />
+            ) : (
+              <div className="profile-header-avatar placeholder" />
+            )}
+            {level != null && level > 0 && (
+              <span className="profile-level-badge">{level}</span>
+            )}
+          </div>
+          <div className="profile-header-meta">
+            <div className="profile-riot-id">
+              <span className="profile-game-name">
+                {riotId?.gameName ??
+                  profileIdentity?.displayName ??
+                  "Summoner"}
+              </span>
+              {riotId?.tagLine && (
+                <span className="profile-tag-line">#{riotId.tagLine}</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <nav className="profile-tabs" aria-label="Profile sections">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={tab === t.id ? "active" : ""}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="profile-tab-body">
+        <div className={tab === "history" ? undefined : "profile-tab-hidden"}>
+          <MatchHistoryPanel
+            identity={profileIdentity}
+            trustPuuid={trustPuuid}
+            title=""
+            hideLookupForm
+            onMatchesLoaded={onMatchesLoaded}
+            onIdentityResolved={onIdentityResolved}
+            onSelectPlayer={onSelectPlayer}
+          />
+        </div>
+        <div className={tab === "champions" ? undefined : "profile-tab-hidden"}>
+          <ChampionsTab matches={matches} loading={matchesLoading} />
+        </div>
+        {masteryVisited && (
+          <div className={tab === "mastery" ? undefined : "profile-tab-hidden"}>
+            <MasteryTab identity={profileIdentity} trustPuuid={trustPuuid} />
+          </div>
+        )}
+        <div className={tab === "badges" ? undefined : "profile-tab-hidden"}>
+          <BadgesTab identity={profileIdentity} refreshKey={historyEpoch} />
+        </div>
+        {tab === "tips" && <Placeholder label="Tips" />}
+      </div>
+    </div>
+  );
+}

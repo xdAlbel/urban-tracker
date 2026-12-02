@@ -1,0 +1,333 @@
+import {
+  championIconUrl,
+  itemIconUrl,
+  itemTip,
+  roleQuestIconUrl,
+  roleQuestTip,
+  runeIconUrl,
+  runeTip,
+  spellIconUrl,
+  spellTip,
+} from "../lib/ddragon";
+import { formatCompact } from "../lib/championTier";
+import { queueLabel } from "../lib/queueNames";
+import type { SummonerInfo } from "../lib/types";
+import type { MatchParticipant, MatchSummary } from "./MatchHistoryPanel";
+import { GameTooltip } from "./GameTooltip";
+import { ROLE_ICONS } from "./TeamPlayerCell";
+
+type Props = {
+  match: MatchSummary;
+  onSelectPlayer?: (player: SummonerInfo) => void;
+};
+
+function formatDuration(seconds?: number): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return "—";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function TipIcon({
+  src,
+  tip,
+  className,
+  size,
+  alt = "",
+}: {
+  src: string;
+  tip: { title: string; body?: string } | null;
+  className?: string;
+  size: number;
+  alt?: string;
+}) {
+  const img = (
+    <img
+      className={className}
+      src={src}
+      alt={alt || tip?.title || ""}
+      width={size}
+      height={size}
+    />
+  );
+  if (!tip) return img;
+  return <GameTooltip content={tip}>{img}</GameTooltip>;
+}
+
+function TeamColumn({
+  players,
+  onSelectPlayer,
+}: {
+  players: MatchParticipant[];
+  onSelectPlayer?: (player: SummonerInfo) => void;
+}) {
+  return (
+    <ul className="match-row-team">
+      {players.map((p) => {
+        const riotLabel =
+          p.gameName && p.tagLine ? `${p.gameName}#${p.tagLine}` : p.name;
+        const canOpen =
+          !p.isMe &&
+          Boolean(onSelectPlayer) &&
+          Boolean(
+            (p.gameName && p.tagLine) || p.puuid?.trim(),
+          );
+
+        return (
+          <li
+            key={p.puuid || `${p.championName}-${p.name}`}
+            className={p.isMe ? "is-me" : ""}
+          >
+            {championIconUrl(p.championName) ? (
+              <img
+                className="match-row-team-champ"
+                src={championIconUrl(p.championName)}
+                alt=""
+                width={18}
+                height={18}
+              />
+            ) : (
+              <span className="match-row-team-champ empty" />
+            )}
+            {canOpen ? (
+              <button
+                type="button"
+                className="match-row-team-name is-link"
+                title={riotLabel}
+                onClick={() =>
+                  onSelectPlayer?.({
+                    gameName: p.gameName,
+                    tagLine: p.tagLine,
+                    puuid: p.puuid || undefined,
+                    displayName:
+                      p.gameName && p.tagLine
+                        ? `${p.gameName}#${p.tagLine}`
+                        : p.name,
+                    profileIconId: p.profileIconId,
+                  })
+                }
+              >
+                {p.name}
+              </button>
+            ) : (
+              <span className="match-row-team-name" title={riotLabel}>
+                {p.name}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function MatchRow({ match, onSelectPlayer }: Props) {
+  const roleIcon = match.role ? ROLE_ICONS[match.role] : undefined;
+  const items = match.items ?? Array.from({ length: 7 }, () => 0);
+  const kdaRatio =
+    match.kills != null && match.deaths != null && match.assists != null
+      ? (
+          (match.kills + match.assists) /
+          Math.max(match.deaths, 1)
+        ).toFixed(1)
+      : null;
+
+  const gpm =
+    match.goldEarned != null &&
+    match.gameDuration != null &&
+    match.gameDuration > 0
+      ? Math.round(match.goldEarned / (match.gameDuration / 60))
+      : null;
+
+  const myTeamId = match.teamId;
+  const allies =
+    match.participants?.filter((p) => p.teamId === myTeamId).slice(0, 5) ?? [];
+  const enemies =
+    match.participants?.filter((p) => p.teamId !== myTeamId).slice(0, 5) ?? [];
+
+  const spell1 = match.spell1Id != null ? spellIconUrl(match.spell1Id) : "";
+  const spell2 = match.spell2Id != null ? spellIconUrl(match.spell2Id) : "";
+  const keystone =
+    match.keystoneId != null ? runeIconUrl(match.keystoneId) : "";
+  const secondary =
+    match.secondaryStyleId != null
+      ? runeIconUrl(match.secondaryStyleId)
+      : "";
+
+  const questSrc = match.role
+    ? roleQuestIconUrl(match.role, Boolean(match.roleQuestComplete))
+    : "";
+  const questTip = roleQuestTip(
+    match.role,
+    Boolean(match.roleQuestComplete),
+  );
+
+  const resultClass =
+    match.win == null ? "" : match.win ? "is-win" : "is-loss";
+
+  return (
+    <article className={`match-row ${resultClass}`}>
+      <div className="match-row-main">
+        <div className="match-row-top">
+          <div className="match-row-champ-wrap">
+            {championIconUrl(match.champion ?? "") ? (
+              <img
+                className="match-row-champ"
+                src={championIconUrl(match.champion ?? "")}
+                alt={match.champion}
+                width={64}
+                height={64}
+              />
+            ) : (
+              <div className="match-row-champ empty" />
+            )}
+            {match.champLevel != null && match.champLevel > 0 && (
+              <span className="match-row-level" title={`Level ${match.champLevel}`}>
+                {match.champLevel}
+              </span>
+            )}
+            {roleIcon && (
+              <img className="match-row-role" src={roleIcon} alt={match.role} />
+            )}
+          </div>
+
+          <div className="match-row-stack">
+            {spell1 ? (
+              <TipIcon
+                src={spell1}
+                tip={spellTip(match.spell1Id)}
+                size={22}
+              />
+            ) : (
+              <span className="match-row-slot" />
+            )}
+            {spell2 ? (
+              <TipIcon
+                src={spell2}
+                tip={spellTip(match.spell2Id)}
+                size={22}
+              />
+            ) : (
+              <span className="match-row-slot" />
+            )}
+          </div>
+
+          <div className="match-row-stack">
+            {keystone ? (
+              <TipIcon
+                src={keystone}
+                tip={runeTip(match.keystoneId)}
+                size={22}
+              />
+            ) : (
+              <span className="match-row-slot" />
+            )}
+            {secondary ? (
+              <TipIcon
+                src={secondary}
+                tip={runeTip(match.secondaryStyleId)}
+                size={22}
+              />
+            ) : (
+              <span className="match-row-slot" />
+            )}
+          </div>
+
+          <div className="match-row-items">
+            {/* Row1: item0–2 + ward; Row2: item3–5 + role quest */}
+            {[0, 1, 2, 6, 3, 4, 5].map((slot) => {
+              const id = items[slot] ?? 0;
+              const src = itemIconUrl(id);
+              return src ? (
+                <TipIcon
+                  key={slot}
+                  src={src}
+                  tip={itemTip(id)}
+                  size={26}
+                />
+              ) : (
+                <span key={slot} className="match-row-item-empty" />
+              );
+            })}
+            {questSrc ? (
+              <TipIcon
+                className="match-row-quest"
+                src={questSrc}
+                tip={questTip}
+                size={26}
+                alt={
+                  match.roleQuestComplete
+                    ? "Quest complete"
+                    : "Quest incomplete"
+                }
+              />
+            ) : (
+              <span className="match-row-item-empty" />
+            )}
+          </div>
+
+          <div className="match-row-kda">
+            <strong>{match.kda ?? "—"}</strong>
+            {kdaRatio != null && (
+              <span className="match-row-stat-sub muted">{kdaRatio} KDA</span>
+            )}
+          </div>
+
+          <div className="match-row-kda" title="Gold per minute">
+            <strong>{gpm != null ? `${gpm} GPM` : "—"}</strong>
+            <span className="match-row-stat-sub muted">
+              {match.cs != null ? `${match.cs} CS` : "— CS"}
+            </span>
+          </div>
+
+          <div className="match-row-kda" title="Damage dealt to champions">
+            <strong className={match.mostDamageOnTeam ? "is-top-damage" : undefined}>
+              {formatCompact(match.damageDealt ?? 0)}
+            </strong>
+            <span className="match-row-stat-sub muted">Dealt</span>
+          </div>
+
+          <div className="match-row-kda" title="Damage taken">
+            <strong>{formatCompact(match.damageTaken ?? 0)}</strong>
+            <span className="match-row-stat-sub muted">Taken</span>
+          </div>
+        </div>
+
+        <div className="match-row-meta">
+          <span title="Queue">{queueLabel(match.queue)}</span>
+          <span title="Game length">{formatDuration(match.gameDuration)}</span>
+          <span title="Vision score">
+            {match.visionScore != null ? `${match.visionScore} Vision` : "— Vision"}
+          </span>
+          <span title="Crowd control score">
+            {match.ccScore != null ? `${match.ccScore} CC` : "— CC"}
+          </span>
+          {(match.badges?.length ?? 0) > 0 && (
+            <span className="match-row-badges" aria-label="Badges">
+              {match.badges!.map((b) => (
+                <GameTooltip
+                  key={`${b.matchId}-${b.key}`}
+                  content={{
+                    title: b.title,
+                    body: b.description || undefined,
+                  }}
+                >
+                  <span
+                    className={`match-badge-chip ${b.polarity === "negative" ? "is-neg" : "is-pos"}`}
+                  >
+                    {b.title}
+                  </span>
+                </GameTooltip>
+              ))}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="match-row-teams">
+        <TeamColumn players={allies} onSelectPlayer={onSelectPlayer} />
+        <TeamColumn players={enemies} onSelectPlayer={onSelectPlayer} />
+      </div>
+    </article>
+  );
+}

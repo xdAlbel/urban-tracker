@@ -1,0 +1,361 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import { profileIconUrl } from "../lib/ddragon";
+import { PLATFORM_REGIONS, routingForRegion } from "../lib/regions";
+import { api } from "../lib/tauri";
+import type { NavId, SummonerInfo } from "../lib/types";
+
+type Props = {
+  settingsRegion: string;
+  onOpenPlayer: (player: SummonerInfo) => void;
+  onNavigate: (nav: NavId) => void;
+  /** Imperative focus from Ctrl/Cmd+K */
+  focusRequest?: number;
+};
+
+type NavHit = { id: NavId; label: string };
+type PlayerHit = {
+  gameName: string;
+  tagLine: string;
+  puuid: string;
+  profileIconId?: number;
+  summonerLevel?: number;
+};
+
+type ResultItem =
+  | { kind: "player"; player: PlayerHit }
+  | { kind: "nav"; nav: NavHit };
+
+const NAV_ITEMS: NavHit[] = [
+  { id: "session", label: "Session" },
+  { id: "profile", label: "Profile" },
+  { id: "settings", label: "Settings" },
+];
+
+function parseRiotQuery(raw: string): { gameName: string; tagLine: string } | null {
+  const q = raw.trim();
+  const hash = q.lastIndexOf("#");
+  if (hash <= 0) return null;
+  const gameName = q.slice(0, hash).trim();
+  const tagLine = q.slice(hash + 1).trim();
+  if (!gameName || !tagLine) return null;
+  return { gameName, tagLine };
+}
+
+function filterNav(query: string): NavHit[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...NAV_ITEMS];
+  return NAV_ITEMS.filter((n) => n.label.toLowerCase().includes(q));
+}
+
+export function GlobalSearch({
+  settingsRegion,
+  onOpenPlayer,
+  onNavigate,
+  focusRequest = 0,
+}: Props) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const [query, setQuery] = useState("");
+  const [region, setRegion] = useState(settingsRegion || "euw1");
+  const [focused, setFocused] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [playerHit, setPlayerHit] = useState<PlayerHit | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lookupGen = useRef(0);
+
+  useEffect(() => {
+    if (settingsRegion?.trim()) setRegion(settingsRegion.trim());
+  }, [settingsRegion]);
+
+  useEffect(() => {
+    if (focusRequest > 0) {
+      setFocused(true);
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [focusRequest]);
+
+  const navHits = filterNav(query);
+  const results: ResultItem[] = [
+    ...(playerHit ? [{ kind: "player" as const, player: playerHit }] : []),
+    ...navHits.map((nav) => ({ kind: "nav" as const, nav })),
+  ];
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [playerHit, query, region]);
+
+  const runLookup = useCallback(async (raw: string, platform: string) => {
+    const parsed = parseRiotQuery(raw);
+    if (!parsed) {
+      setPlayerHit(null);
+      setError(null);
+      setBusy(false);
+      return;
+    }
+
+    const gen = ++lookupGen.current;
+    setBusy(true);
+    setError(null);
+    try {
+      const routing = routingForRegion(platform);
+      const account = await api.riotLookupAccount(
+        parsed.gameName,
+        parsed.tagLine,
+        { routing },
+      );
+      if (gen !== lookupGen.current) return;
+      const puuid = String(account.puuid ?? "").trim();
+      const gameName =
+        String(account.gameName ?? "").trim() || parsed.gameName;
+      const tagLine =
+        String(account.tagLine ?? "").trim() || parsed.tagLine;
+      if (!puuid) throw new Error("Account lookup returned no puuid");
+
+      let profileIconId: number | undefined;
+      let summonerLevel: number | undefined;
+      try {
+        const summoner = (await api.riotSummonerByPuuid(puuid, {
+          region: platform,
+        })) as Record<string, unknown>;
+        if (gen !== lookupGen.current) return;
+        const icon = Number(summoner.profileIconId ?? 0);
+        const level = Number(summoner.summonerLevel ?? 0);
+        if (Number.isFinite(icon) && icon > 0) profileIconId = icon;
+        if (Number.isFinite(level) && level > 0) summonerLevel = level;
+      } catch {
+        /* icon/level optional */
+      }
+
+      setPlayerHit({
+        gameName,
+        tagLine,
+        puuid,
+        profileIconId,
+        summonerLevel,
+      });
+    } catch (e) {
+      if (gen !== lookupGen.current) return;
+      setPlayerHit(null);
+      setError(String(e));
+    } finally {
+      if (gen === lookupGen.current) setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!focused) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const parsed = parseRiotQuery(query);
+    if (!parsed) {
+      setPlayerHit(null);
+      setError(null);
+      setBusy(false);
+      return;
+    }
+    debounceRef.current = setTimeout(() => {
+      void runLookup(query, region);
+    }, 300);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [query, region, focused, runLookup]);
+
+  function close() {
+    setFocused(false);
+    inputRef.current?.blur();
+  }
+
+  function activate(item: ResultItem) {
+    if (item.kind === "player") {
+      const p = item.player;
+      onOpenPlayer({
+        gameName: p.gameName,
+        tagLine: p.tagLine,
+        puuid: p.puuid,
+        displayName: `${p.gameName}#${p.tagLine}`,
+        profileIconId: p.profileIconId,
+        summonerLevel: p.summonerLevel,
+      });
+    } else {
+      onNavigate(item.nav.id);
+    }
+    setQuery("");
+    setPlayerHit(null);
+    setError(null);
+    close();
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((i) => Math.min(i + 1, Math.max(0, results.length - 1)));
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((i) => Math.max(i - 1, 0));
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const item = results[activeIndex];
+      if (item) {
+        activate(item);
+        return;
+      }
+      if (parseRiotQuery(query)) {
+        void runLookup(query, region);
+      }
+    }
+  }
+
+  const showPanel = focused;
+
+  return (
+    <>
+      {showPanel && (
+        <button
+          type="button"
+          className="global-search-backdrop"
+          aria-label="Dismiss search"
+          onClick={close}
+        />
+      )}
+      <div
+        className={`global-search${focused ? " is-focused" : ""}`}
+        role="search"
+      >
+        <div className="global-search-bar">
+          <select
+            className="global-search-region"
+            value={region}
+            aria-label="Platform region"
+            onChange={(e) => setRegion(e.target.value)}
+            onFocus={() => setFocused(true)}
+          >
+            {PLATFORM_REGIONS.map((r) => (
+              <option key={r} value={r}>
+                {r.toUpperCase()}
+              </option>
+            ))}
+          </select>
+          <input
+            ref={inputRef}
+            className="global-search-input"
+            type="search"
+            placeholder="Search Name#Tag or jump to… (Ctrl+K)"
+            value={query}
+            aria-autocomplete="list"
+            aria-controls={listId}
+            aria-expanded={showPanel}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onKeyDown={onKeyDown}
+          />
+          <kbd className="global-search-hint">Ctrl K</kbd>
+        </div>
+
+        {showPanel && (
+          <div className="global-search-panel" id={listId} role="listbox">
+            {busy && <p className="global-search-status muted">Looking up…</p>}
+            {error && !busy && (
+              <p className="global-search-status error">{error}</p>
+            )}
+            {!busy && !error && parseRiotQuery(query) && !playerHit && (
+              <p className="global-search-status muted">No player found.</p>
+            )}
+            {results.length === 0 && !busy && !parseRiotQuery(query) && (
+              <p className="global-search-status muted">
+                Type Name#Tag to find a player, or filter pages.
+              </p>
+            )}
+            <ul className="global-search-results">
+              {results.map((item, index) => {
+                const active = index === activeIndex;
+                if (item.kind === "player") {
+                  const p = item.player;
+                  const icon = p.profileIconId
+                    ? profileIconUrl(p.profileIconId)
+                    : null;
+                  return (
+                    <li key={`player-${p.puuid}`}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        className={`global-search-result${active ? " is-active" : ""}`}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onClick={() => activate(item)}
+                      >
+                        {icon ? (
+                          <img
+                            className="global-search-avatar"
+                            src={icon}
+                            alt=""
+                            width={28}
+                            height={28}
+                          />
+                        ) : (
+                          <span className="global-search-avatar placeholder" />
+                        )}
+                        <span className="global-search-result-main">
+                          <span className="global-search-result-title">
+                            {p.gameName}
+                            <span className="muted">#{p.tagLine}</span>
+                          </span>
+                          <span className="muted global-search-result-meta">
+                            Player · {region.toUpperCase()}
+                            {p.summonerLevel
+                              ? ` · Lv ${p.summonerLevel}`
+                              : ""}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                }
+                return (
+                  <li key={`nav-${item.nav.id}`}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      className={`global-search-result${active ? " is-active" : ""}`}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => activate(item)}
+                    >
+                      <span className="global-search-nav-badge">Go</span>
+                      <span className="global-search-result-main">
+                        <span className="global-search-result-title">
+                          {item.nav.label}
+                        </span>
+                        <span className="muted global-search-result-meta">
+                          Navigate
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

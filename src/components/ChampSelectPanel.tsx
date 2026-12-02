@@ -1,0 +1,1008 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  activePickCellIds,
+  extractBans,
+  extractTimer,
+  resolveDisplayedChampion,
+  resolveLocalPlayerPick,
+  timerRemainingMs,
+  uiRoleToApiRole,
+  type BanEntry,
+} from "../lib/champSelect";
+import {
+  championIconUrl,
+  championNameFromId,
+  getDdragonVersion,
+  runeIconUrl,
+  runeTip,
+} from "../lib/ddragon";
+import { normalizeRole } from "../lib/matchStats";
+import {
+  apiRoleToUiRole,
+  assignEnemyRoles,
+  parseLockedApiRole,
+  type EnemyPick,
+} from "../lib/roleGuess";
+import {
+  getRolePriorsVersion,
+  subscribeRolePriors,
+} from "../lib/rolePriors";
+import { api } from "../lib/tauri";
+import type { AppSettings } from "../lib/types";
+import {
+  urbanChampionCounters,
+  urbanChampionMatchup,
+  urbanChampionRecommendations,
+  type UrbanChampionRecommendations,
+  type UrbanCounterEntry,
+  type UrbanLaneMatchup,
+  type UrbanRankedStat,
+} from "../lib/urbanApi";
+import { GameTooltip } from "./GameTooltip";
+import { patchMajorMinor } from "../lib/patch";
+import {
+  emptyPlayer,
+  LANE_ORDER,
+  ROLE_ICONS,
+  ROLE_ICONS_ENEMY,
+  SpellIcon,
+  TeamPlayerCell,
+  type TeamPlayer,
+} from "./TeamPlayerCell";
+
+type Props = {
+  session: Record<string, unknown> | null;
+  settings: AppSettings;
+  /** Full DDragon version e.g. 16.23.1 — converted to major.minor for API. */
+  patch: string | null;
+};
+
+function RuneIcon({ perkId, size = 22 }: { perkId: number; size?: number }) {
+  if (!perkId) return <span className="match-row-slot" />;
+  const src = runeIconUrl(perkId);
+  const tip = runeTip(perkId);
+  if (!src) return <span className="match-row-slot" />;
+  const img = <img src={src} alt={tip?.title || ""} width={size} height={size} />;
+  if (!tip) return img;
+  return <GameTooltip content={tip}>{img}</GameTooltip>;
+}
+
+function orderSpellsForApply(
+  spells: number[],
+  currentSpell1: number,
+  currentSpell2: number,
+): [number, number] {
+  const [a, b] = spells;
+  if (spells.includes(4)) {
+    if (currentSpell1 === 4) {
+      return [4, spells.find((s) => s !== 4) ?? b];
+    }
+    if (currentSpell2 === 4) {
+      return [spells.find((s) => s !== 4) ?? a, 4];
+    }
+  }
+  return [a, b];
+}
+
+function runePagePayload(stat: UrbanRankedStat, championName: string) {
+  const meta = stat.meta ?? {};
+  const perks = Array.isArray(meta.perks) ? meta.perks : [];
+  const statPerks = Array.isArray(meta.statPerks) ? meta.statPerks : [];
+  const label = championName.trim() || "Unknown";
+  return {
+    name: `Urban - ${label}`,
+    primaryStyleId: Number(meta.primaryStyle) || 0,
+    subStyleId: Number(meta.subStyle) || 0,
+    selectedPerkIds: [...perks, ...statPerks],
+    current: true,
+  };
+}
+
+function parseTeam(
+  session: Record<string, unknown> | null,
+  key: string,
+  includeRiotId: boolean,
+  guessedByCell?: Map<number, string>,
+  enemy = false,
+): TeamPlayer[] {
+  const icons = enemy ? ROLE_ICONS_ENEMY : ROLE_ICONS;
+  const team = (session?.[key] as unknown[]) ?? [];
+  return team.map((entry, i) => {
+    const e = entry as Record<string, unknown>;
+    const cellId = Number(e.cellId ?? i);
+    const { championId: champId, isHover } = resolveDisplayedChampion(
+      e,
+      session,
+    );
+    const championName =
+      championNameFromId(champId) ?? (champId > 0 ? String(champId) : "—");
+    const icon = champId > 0 ? championIconUrl(champId) : "";
+    const assignedRaw = normalizeRole(String(e.assignedPosition ?? ""));
+    // normalizeRole maps empty/none → "UNKNOWN" (truthy) — treat as unset.
+    const assigned =
+      assignedRaw && assignedRaw !== "UNKNOWN" ? assignedRaw : "";
+    const guessedUi = guessedByCell?.get(cellId) ?? "";
+    const role = assigned || guessedUi;
+    const roleGuessed = !assigned && Boolean(guessedUi);
+    const gameName = includeRiotId ? String(e.gameName ?? "").trim() : "";
+    const tagLine = includeRiotId ? String(e.tagLine ?? "").trim() : "";
+    return {
+      key: `${key}-${String(e.cellId ?? i)}`,
+      cellId,
+      champId,
+      isHover,
+      championName,
+      gameName,
+      tagLine,
+      icon,
+      spell1Id: Number(e.spell1Id ?? 0),
+      spell2Id: Number(e.spell2Id ?? 0),
+      role,
+      roleIcon: icons[role] ?? null,
+      roleGuessed,
+    };
+  });
+}
+
+function BanIcons({
+  bans,
+  mirror = false,
+}: {
+  bans: BanEntry[];
+  mirror?: boolean;
+}) {
+  return (
+    <div className={`champ-select-ban-icons${mirror ? " is-mirror" : ""}`}>
+      {bans.length === 0 ? (
+        <span className="muted champ-select-ban-empty">—</span>
+      ) : (
+        bans.map((ban) => {
+          const src = championIconUrl(ban.championId);
+          const name =
+            championNameFromId(ban.championId) ?? String(ban.championId);
+          const tip = {
+            title: name,
+            body: ban.isHover ? "Hover intent" : undefined,
+          };
+          return src ? (
+            <GameTooltip
+              key={`${ban.championId}-${ban.isHover ? "h" : "l"}`}
+              content={tip}
+            >
+              <img
+                className={ban.isHover ? "is-hover" : undefined}
+                src={src}
+                alt={name}
+                width={36}
+                height={36}
+              />
+            </GameTooltip>
+          ) : (
+            <GameTooltip
+              key={`${ban.championId}-${ban.isHover ? "h" : "l"}`}
+              content={tip}
+            >
+              <span
+                className={`item-empty${ban.isHover ? " is-hover" : ""}`}
+              />
+            </GameTooltip>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+function formatCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function ChampSelectTimer({
+  session,
+}: {
+  session: Record<string, unknown> | null;
+}) {
+  const timer = extractTimer(session);
+  const [remainingMs, setRemainingMs] = useState(() =>
+    timer ? timerRemainingMs(timer) : 0,
+  );
+
+  useEffect(() => {
+    if (!timer) {
+      setRemainingMs(0);
+      return;
+    }
+    if (timer.isInfinite) {
+      setRemainingMs(timer.adjustedTimeLeftInPhase);
+      return;
+    }
+
+    const anchor = timer.internalNowInEpochMs ?? Date.now();
+    const base = timer.adjustedTimeLeftInPhase;
+    const tick = () => {
+      setRemainingMs(Math.max(0, base - (Date.now() - anchor)));
+    };
+    tick();
+    const id = window.setInterval(tick, 100);
+    return () => window.clearInterval(id);
+  }, [
+    timer?.adjustedTimeLeftInPhase,
+    timer?.internalNowInEpochMs,
+    timer?.totalTimeInPhase,
+    timer?.phase,
+    timer?.isInfinite,
+  ]);
+
+  if (!timer) {
+    return <div className="champ-select-timer muted">—</div>;
+  }
+
+  return (
+    <GameTooltip
+      content={{ title: timer.phase || "Champ select timer" }}
+    >
+      <div className="champ-select-timer">
+        {timer.isInfinite ? "∞" : formatCountdown(remainingMs)}
+      </div>
+    </GameTooltip>
+  );
+}
+
+function CounterStrip({
+  counters,
+  empty,
+}: {
+  counters: UrbanCounterEntry[] | undefined;
+  empty: boolean;
+}) {
+  const shown = empty ? [] : (counters ?? []).slice(0, 3);
+  return (
+    <div className="lane-counters">
+      <span className="lane-counters-label">Counters</span>
+      <div className="lane-counters-icons">
+        {[0, 1, 2].map((i) => {
+          const entry = shown[i];
+          const src = entry ? championIconUrl(entry.enemyChampionId) : "";
+          const name = entry
+            ? (championNameFromId(entry.enemyChampionId) ??
+              String(entry.enemyChampionId))
+            : "";
+          return src ? (
+            <GameTooltip
+              key={entry.enemyChampionId}
+              content={{ title: name }}
+            >
+              <img
+                className="lane-counter-icon"
+                src={src}
+                alt={name}
+                width={32}
+                height={32}
+              />
+            </GameTooltip>
+          ) : (
+            <span key={`empty-${i}`} className="lane-counter-empty" />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function MatchupBar({ matchup }: { matchup: UrbanLaneMatchup | null }) {
+  if (!matchup || matchup.winRate == null) {
+    return (
+      <GameTooltip content={{ title: "No matchup data yet" }}>
+        <div className="lane-matchup is-empty">
+          <span className="lane-matchup-label muted">—</span>
+          <div className="lane-matchup-line" />
+        </div>
+      </GameTooltip>
+    );
+  }
+  const mine = Math.max(0, Math.min(100, Math.round(matchup.winRate * 100)));
+  const theirs = 100 - mine;
+  const delta = matchup.laneDelta;
+  const favor =
+    mine > theirs ? "is-ally-favor" : theirs > mine ? "is-enemy-favor" : "";
+  const tipBody =
+    delta == null
+      ? undefined
+      : `Lane Delta ${delta >= 0 ? "+" : ""}${(delta * 100).toFixed(1)}`;
+  return (
+    <GameTooltip content={{ title: "Lane matchup", body: tipBody }}>
+      <div className="lane-matchup">
+        <span className={`lane-matchup-label${favor ? ` ${favor}` : ""}`}>
+          {mine}/{theirs}
+        </span>
+        <div className="lane-matchup-line">
+          <div
+            className="lane-matchup-fill is-ally"
+            style={{ width: `${mine}%` }}
+          />
+          <div
+            className="lane-matchup-fill is-enemy"
+            style={{ width: `${theirs}%` }}
+          />
+        </div>
+      </div>
+    </GameTooltip>
+  );
+}
+
+function mostUsedStat(
+  stats: UrbanRankedStat[],
+): UrbanRankedStat | undefined {
+  if (stats.length === 0) return undefined;
+  return stats.reduce((best, s) => (s.games > best.games ? s : best));
+}
+
+function RuneSuggestionRow({
+  stat,
+  busy,
+  recommended,
+  onImport,
+}: {
+  stat: UrbanRankedStat;
+  busy: boolean;
+  recommended?: boolean;
+  onImport: () => void;
+}) {
+  const perks = stat.meta?.perks ?? [];
+  const keystone = perks[0] ?? 0;
+  const primarySubs = perks.slice(1, 4).filter((id) => id > 0);
+  const secondaryStyle = Number(stat.meta?.subStyle) || 0;
+  const secondaryPerks = perks.slice(4, 6).filter((id) => id > 0);
+  const shards = (stat.meta?.statPerks ?? []).filter((id) => id > 0);
+  return (
+    <div className="build-suggest-item">
+      <span className={`build-suggest-rec${recommended ? "" : " is-spacer"}`}>
+        {recommended ? "Recommended" : "\u00a0"}
+      </span>
+      <button
+        type="button"
+        className={`build-suggest-chip${recommended ? " is-recommended" : ""}`}
+        disabled={busy}
+        onClick={onImport}
+      >
+        <div className="build-suggest-runes">
+          <div className="build-suggest-rune-tree is-primary">
+            <RuneIcon perkId={keystone} size={40} />
+            <div className="build-suggest-rune-subs">
+              {primarySubs.map((id) => (
+                <RuneIcon key={id} perkId={id} size={26} />
+              ))}
+            </div>
+          </div>
+          <div className="build-suggest-rune-tree is-secondary">
+            {secondaryStyle > 0 ? (
+              <RuneIcon perkId={secondaryStyle} size={40} />
+            ) : (
+              <span className="match-row-slot" />
+            )}
+            <div className="build-suggest-rune-subs">
+              {secondaryPerks.map((id) => (
+                <RuneIcon key={id} perkId={id} size={26} />
+              ))}
+            </div>
+          </div>
+          {shards.length > 0 ? (
+            <div className="build-suggest-shards">
+              {shards.slice(0, 3).map((id, i) => (
+                <RuneIcon key={`${id}-${i}`} perkId={id} size={18} />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </button>
+    </div>
+  );
+}
+
+function SpellSuggestionRow({
+  stat,
+  busy,
+  recommended,
+  onImport,
+}: {
+  stat: UrbanRankedStat;
+  busy: boolean;
+  recommended?: boolean;
+  onImport: () => void;
+}) {
+  const spells = stat.meta?.spells ?? [];
+  return (
+    <div className="build-suggest-item">
+      <span className={`build-suggest-rec${recommended ? "" : " is-spacer"}`}>
+        {recommended ? "Recommended" : "\u00a0"}
+      </span>
+      <button
+        type="button"
+        className={`build-suggest-chip${recommended ? " is-recommended" : ""}`}
+        disabled={busy}
+        onClick={onImport}
+      >
+        <div className="build-suggest-spells">
+          {spells.slice(0, 2).map((id) => (
+            <SpellIcon key={id} spellId={id} size={32} />
+          ))}
+        </div>
+      </button>
+    </div>
+  );
+}
+
+export function ChampSelectPanel({ session, settings, patch }: Props) {
+  const bans = extractBans(session);
+  const [priorsVersion, setPriorsVersion] = useState(getRolePriorsVersion);
+
+  useEffect(() => subscribeRolePriors(() => setPriorsVersion(getRolePriorsVersion())), []);
+
+  const enemyGuessedRoles = useMemo(() => {
+    const team = (session?.theirTeam as unknown[]) ?? [];
+    const picks: EnemyPick[] = [];
+    for (let i = 0; i < team.length; i++) {
+      const e = team[i] as Record<string, unknown>;
+      const cellId = Number(e.cellId ?? i);
+      const { championId } = resolveDisplayedChampion(e, session);
+      if (championId <= 0) continue;
+      picks.push({
+        cellId,
+        championId,
+        lockedApiRole: parseLockedApiRole(String(e.assignedPosition ?? "")),
+      });
+    }
+    const assigned = assignEnemyRoles(picks);
+    const ui = new Map<number, string>();
+    for (const [cellId, apiRole] of assigned) {
+      ui.set(cellId, apiRoleToUiRole(apiRole));
+    }
+    return ui;
+  }, [session, priorsVersion]);
+
+  const allies = useMemo(
+    () => parseTeam(session, "myTeam", true),
+    [session],
+  );
+  const enemies = useMemo(
+    () => parseTeam(session, "theirTeam", false, enemyGuessedRoles, true),
+    [session, enemyGuessedRoles],
+  );
+
+  /** Manual enemy lane order — drag override on top of guessed roles. */
+  const [enemyRoleOverrides, setEnemyRoleOverrides] = useState<
+    Record<string, string>
+  >({});
+  const [draggingEnemyKey, setDraggingEnemyKey] = useState<string | null>(null);
+  const [dropTargetRole, setDropTargetRole] = useState<string | null>(null);
+  const draggingEnemyKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!session) {
+      setEnemyRoleOverrides({});
+      draggingEnemyKeyRef.current = null;
+      setDraggingEnemyKey(null);
+      setDropTargetRole(null);
+      return;
+    }
+    const alive = new Set(enemies.map((e) => e.key));
+    setEnemyRoleOverrides((prev) => {
+      const next: Record<string, string> = {};
+      let changed = false;
+      for (const [key, role] of Object.entries(prev)) {
+        if (alive.has(key)) next[key] = role;
+        else changed = true;
+      }
+      return changed || Object.keys(next).length !== Object.keys(prev).length
+        ? next
+        : prev;
+    });
+  }, [session, enemies]);
+
+  const enemiesPlaced = useMemo(() => {
+    return enemies.map((e) => {
+      const override = enemyRoleOverrides[e.key];
+      if (!override || override === e.role) return e;
+      return {
+        ...e,
+        role: override,
+        roleIcon: ROLE_ICONS_ENEMY[override] ?? null,
+        roleGuessed: true,
+      };
+    });
+  }, [enemies, enemyRoleOverrides]);
+
+  const pickingCellIds = useMemo(
+    () => activePickCellIds(session),
+    [session],
+  );
+
+  const lanes = useMemo(() => {
+    // Ally rows follow LCU myTeam order — never reshuffle allies to enemies.
+    const rows = allies.map((ally, index) => {
+      const softRole = LANE_ORDER[index] ?? "TOP";
+      const role =
+        ally.role && (LANE_ORDER as readonly string[]).includes(ally.role)
+          ? ally.role
+          : softRole;
+      return {
+        role,
+        ally:
+          ally.role === role
+            ? ally
+            : {
+                ...ally,
+                role,
+                roleIcon: ally.roleIcon ?? ROLE_ICONS[role] ?? null,
+              },
+        enemy: emptyPlayer(role, true, index),
+        apiRole: uiRoleToApiRole(role),
+      };
+    });
+
+    while (rows.length < LANE_ORDER.length) {
+      const index = rows.length;
+      const role = LANE_ORDER[index];
+      rows.push({
+        role,
+        ally: emptyPlayer(role, false, index),
+        enemy: emptyPlayer(role, true, index),
+        apiRole: uiRoleToApiRole(role),
+      });
+    }
+
+    const takenEnemy = new Set<string>();
+    for (const row of rows) {
+      const enemyMatch =
+        enemiesPlaced.find(
+          (p) => p.role === row.role && !takenEnemy.has(p.key),
+        ) ?? null;
+      if (!enemyMatch) continue;
+      takenEnemy.add(enemyMatch.key);
+      row.enemy = enemyMatch;
+    }
+
+    // Leftover enemies keep theirTeam order into empty enemy seats only.
+    const enemyLeftovers = enemiesPlaced.filter((e) => !takenEnemy.has(e.key));
+    let ei = 0;
+    for (const row of rows) {
+      if (row.enemy.champId > 0 || ei >= enemyLeftovers.length) continue;
+      const e = enemyLeftovers[ei++];
+      takenEnemy.add(e.key);
+      row.enemy = {
+        ...e,
+        role: row.role,
+        roleIcon: ROLE_ICONS_ENEMY[row.role] ?? null,
+        roleGuessed: true,
+      };
+    }
+    return rows;
+  }, [allies, enemiesPlaced]);
+
+  const lanesRef = useRef(lanes);
+  lanesRef.current = lanes;
+
+  function moveEnemyToRole(dragKey: string, targetRole: string) {
+    const current = lanesRef.current;
+    const fromLane = current.find((l) => l.enemy.key === dragKey);
+    if (!fromLane || fromLane.role === targetRole) return;
+    const occupant = current.find(
+      (l) => l.role === targetRole && l.enemy.champId > 0,
+    )?.enemy;
+
+    setEnemyRoleOverrides((prev) => {
+      const next = { ...prev };
+      next[dragKey] = targetRole;
+      if (occupant && occupant.key !== dragKey) {
+        next[occupant.key] = fromLane.role;
+      }
+      return next;
+    });
+  }
+
+  function enemySlotRoleAt(clientX: number, clientY: number): string | null {
+    const el = document.elementFromPoint(clientX, clientY);
+    const slot = el?.closest(".champ-select-enemy-slot");
+    if (!(slot instanceof HTMLElement)) return null;
+    return slot.dataset.role ?? null;
+  }
+
+  function endEnemyReorder(clientX: number, clientY: number) {
+    const key = draggingEnemyKeyRef.current;
+    const role = enemySlotRoleAt(clientX, clientY);
+    draggingEnemyKeyRef.current = null;
+    setDraggingEnemyKey(null);
+    setDropTargetRole(null);
+    if (key && role) moveEnemyToRole(key, role);
+  }
+
+  useEffect(() => {
+    if (!draggingEnemyKey) return;
+
+    function onMove(e: PointerEvent) {
+      const role = enemySlotRoleAt(e.clientX, e.clientY);
+      setDropTargetRole((cur) => (cur === role ? cur : role));
+    }
+    function onUp(e: PointerEvent) {
+      endEnemyReorder(e.clientX, e.clientY);
+    }
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [draggingEnemyKey]);
+
+  const [countersByKey, setCountersByKey] = useState<
+    Record<string, UrbanCounterEntry[]>
+  >({});
+  const [matchupByKey, setMatchupByKey] = useState<
+    Record<string, UrbanLaneMatchup>
+  >({});
+  const countersCacheRef = useRef(countersByKey);
+  countersCacheRef.current = countersByKey;
+  const matchupCacheRef = useRef(matchupByKey);
+  matchupCacheRef.current = matchupByKey;
+
+  const local = useMemo(
+    () => resolveLocalPlayerPick(session, normalizeRole),
+    [session],
+  );
+
+  const apiPatch = patchMajorMinor(patch) ?? patchMajorMinor(getDdragonVersion());
+
+  const [recs, setRecs] = useState<UrbanChampionRecommendations | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const lastAutoRune = useRef<string>("");
+  const lastAutoSpell = useRef<string>("");
+  const fetchGen = useRef(0);
+
+  useEffect(() => {
+    if (!local || local.championId <= 0 || !local.apiRole || !apiPatch) {
+      setRecs(null);
+      setLoadError(null);
+      return;
+    }
+
+    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+    if (!baseUrl) {
+      setLoadError("Set Urban API base URL in Settings.");
+      return;
+    }
+
+    const gen = ++fetchGen.current;
+    const handle = window.setTimeout(() => {
+      urbanChampionRecommendations(baseUrl, {
+        championId: local.championId,
+        patch: apiPatch,
+        role: local.apiRole,
+        tier: "EMERALD_PLUS",
+        limit: 3,
+      })
+        .then((data) => {
+          if (fetchGen.current !== gen) return;
+          setRecs(data);
+          setLoadError(null);
+        })
+        .catch((e) => {
+          if (fetchGen.current !== gen) return;
+          setRecs(null);
+          setLoadError(String(e));
+        });
+    }, 180);
+
+    return () => window.clearTimeout(handle);
+  }, [
+    local?.championId,
+    local?.apiRole,
+    apiPatch,
+    settings.urbanApiBaseUrl,
+  ]);
+
+  useEffect(() => {
+    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+    if (!baseUrl || !apiPatch) return;
+
+    const needed = new Map<string, { championId: number; role: string }>();
+    const matchupJobs: Array<{
+      key: string;
+      championId: number;
+      enemyChampionId: number;
+      role: string;
+    }> = [];
+
+    for (const lane of lanes) {
+      if (lane.ally.champId > 0) {
+        needed.set(`${apiPatch}:${lane.ally.champId}:${lane.apiRole}`, {
+          championId: lane.ally.champId,
+          role: lane.apiRole,
+        });
+      }
+      if (lane.enemy.champId > 0) {
+        needed.set(`${apiPatch}:${lane.enemy.champId}:${lane.apiRole}`, {
+          championId: lane.enemy.champId,
+          role: lane.apiRole,
+        });
+      }
+      if (lane.ally.champId > 0 && lane.enemy.champId > 0) {
+        matchupJobs.push({
+          key: `${apiPatch}:${lane.ally.champId}:${lane.enemy.champId}:${lane.apiRole}`,
+          championId: lane.ally.champId,
+          enemyChampionId: lane.enemy.champId,
+          role: lane.apiRole,
+        });
+      }
+    }
+
+    let cancelled = false;
+    const handle = window.setTimeout(() => {
+      void (async () => {
+        const counterJobs = [...needed.entries()].filter(
+          ([key]) => !(key in countersCacheRef.current),
+        );
+        const pendingMatchups = matchupJobs.filter(
+          (job) => !(job.key in matchupCacheRef.current),
+        );
+        if (counterJobs.length === 0 && pendingMatchups.length === 0) return;
+
+        const nextCounters: Record<string, UrbanCounterEntry[]> = {};
+        const nextMatchups: Record<string, UrbanLaneMatchup> = {};
+        await Promise.all([
+          ...counterJobs.map(async ([key, job]) => {
+            try {
+              const data = await urbanChampionCounters(baseUrl, {
+                championId: job.championId,
+                patch: apiPatch,
+                role: job.role,
+                limit: 3,
+              });
+              nextCounters[key] = data.counters;
+            } catch {
+              nextCounters[key] = [];
+            }
+          }),
+          ...pendingMatchups.map(async (job) => {
+            try {
+              nextMatchups[job.key] = await urbanChampionMatchup(baseUrl, {
+                championId: job.championId,
+                enemyChampionId: job.enemyChampionId,
+                patch: apiPatch,
+                role: job.role,
+              });
+            } catch {
+              /* leave missing */
+            }
+          }),
+        ]);
+        if (cancelled) return;
+        if (Object.keys(nextCounters).length > 0) {
+          setCountersByKey((prev) => ({ ...prev, ...nextCounters }));
+        }
+        if (Object.keys(nextMatchups).length > 0) {
+          setMatchupByKey((prev) => ({ ...prev, ...nextMatchups }));
+        }
+      })();
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [lanes, apiPatch, settings.urbanApiBaseUrl]);
+
+  async function importRune(stat: UrbanRankedStat) {
+    setBusyKey(`rune:${stat.key}`);
+    setStatusMsg(null);
+    const champName =
+      local && local.championId > 0
+        ? (championNameFromId(local.championId) ?? String(local.championId))
+        : "Unknown";
+    try {
+      await api.lcuApplyRunePage(runePagePayload(stat, champName));
+      lastAutoRune.current = `${local?.championId}:${stat.key}`;
+    } catch (e) {
+      setStatusMsg(`Rune import failed: ${String(e)}`);
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function importSpells(stat: UrbanRankedStat) {
+    const spells = stat.meta?.spells ?? [];
+    if (spells.length < 2) return;
+    const [s1, s2] = orderSpellsForApply(
+      spells,
+      local?.spell1Id ?? 0,
+      local?.spell2Id ?? 0,
+    );
+    setBusyKey(`spell:${stat.key}`);
+    setStatusMsg(null);
+    try {
+      await api.lcuApplySummonerSpells(s1, s2);
+      lastAutoSpell.current = `${local?.championId}:${stat.key}`;
+    } catch (e) {
+      setStatusMsg(`Summoner import failed: ${String(e)}`);
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  // Auto-import top suggestions when toggles are on.
+  useEffect(() => {
+    if (!recs || !local || local.championId <= 0) return;
+
+    const topRune = mostUsedStat(recs.runes);
+    if (settings.autoImportRunes && topRune) {
+      const autoKey = `${local.championId}:${topRune.key}`;
+      if (lastAutoRune.current !== autoKey) {
+        lastAutoRune.current = autoKey;
+        void importRune(topRune);
+      }
+    }
+
+    const topSpell = mostUsedStat(recs.summoners);
+    if (settings.autoImportSummoners && topSpell) {
+      const autoKey = `${local.championId}:${topSpell.key}`;
+      if (lastAutoSpell.current !== autoKey) {
+        lastAutoSpell.current = autoKey;
+        void importSpells(topSpell);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-run on new recs / settings / champ
+  }, [
+    recs,
+    local?.championId,
+    settings.autoImportRunes,
+    settings.autoImportSummoners,
+  ]);
+
+  const recRuneKey = recs ? mostUsedStat(recs.runes)?.key : undefined;
+  const recSpellKey = recs ? mostUsedStat(recs.summoners)?.key : undefined;
+
+  return (
+    <div className={`champ-select${draggingEnemyKey ? " is-reordering" : ""}`}>
+      {!session ? (
+        <p className="muted">Champ select session not available yet.</p>
+      ) : (
+        <>
+          <div className="champ-select-topbar">
+            <div className="champ-select-topbar-side">
+              <h3>My team</h3>
+              <BanIcons bans={bans.ally} />
+            </div>
+            <ChampSelectTimer session={session} />
+            <div className="champ-select-topbar-side is-enemy">
+              <BanIcons bans={bans.enemy} mirror />
+              <h3 className="is-enemy">Enemy team</h3>
+            </div>
+          </div>
+
+          <div className="champ-select-lanes">
+            {lanes.map((lane) => {
+              const allyKey =
+                lane.ally.champId > 0 && apiPatch
+                  ? `${apiPatch}:${lane.ally.champId}:${lane.apiRole}`
+                  : "";
+              const enemyKey =
+                lane.enemy.champId > 0 && apiPatch
+                  ? `${apiPatch}:${lane.enemy.champId}:${lane.apiRole}`
+                  : "";
+              const matchKey =
+                lane.ally.champId > 0 && lane.enemy.champId > 0 && apiPatch
+                  ? `${apiPatch}:${lane.ally.champId}:${lane.enemy.champId}:${lane.apiRole}`
+                  : "";
+              const isDropTarget =
+                draggingEnemyKey != null &&
+                dropTargetRole === lane.role &&
+                draggingEnemyKey !== lane.enemy.key;
+              return (
+                <div key={lane.ally.key} className="champ-select-lane">
+                  <TeamPlayerCell
+                    player={lane.ally}
+                    isPicking={pickingCellIds.has(lane.ally.cellId)}
+                  />
+                  <CounterStrip
+                    counters={allyKey ? countersByKey[allyKey] : undefined}
+                    empty={lane.ally.champId <= 0}
+                  />
+                  <MatchupBar
+                    matchup={matchKey ? matchupByKey[matchKey] ?? null : null}
+                  />
+                  <CounterStrip
+                    counters={enemyKey ? countersByKey[enemyKey] : undefined}
+                    empty={lane.enemy.champId <= 0}
+                  />
+                  <div
+                    className={`champ-select-enemy-slot${isDropTarget ? " is-drop-target" : ""}`}
+                    data-role={lane.role}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0 || lane.enemy.champId <= 0) return;
+                      e.preventDefault();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      draggingEnemyKeyRef.current = lane.enemy.key;
+                      setDraggingEnemyKey(lane.enemy.key);
+                      setDropTargetRole(lane.role);
+                    }}
+                  >
+                    <TeamPlayerCell
+                      player={lane.enemy}
+                      mirror
+                      reorderable
+                      isPicking={pickingCellIds.has(lane.enemy.cellId)}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <div className="champ-select-runes">
+        {!local || local.championId <= 0 ? (
+          <p className="muted champ-select-builds-empty">
+            Hover or pick a champion to see builds.
+          </p>
+        ) : loadError ? (
+          <p className="error">{loadError}</p>
+        ) : !recs ? (
+          <p className="muted">Loading recommendations…</p>
+        ) : (
+          <div className="build-suggest-row">
+            <div className="build-suggest-col">
+              {recs.runes.length === 0 ? (
+                <p className="muted">No rune data yet.</p>
+              ) : (
+                <div className="build-suggest-chips">
+                  {recs.runes.map((r) => (
+                    <RuneSuggestionRow
+                      key={r.key}
+                      stat={r}
+                      recommended={r.key === recRuneKey}
+                      busy={busyKey === `rune:${r.key}`}
+                      onImport={() => void importRune(r)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="build-suggest-col">
+              {recs.summoners.length === 0 ? (
+                <p className="muted">No summoner data yet.</p>
+              ) : (
+                <div className="build-suggest-chips">
+                  {recs.summoners.map((s) => (
+                    <SpellSuggestionRow
+                      key={s.key}
+                      stat={s}
+                      recommended={s.key === recSpellKey}
+                      busy={busyKey === `spell:${s.key}`}
+                      onImport={() => void importSpells(s)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {recs?.fallbackRole ? (
+          <p className="muted build-suggest-note">
+            Showing primary role fallback ({recs.fallbackRole}).
+          </p>
+        ) : null}
+        {statusMsg ? <p className="error">{statusMsg}</p> : null}
+      </div>
+    </div>
+  );
+}

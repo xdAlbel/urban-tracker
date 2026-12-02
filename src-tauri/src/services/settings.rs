@@ -1,0 +1,193 @@
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum InteractionMode {
+    ClickThrough,
+    Interactive,
+}
+
+impl Default for InteractionMode {
+    fn default() -> Self {
+        Self::ClickThrough
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum OverlayBuildLayout {
+    Horizontal,
+    Vertical,
+}
+
+impl Default for OverlayBuildLayout {
+    fn default() -> Self {
+        Self::Horizontal
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayWidgetSettings {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub x: f64,
+    #[serde(default)]
+    pub y: f64,
+    #[serde(default = "default_background")]
+    pub background: String,
+    #[serde(default = "default_opacity")]
+    pub opacity: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<OverlayBuildLayout>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_alternatives: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<u8>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_background() -> String {
+    "#0e1116".into()
+}
+
+fn default_opacity() -> u8 {
+    70
+}
+
+fn default_skill_widget() -> OverlayWidgetSettings {
+    OverlayWidgetSettings {
+        enabled: true,
+        x: 38.0,
+        y: 6.0,
+        background: default_background(),
+        opacity: default_opacity(),
+        layout: None,
+        show_alternatives: None,
+        font_size: None,
+    }
+}
+
+fn default_build_widget() -> OverlayWidgetSettings {
+    OverlayWidgetSettings {
+        enabled: true,
+        x: 32.0,
+        y: 86.0,
+        background: default_background(),
+        opacity: default_opacity(),
+        layout: Some(OverlayBuildLayout::Horizontal),
+        show_alternatives: Some(true),
+        font_size: None,
+    }
+}
+
+fn default_gold_widget() -> OverlayWidgetSettings {
+    OverlayWidgetSettings {
+        enabled: true,
+        x: 1.5,
+        y: 28.0,
+        background: default_background(),
+        opacity: default_opacity(),
+        layout: None,
+        show_alternatives: None,
+        font_size: Some(16),
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayWidgets {
+    #[serde(default = "default_skill_widget")]
+    pub skill: OverlayWidgetSettings,
+    #[serde(default = "default_build_widget")]
+    pub build: OverlayWidgetSettings,
+    #[serde(default = "default_gold_widget")]
+    pub gold: OverlayWidgetSettings,
+}
+
+impl Default for OverlayWidgets {
+    fn default() -> Self {
+        Self {
+            skill: default_skill_widget(),
+            build: default_build_widget(),
+            gold: default_gold_widget(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlaySettings {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub interaction_mode: InteractionMode,
+    #[serde(default)]
+    pub widgets: OverlayWidgets,
+}
+
+impl Default for OverlaySettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            interaction_mode: InteractionMode::ClickThrough,
+            widgets: OverlayWidgets::default(),
+        }
+    }
+}
+
+fn default_urban_api_base_url() -> String {
+    "https://urbanstats.lol".into()
+}
+
+fn default_overlays() -> HashMap<String, OverlaySettings> {
+    let mut overlays = HashMap::new();
+    overlays.insert("liveHudOverlay".into(), OverlaySettings::default());
+    overlays
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSettings {
+    pub riot_api_key: String,
+    pub region: String,
+    pub routing: String,
+    pub live_poll_ms: u64,
+    pub league_install_path: String,
+    #[serde(default = "default_overlays")]
+    pub overlays: HashMap<String, OverlaySettings>,
+    #[serde(default = "default_urban_api_base_url")]
+    pub urban_api_base_url: String,
+    #[serde(default)]
+    pub urban_api_key: String,
+    /// Auto-apply top recommended rune page on hover/pick change.
+    #[serde(default)]
+    pub auto_import_runes: bool,
+    /// Auto-apply top recommended summoner pair on hover/pick change.
+    #[serde(default)]
+    pub auto_import_summoners: bool,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            riot_api_key: String::new(),
+            region: "euw1".into(),
+            routing: "europe".into(),
+            live_poll_ms: 750,
+            league_install_path: String::new(),
+            overlays: default_overlays(),
+            urban_api_base_url: default_urban_api_base_url(),
+            urban_api_key: String::new(),
+            auto_import_runes: false,
+            auto_import_summoners: false,
+        }
+    }
+}
+
+pub const OVERLAY_IDS: &[&str] = &["liveHudOverlay"];

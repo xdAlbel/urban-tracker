@@ -1,0 +1,248 @@
+import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { GlobalSearch } from "./components/GlobalSearch";
+import { LiveOverlay } from "./components/LiveOverlay";
+import { ProfilePage } from "./components/ProfilePage";
+import { SessionView } from "./components/SessionView";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { Sidebar } from "./components/Sidebar";
+import { TitleBar } from "./components/TitleBar";
+import { UpdateBanner } from "./components/UpdateBanner";
+import {
+  loadDdragonGameData,
+  setChampionIdMap,
+  setDdragonVersion,
+} from "./lib/ddragon";
+import { setRolePriors } from "./lib/rolePriors";
+import { api } from "./lib/tauri";
+import {
+  defaultLiveHudOverlay,
+  normalizeLiveHudOverlay,
+  type AppSettings,
+  type NavId,
+  type SummonerInfo,
+} from "./lib/types";
+import {
+  checkForUpdateOnLaunch,
+  type UpdatePhase,
+} from "./lib/updater";
+import { urbanRolePriors } from "./lib/urbanApi";
+import { patchMajorMinor } from "./lib/patch";
+import { useLcuSession } from "./lib/useLcuSession";
+import { useOverlayHudBridge } from "./lib/useOverlayHudBridge";
+import "./styles/app.css";
+
+const defaultSettings: AppSettings = {
+  riotApiKey: "",
+  region: "euw1",
+  routing: "europe",
+  livePollMs: 750,
+  leagueInstallPath: "",
+  overlays: {
+    liveHudOverlay: defaultLiveHudOverlay(),
+  },
+  urbanApiBaseUrl: "https://urbanstats.lol",
+  urbanApiKey: "",
+  autoImportRunes: false,
+  autoImportSummoners: false,
+};
+
+function useOverlayParam() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("overlay");
+}
+
+export default function App() {
+  const overlayId = useOverlayParam();
+  if (overlayId) {
+    return <LiveOverlay />;
+  }
+
+  return <MainApp />;
+}
+
+function MainApp() {
+  const [nav, setNav] = useState<NavId>("session");
+  const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [patch, setPatch] = useState<string | null>(null);
+  /** When set, Profile shows this player instead of the LCU summoner. */
+  const [viewedSummoner, setViewedSummoner] = useState<SummonerInfo | null>(
+    null,
+  );
+  const [searchFocusRequest, setSearchFocusRequest] = useState(0);
+  const [updatePhase, setUpdatePhase] = useState<UpdatePhase>({
+    status: "idle",
+  });
+  const session = useLcuSession();
+
+  // Launch-only update check — no intervals, no later polls.
+  useEffect(() => {
+    void checkForUpdateOnLaunch(setUpdatePhase);
+  }, []);
+
+  function openOwnProfile() {
+    setViewedSummoner(null);
+    setNav("profile");
+  }
+
+  function openPlayerProfile(player: SummonerInfo) {
+    setViewedSummoner(player);
+    setNav("profile");
+  }
+
+  function onSearchNavigate(id: NavId) {
+    if (id === "profile") {
+      openOwnProfile();
+      return;
+    }
+    setNav(id);
+  }
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchFocusRequest((n) => n + 1);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useOverlayHudBridge(settings, patch, (hud) => {
+    setSettings((prev) => ({
+      ...prev,
+      overlays: { liveHudOverlay: hud },
+    }));
+  });
+
+  useEffect(() => {
+    api
+      .getSettings()
+      .then((s) =>
+        setSettings({
+          ...defaultSettings,
+          ...s,
+          overlays: {
+            liveHudOverlay: normalizeLiveHudOverlay(
+              (s.overlays as AppSettings["overlays"] | undefined)
+                ?.liveHudOverlay,
+            ),
+          },
+          urbanApiBaseUrl:
+            s.urbanApiBaseUrl?.trim() || defaultSettings.urbanApiBaseUrl,
+          urbanApiKey: s.urbanApiKey ?? "",
+          autoImportRunes: Boolean(s.autoImportRunes),
+          autoImportSummoners: Boolean(s.autoImportSummoners),
+        }),
+      )
+      .catch(() => undefined);
+
+    async function loadDdragon() {
+      try {
+        const v = await api.ddragonVersion();
+        setPatch(v.version);
+        setDdragonVersion(v.version, v.cdnBase);
+        const champs = (await api.ddragonChampions()) as {
+          data?: Record<string, { key?: string; id?: string; name?: string }>;
+        };
+        if (champs?.data) setChampionIdMap(champs.data);
+        await loadDdragonGameData(v.version);
+      } catch {
+        /* ignore */
+      }
+    }
+    loadDdragon();
+
+    const unsub = listen<{ version?: string }>("ddragon-ready", (ev) => {
+      if (ev.payload.version) {
+        setPatch(ev.payload.version);
+        setDdragonVersion(ev.payload.version);
+        api.ddragonChampions().then((raw) => {
+          const champs = raw as {
+            data?: Record<string, { key?: string; id?: string; name?: string }>;
+          };
+          if (champs?.data) setChampionIdMap(champs.data);
+        });
+        loadDdragonGameData(ev.payload.version).catch(() => undefined);
+      }
+    });
+
+    return () => {
+      unsub.then((u) => u());
+    };
+  }, []);
+
+  // Download role priors once per patch (used for enemy role guessing in champ select).
+  useEffect(() => {
+    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+    const majorMinor = patchMajorMinor(patch);
+    if (!baseUrl || !majorMinor) return;
+
+    let cancelled = false;
+    urbanRolePriors(baseUrl, { patch: majorMinor, tier: "EMERALD_PLUS" })
+      .then((data) => {
+        if (cancelled) return;
+        setRolePriors({
+          patch: data.patch,
+          tier: data.tier,
+          priors: data.priors as Record<
+            string,
+            Partial<Record<"TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY", number>>
+          >,
+        });
+      })
+      .catch(() => {
+        /* offline / empty — guessing falls back to epsilon */
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.urbanApiBaseUrl, patch]);
+
+  return (
+    <div className="app-shell">
+      <TitleBar />
+      <div className="app-body">
+        <UpdateBanner phase={updatePhase} />
+        <Sidebar
+          nav={nav}
+          onNav={setNav}
+          patch={patch}
+          connected={session.connected}
+          phase={session.phase}
+          inGame={session.inGame}
+          lobbyMemberCount={session.lobbyMemberCount}
+          summoner={session.summoner}
+          onOpenProfile={openOwnProfile}
+        />
+        <main className="content">
+          {nav === "session" && (
+            <SessionView session={session} settings={settings} patch={patch} />
+          )}
+          {nav === "profile" && (
+            <ProfilePage
+              summoner={viewedSummoner ?? session.summoner}
+              // Match-V5 puuid is Riot API-safe; LCU session puuid is not.
+              trustPuuid={Boolean(viewedSummoner?.puuid)}
+              onSelectPlayer={openPlayerProfile}
+            />
+          )}
+          {nav === "settings" && (
+            <SettingsPanel
+              settings={settings}
+              onSettingsChange={setSettings}
+            />
+          )}
+        </main>
+        <GlobalSearch
+          settingsRegion={settings.region}
+          onOpenPlayer={openPlayerProfile}
+          onNavigate={onSearchNavigate}
+          focusRequest={searchFocusRequest}
+        />
+      </div>
+    </div>
+  );
+}
