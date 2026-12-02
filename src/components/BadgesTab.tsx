@@ -43,7 +43,7 @@ const DEFAULT_RANK = (badgeKey: string): UrbanBadgeRank => ({
 });
 
 /**
- * Load badges from Urban only — never call Riot.
+ * Load badges from Urban only - never call Riot.
  * Prefer Riot ID lookup; fall back to stored puuid if present.
  */
 async function loadUrbanAccount(
@@ -253,7 +253,7 @@ export function BadgesTab({ identity, refreshKey = 0 }: Props) {
           <h3 className="badges-section-title">Negative</h3>
           <p className="muted badges-section-hint">
             ×N is times earned (hurts rank). Rank climbs when you avoid them on
-            eligible games — not by earning more.
+            eligible games - not by earning more.
           </p>
           <ul className="badges-grid">
             {cards.negative.map((g) => (

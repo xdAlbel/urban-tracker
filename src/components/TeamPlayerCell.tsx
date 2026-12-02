@@ -50,7 +50,7 @@ export function emptyPlayer(
     cellId: -1,
     champId: 0,
     isHover: false,
-    championName: "—",
+    championName: "-",
     gameName: "",
     tagLine: "",
     icon: "",

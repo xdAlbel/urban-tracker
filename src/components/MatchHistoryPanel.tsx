@@ -41,7 +41,7 @@ export type MatchSummary = {
   participants?: MatchParticipant[];
   cs?: number;
   visionScore?: number;
-  /** Crowd control score (seconds of CC applied) — Riot `timeCCingOthers`. */
+  /** Crowd control score (seconds of CC applied) - Riot `timeCCingOthers`. */
   ccScore?: number;
   roleBoundItem?: number;
   roleQuestComplete?: boolean;
@@ -82,7 +82,7 @@ type Props = {
 function friendlyRiotError(err: unknown): string {
   const raw = String(err);
   if (/failed to decrypt|invalid\/expired api key|403/i.test(raw)) {
-    return "Riot API key invalid or expired (or region/routing mismatch). Update it in Settings — personal keys expire every 24h.";
+    return "Riot API key invalid or expired (or region/routing mismatch). Update it in Settings - personal keys expire every 24h.";
   }
   return raw;
 }
@@ -104,7 +104,7 @@ function mapParticipant(
   const icon = Number(p.profileIcon ?? 0);
   return {
     puuid: String(p.puuid ?? ""),
-    championName: String(p.championName ?? "—"),
+    championName: String(p.championName ?? "-"),
     name: participantName(p),
     gameName,
     tagLine,
@@ -134,7 +134,7 @@ function parsePerks(me: Record<string, unknown> | undefined): {
 
 /**
  * In-progress role-quest trackers (CDragon). Completed games put a reward /
- * boots / Unleashed TP in `roleBoundItem` — many rewards are still 12xx, so
+ * boots / Unleashed TP in `roleBoundItem` - many rewards are still 12xx, so
  * a blanket 1200–1299 check wrongly marks them incomplete.
  */
 const ROLE_QUEST_IN_PROGRESS_IDS = new Set([
@@ -261,7 +261,7 @@ export function MatchHistoryPanel({
     gameName?: string;
     tagLine?: string;
   }): Promise<string> {
-    // Prefer an already-known Riot API puuid (e.g. from Match-V5) — skips lookup
+    // Prefer an already-known Riot API puuid (e.g. from Match-V5) - skips lookup
     const fallback = opts.puuid?.trim() || "";
     if (fallback) return fallback;
 
@@ -327,7 +327,7 @@ export function MatchHistoryPanel({
 
           details.push({
             matchId,
-            champion: String(me?.championName ?? "—"),
+            champion: String(me?.championName ?? "-"),
             win: Boolean(me?.win),
             kills,
             deaths,
@@ -407,7 +407,7 @@ export function MatchHistoryPanel({
         });
       }
 
-      // Show history immediately — badge sync must not block the list
+      // Show history immediately - badge sync must not block the list
       setMatches(details);
       onMatchesLoadedRef.current?.(details);
       setBusy(false);
@@ -459,7 +459,7 @@ export function MatchHistoryPanel({
       setGameName(id.gameName);
       setTagLine(id.tagLine);
     }
-    // Clicked players: key on Match-V5 puuid. Own profile: key on Riot ID only —
+    // Clicked players: key on Match-V5 puuid. Own profile: key on Riot ID only -
     // never append identity.puuid (LCU→API puuid enrich would retrigger loadFor).
     const key =
       trustPuuid && identity.puuid?.trim()
@@ -472,7 +472,7 @@ export function MatchHistoryPanel({
     if (!key || key === lastAutoKey.current) return;
     if (!id && !identity.puuid) return;
     lastAutoKey.current = key;
-    // LCU puuid ≠ Riot API puuid — only trust Match-V5 / API puuids (clicked players).
+    // LCU puuid ≠ Riot API puuid - only trust Match-V5 / API puuids (clicked players).
     // Own LCU profile: resolve via name#tag. Clicked player: use roster puuid directly.
     const apiPuuid =
       trustPuuid && identity.puuid?.trim()

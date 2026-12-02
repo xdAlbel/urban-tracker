@@ -92,7 +92,7 @@ function RoleBars({
         const fillPct = Math.max(8, (r.games / maxGames) * 100);
         return (
           <div className="match-stats-role-col" key={r.role}>
-            <div className="match-stats-role-bar-track" title={`${r.games} games`}>
+            <div className="match-stats-role-bar-track">
               <div
                 className="match-stats-role-bar-fill"
                 style={{ height: `${fillPct}%` }}

@@ -75,7 +75,7 @@ function MainApp() {
   });
   const session = useLcuSession();
 
-  // Launch-only update check — no intervals, no later polls.
+  // Launch-only update check - no intervals, no later polls.
   useEffect(() => {
     void checkForUpdateOnLaunch(setUpdatePhase);
   }, []);
@@ -193,7 +193,7 @@ function MainApp() {
         });
       })
       .catch(() => {
-        /* offline / empty — guessing falls back to epsilon */
+        /* offline / empty - guessing falls back to epsilon */
       });
 
     return () => {
@@ -209,7 +209,6 @@ function MainApp() {
         <Sidebar
           nav={nav}
           onNav={setNav}
-          patch={patch}
           connected={session.connected}
           phase={session.phase}
           inGame={session.inGame}
@@ -232,6 +231,7 @@ function MainApp() {
           {nav === "settings" && (
             <SettingsPanel
               settings={settings}
+              patch={patch}
               onSettingsChange={setSettings}
             />
           )}

@@ -27,7 +27,7 @@ export type ChampionMastery = {
 
 type Props = {
   identity?: SummonerInfo | null;
-  /** When true, identity.puuid is Match-V5 / Riot API — skip name#tag lookup. */
+  /** When true, identity.puuid is Match-V5 / Riot API - skip name#tag lookup. */
   trustPuuid?: boolean;
 };
 

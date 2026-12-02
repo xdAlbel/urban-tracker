@@ -44,7 +44,7 @@ function playerKey(summoner: SummonerInfo | null, trustPuuid: boolean): string {
 function Placeholder({ label }: { label: string }) {
   return (
     <div className="profile-tab-placeholder">
-      <p className="muted">{label} — coming soon.</p>
+      <p className="muted">{label} - coming soon.</p>
     </div>
   );
 }

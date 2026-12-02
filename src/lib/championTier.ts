@@ -77,7 +77,7 @@ export function aggregateChampions(matches: MatchSummary[]): ChampionAgg[] {
 
   for (const m of matches) {
     const name = (m.champion ?? "").trim();
-    if (!name || name === "—") continue;
+    if (!name || name === "-") continue;
     if (m.win == null || m.kills == null || m.deaths == null || m.assists == null) {
       continue;
     }
@@ -171,7 +171,7 @@ export function groupByTier(
 }
 
 export function formatCompact(n: number): string {
-  if (!Number.isFinite(n)) return "—";
+  if (!Number.isFinite(n)) return "-";
   if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (Math.abs(n) >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
   return String(Math.round(n));

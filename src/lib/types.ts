@@ -131,7 +131,7 @@ export function normalizeLiveHudOverlay(
 
 function clampPct(n: number): number {
   if (!Number.isFinite(n)) return 0;
-  // Soft bound only — LiveOverlay size-clamps so the whole widget stays on-screen.
+  // Soft bound only - LiveOverlay size-clamps so the whole widget stays on-screen.
   return Math.max(0, Math.min(100, n));
 }
 

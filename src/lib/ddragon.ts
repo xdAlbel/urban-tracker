@@ -125,7 +125,7 @@ export function championIconUrl(championIdOrName: string | number) {
   const resolved =
     championNameFromId(championIdFromName(championIdOrName) ?? 0) ??
     String(championIdOrName).trim();
-  if (!resolved || resolved === "—") return "";
+  if (!resolved || resolved === "-") return "";
   return `${cachedCdn}/img/champion/${resolved}.png`;
 }
 
@@ -257,7 +257,7 @@ export function profileIconUrl(iconId: number | string) {
 
 /** Full-bleed splash art (not versioned under /cdn/{version}/). */
 export function championSplashUrl(championId: string, skinNum = 0) {
-  if (!championId || championId === "—") return "";
+  if (!championId || championId === "-") return "";
   return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${championId}_${skinNum}.jpg`;
 }
 
@@ -268,7 +268,7 @@ export function pickMostPlayedChampion(
   const counts = new Map<string, number>();
   for (const raw of champions) {
     const name = (raw ?? "").trim();
-    if (!name || name === "—") continue;
+    if (!name || name === "-") continue;
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   if (counts.size === 0) return null;
@@ -341,8 +341,8 @@ export function roleQuestTip(
   return {
     title: `${label} Role Quest`,
     body: completed
-      ? "Completed — role reward unlocked this game."
-      : "Incomplete — role quest was not finished this game.",
+      ? "Completed - role reward unlocked this game."
+      : "Incomplete - role quest was not finished this game.",
   };
 }
 

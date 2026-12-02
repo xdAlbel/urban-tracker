@@ -167,12 +167,12 @@ export function parseTimelineExtras(
     for (const [pid, pframe] of Object.entries(pf)) {
       const gold = Number(pframe.totalGold ?? pframe.currentGold ?? 0);
       // Timeline participantFrames are keyed by participantId string; team from match needed.
-      // We store teamId on participants separately — use participantId mapping if present.
+      // We store teamId on participants separately - use participantId mapping if present.
       const teamId = Number(pframe.teamId ?? 0);
       if (teamId === myTeamId) allyGold += gold;
       else if (teamId) enemyGold += gold;
       else {
-        // Fallback: Riot timeline frames often lack teamId — infer 1-5 blue, 6-10 red
+        // Fallback: Riot timeline frames often lack teamId - infer 1-5 blue, 6-10 red
         const id = Number(pid);
         const inferredTeam = id <= 5 ? 100 : 200;
         if (inferredTeam === myTeamId) allyGold += gold;

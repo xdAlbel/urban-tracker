@@ -36,11 +36,12 @@ export function TitleBar() {
 
   return (
     <header className="titlebar">
-      <div className="titlebar-drag" data-tauri-drag-region onDoubleClick={toggleMaximize}>
-        <span className="titlebar-brand" data-tauri-drag-region>
-          Urban Alpha
-        </span>
-      </div>
+      <div
+        className="titlebar-drag"
+        data-tauri-drag-region
+        onDoubleClick={toggleMaximize}
+        aria-hidden
+      />
       <div className="titlebar-controls">
         <button
           type="button"

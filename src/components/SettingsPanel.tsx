@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
+import { Cable, Swords, MonitorSmartphone } from "lucide-react";
 import { PLATFORM_REGIONS, ROUTINGS } from "../lib/regions";
 import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
 import { urbanClearAllAwards, urbanSeedBadges } from "../lib/urbanApi";
 import { OverlaySettingsPanel } from "./OverlaySettingsPanel";
+import { Toggle } from "./Toggle";
 
 type Props = {
   settings: AppSettings;
+  patch: string | null;
   onSettingsChange: (next: AppSettings) => void;
 };
 
-export function SettingsPanel({ settings, onSettingsChange }: Props) {
+export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
   const [draft, setDraft] = useState(settings);
 
   useEffect(() => {
@@ -23,6 +26,13 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
   function update<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
     setDraft((d) => ({ ...d, [key]: value }));
     setSaved(false);
+  }
+
+  function patchLive<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
+    const next = { ...draft, [key]: value };
+    setDraft(next);
+    setSaved(false);
+    onSettingsChange(next);
   }
 
   async function save() {
@@ -40,7 +50,14 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
   return (
     <div className="settings-page">
       <header className="settings-header">
-        <h2>Settings</h2>
+        <div className="settings-header-titles">
+          <h2>Settings</h2>
+          {patch ? (
+            <p className="settings-patch muted">Patch {patch}</p>
+          ) : (
+            <p className="settings-patch muted">Patch -</p>
+          )}
+        </div>
         <button type="button" onClick={save}>
           Save
         </button>
@@ -49,21 +66,27 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
       {error && <p className="error">{error}</p>}
       {saved && <p className="ok-msg">Settings saved.</p>}
 
-      <div className="settings-layout">
+      <div className="settings-stack">
         <section
           className="settings-category"
           aria-labelledby="settings-connections"
         >
           <div className="settings-category-head">
-            <h3 id="settings-connections">APIs &amp; Client</h3>
+            <span className="settings-category-icon" aria-hidden>
+              <Cable size={18} strokeWidth={1.75} />
+            </span>
+            <div>
+              <h3 id="settings-connections">APIs &amp; Client</h3>
+              <p className="muted">Riot, Urban, and League client connection</p>
+            </div>
           </div>
 
           <div className="settings-groups">
             <div className="settings-group">
               <h4 className="settings-group-title">Riot</h4>
               <div className="settings-fields">
-                <label>
-                  API key
+                <label className="settings-field">
+                  <span className="settings-field-label">API key</span>
                   <input
                     type="password"
                     value={draft.riotApiKey}
@@ -73,8 +96,8 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
                   />
                 </label>
                 <div className="form-row">
-                  <label>
-                    Platform region
+                  <label className="settings-field">
+                    <span className="settings-field-label">Platform region</span>
                     <select
                       value={draft.region}
                       onChange={(e) => update("region", e.target.value)}
@@ -86,8 +109,8 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
                       ))}
                     </select>
                   </label>
-                  <label>
-                    Routing
+                  <label className="settings-field">
+                    <span className="settings-field-label">Routing</span>
                     <select
                       value={draft.routing}
                       onChange={(e) => update("routing", e.target.value)}
@@ -106,8 +129,8 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
             <div className="settings-group">
               <h4 className="settings-group-title">Urban</h4>
               <div className="settings-fields">
-                <label>
-                  Base URL
+                <label className="settings-field">
+                  <span className="settings-field-label">Base URL</span>
                   <input
                     type="url"
                     value={draft.urbanApiBaseUrl}
@@ -116,8 +139,8 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
                     autoComplete="off"
                   />
                 </label>
-                <label>
-                  API key
+                <label className="settings-field">
+                  <span className="settings-field-label">API key</span>
                   <input
                     type="password"
                     value={draft.urbanApiKey}
@@ -171,7 +194,7 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
                           (result.remainingBadgeRanks ?? 0);
                         setSeedMsg(
                           left > 0
-                            ? `Clear incomplete — ${left} badge rows still remain. Restart Urban API and try again.`
+                            ? `Clear incomplete - ${left} badge rows still remain. Restart Urban API and try again.`
                             : `Cleared all badge data (awards ${result.deletedMatchBadges ?? 0}, ranks ${result.deletedBadgeRanks ?? 0}).`,
                         );
                       } catch (e) {
@@ -187,51 +210,15 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
             </div>
 
             <div className="settings-group">
-              <h4 className="settings-group-title">Champ select</h4>
+              <h4 className="settings-group-title">
+                <MonitorSmartphone size={15} strokeWidth={1.75} aria-hidden />
+                Client
+              </h4>
               <div className="settings-fields">
-                <label className="settings-check">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(draft.autoImportRunes)}
-                    onChange={(e) => {
-                      const next = {
-                        ...draft,
-                        autoImportRunes: e.target.checked,
-                      };
-                      setDraft(next);
-                      setSaved(false);
-                      onSettingsChange(next);
-                    }}
-                  />
-                  Auto-import top rune page on hover / pick
-                </label>
-                <label className="settings-check">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(draft.autoImportSummoners)}
-                    onChange={(e) => {
-                      const next = {
-                        ...draft,
-                        autoImportSummoners: e.target.checked,
-                      };
-                      setDraft(next);
-                      setSaved(false);
-                      onSettingsChange(next);
-                    }}
-                  />
-                  Auto-import top summoner spells on hover / pick
-                </label>
-                <p className="muted">
-                  You can always click a suggestion to import manually.
-                </p>
-              </div>
-            </div>
-
-            <div className="settings-group">
-              <h4 className="settings-group-title">Client</h4>
-              <div className="settings-fields">
-                <label>
-                  Live Client poll interval (ms)
+                <label className="settings-field">
+                  <span className="settings-field-label">
+                    Live Client poll interval (ms)
+                  </span>
                   <input
                     type="number"
                     min={250}
@@ -242,8 +229,8 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
                     }
                   />
                 </label>
-                <label>
-                  League install path
+                <label className="settings-field">
+                  <span className="settings-field-label">League install path</span>
                   <input
                     type="text"
                     value={draft.leagueInstallPath}
@@ -254,6 +241,53 @@ export function SettingsPanel({ settings, onSettingsChange }: Props) {
                   />
                 </label>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          className="settings-category"
+          aria-labelledby="settings-champ-select"
+        >
+          <div className="settings-category-head">
+            <span className="settings-category-icon" aria-hidden>
+              <Swords size={18} strokeWidth={1.75} />
+            </span>
+            <div>
+              <h3 id="settings-champ-select">Champ select</h3>
+              <p className="muted">
+                Auto-import suggestions - you can still click to import manually
+              </p>
+            </div>
+          </div>
+          <div className="settings-fields">
+            <div className="settings-toggle-row">
+              <div className="settings-toggle-copy">
+                <span className="settings-field-label">Auto-import runes</span>
+                <span className="muted">
+                  Apply the top rune page on hover / pick
+                </span>
+              </div>
+              <Toggle
+                checked={Boolean(draft.autoImportRunes)}
+                onChange={(v) => patchLive("autoImportRunes", v)}
+                aria-label="Auto-import runes"
+              />
+            </div>
+            <div className="settings-toggle-row">
+              <div className="settings-toggle-copy">
+                <span className="settings-field-label">
+                  Auto-import summoner spells
+                </span>
+                <span className="muted">
+                  Apply the top summoners on hover / pick
+                </span>
+              </div>
+              <Toggle
+                checked={Boolean(draft.autoImportSummoners)}
+                onChange={(v) => patchLive("autoImportSummoners", v)}
+                aria-label="Auto-import summoner spells"
+              />
             </div>
           </div>
         </section>

@@ -18,7 +18,7 @@ export type UpdateStatusListener = (phase: UpdatePhase) => void;
 export async function checkForUpdateOnLaunch(
   onStatus?: UpdateStatusListener,
 ): Promise<void> {
-  // Dev builds are unsigned / not installed — skip so startup stays clean.
+  // Dev builds are unsigned / not installed - skip so startup stays clean.
   if (import.meta.env.DEV) return;
 
   onStatus?.({ status: "checking" });
@@ -70,7 +70,7 @@ export async function checkForUpdateOnLaunch(
     onStatus?.({ status: "restarting", version: update.version });
     await relaunch();
   } catch (err) {
-    // Offline / no release yet / network blip — never block the app.
+    // Offline / no release yet / network blip - never block the app.
     const message = err instanceof Error ? err.message : String(err);
     console.warn("[updater]", message);
     onStatus?.({ status: "error", message });

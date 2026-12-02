@@ -47,7 +47,7 @@ type DragState = {
   originY: number;
   dx: number;
   dy: number;
-  /** Widget size at drag start — used to keep the panel fully on-screen. */
+  /** Widget size at drag start - used to keep the panel fully on-screen. */
   elW: number;
   elH: number;
 };
@@ -632,7 +632,7 @@ export function LiveOverlay() {
       {interactive ? (
         <>
           <div className="live-ov-edit-banner">
-            Drag widgets — close when done
+            Drag widgets - close when done
           </div>
           <button
             type="button"

@@ -65,7 +65,7 @@ async function resolveRiotIdForPuuid(
   }
 
   throw new Error(
-    "Cannot register Urban account — missing gameName#tagLine for this player.",
+    "Cannot register Urban account - missing gameName#tagLine for this player.",
   );
 }
 

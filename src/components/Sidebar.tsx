@@ -6,7 +6,6 @@ import { PlayerCard } from "./PlayerCard";
 type Props = {
   nav: NavId;
   onNav: (id: NavId) => void;
-  patch: string | null;
   connected: boolean;
   phase: string;
   inGame: boolean;
@@ -23,7 +22,6 @@ const ITEMS: { id: NavId; label: string; icon: LucideIcon }[] = [
 export function Sidebar({
   nav,
   onNav,
-  patch,
   connected,
   phase,
   inGame,
@@ -34,11 +32,6 @@ export function Sidebar({
   return (
     <aside className="sidebar" aria-label="Main navigation">
       <div className="sidebar-top">
-        {patch && (
-          <div className="sidebar-patch">
-            <span className="sidebar-patch-full">Patch {patch}</span>
-          </div>
-        )}
         <nav className="sidebar-nav">
           {ITEMS.map((item) => {
             const Icon = item.icon;

@@ -387,7 +387,7 @@ function stepAcceptIds(step: OverlayBuildStep): number[] {
   return ids;
 }
 
-/** Next incomplete step — any suggested item for that tier counts. */
+/** Next incomplete step - any suggested item for that tier counts. */
 export function nextBuildStepIndex(
   steps: OverlayBuildStep[],
   inventory: number[],

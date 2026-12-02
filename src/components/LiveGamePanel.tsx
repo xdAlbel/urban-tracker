@@ -119,7 +119,7 @@ type Props = {
 const SKILL_ROWS = ["Q", "W", "E", "R"] as const;
 
 function formatTime(seconds?: number) {
-  if (seconds == null) return "—";
+  if (seconds == null) return "-";
   const s = Math.floor(seconds);
   const m = Math.floor(s / 60);
   const r = s % 60;
@@ -245,7 +245,7 @@ function mapLivePlayer(
       championName:
         championNameFromId(champId) ??
         p.championName ??
-        (champId > 0 ? String(champId) : "—"),
+        (champId > 0 ? String(champId) : "-"),
       gameName,
       tagLine,
       icon: champId > 0 ? championIconUrl(champId) : "",
@@ -424,7 +424,7 @@ function LaneEconomyBar({
     return (
       <GameTooltip content={{ title: "Gold / CS", body: "No data yet" }}>
         <div className="lane-matchup is-empty">
-          <span className="lane-matchup-label muted">—</span>
+          <span className="lane-matchup-label muted">-</span>
           <div className="lane-matchup-line" />
           <span className="lane-economy-cs muted">0 / 0</span>
         </div>

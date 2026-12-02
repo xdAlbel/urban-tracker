@@ -69,7 +69,7 @@ export function timerRemainingMs(
   return Math.max(0, timer.adjustedTimeLeftInPhase - (now - anchor));
 }
 
-/** LCU `session.timer` — used for the champ-select countdown. */
+/** LCU `session.timer` - used for the champ-select countdown. */
 export function extractTimer(
   session: Record<string, unknown> | null,
 ): ChampSelectTimer | null {
@@ -215,7 +215,7 @@ export function extractBans(session: Record<string, unknown> | null): BanSide {
     else pushBan(enemy, enemySeen, id, false);
   }
 
-  // Hovered (not yet locked) bans — dimmed in the ban strip.
+  // Hovered (not yet locked) bans - dimmed in the ban strip.
   for (const action of actions) {
     if (action.type !== "ban" || action.completed) continue;
     const id = Number(action.championId ?? 0);

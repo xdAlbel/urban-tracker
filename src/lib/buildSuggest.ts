@@ -215,12 +215,12 @@ function starterMainAndFlexCandidates(starters: UrbanRankedStat[]): {
     // Standalone Health Potion is a companion, not its own starter option.
     if (isOnlyHealthPotion(ids)) continue;
 
-    // Doran's + potion, etc. — keep as stored.
+    // Doran's + potion, etc. - keep as stored.
     bumpBucket(starterBuckets, ids, games, wins);
   }
 
   if (pairSealRefill && (sealGames > 0 || refillGames > 0)) {
-    // Avoid double-counting separate Seal / Refillable keys — use the larger sample.
+    // Avoid double-counting separate Seal / Refillable keys - use the larger sample.
     const useSeal = sealGames >= refillGames;
     bumpBucket(
       starterBuckets,

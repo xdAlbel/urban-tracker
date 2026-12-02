@@ -111,7 +111,7 @@ function ChampRow({ row }: { row: ChampionAgg }) {
 }
 
 export function ChampionsTab({ matches, loading }: Props) {
-  const usable = matches.filter((m) => m.champion && m.champion !== "—");
+  const usable = matches.filter((m) => m.champion && m.champion !== "-");
   const rows = aggregateChampions(usable);
   const byTier = groupByTier(rows);
 
@@ -123,7 +123,7 @@ export function ChampionsTab({ matches, loading }: Props) {
     return (
       <p className="muted">
         No recent matches yet. Open History first (or wait for it to finish
-        loading) — champions are ranked from those games.
+        loading) - champions are ranked from those games.
       </p>
     );
   }

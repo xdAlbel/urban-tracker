@@ -44,6 +44,34 @@ body {
   background: var(--bg);
 }
 
+/* Thin in-app scrollbars (WebView + Firefox). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 button,
 input,
 select {
@@ -96,43 +124,41 @@ label {
 .app-body {
   flex: 1;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: row;
   overflow: hidden;
   position: relative;
 }
 
+/* Overlay chrome: content (splash, etc.) paints to the top edge.
+   Starts after the sidebar so nav can sit high without fighting the drag strip. */
 .titlebar {
+  position: absolute;
+  top: 0;
+  left: var(--sidebar-collapsed);
+  right: 0;
   height: var(--titlebar-height);
-  flex-shrink: 0;
   display: flex;
   align-items: stretch;
   justify-content: space-between;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--border);
+  background: transparent;
+  border: none;
   user-select: none;
-  z-index: 50;
+  z-index: 100;
+  pointer-events: none;
 }
 
 .titlebar-drag {
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  padding: 0 0.85rem;
-}
-
-.titlebar-brand {
-  font-size: 0.82rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  color: var(--text);
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .titlebar-controls {
   display: flex;
   flex-shrink: 0;
+  pointer-events: auto;
 }
 
 .titlebar-btn {
@@ -146,19 +172,21 @@ label {
   border: none;
   border-radius: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--text);
   cursor: pointer;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 }
 
 .titlebar-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.1);
   border-color: transparent;
-  color: var(--text);
+  color: #fff;
 }
 
 .titlebar-btn-close:hover {
   background: #e81123;
   color: #fff;
+  text-shadow: none;
 }
 
 .update-banner {
@@ -213,7 +241,7 @@ label {
   align-items: center;
   border-right: 1px solid var(--border);
   background: var(--bg-elevated);
-  padding: 0.85rem 0;
+  padding: 0.85rem 0 0.85rem;
   height: 100%;
   align-self: stretch;
   overflow: hidden;
@@ -224,14 +252,14 @@ label {
 .sidebar:hover {
   width: var(--sidebar-expanded);
   align-items: stretch;
-  padding: 0.85rem 0.55rem;
+  padding: 0.85rem 0.55rem 0.85rem;
 }
 
 .sidebar-top {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.25rem;
   min-width: 0;
   width: 100%;
 }
@@ -240,7 +268,6 @@ label {
   align-items: stretch;
 }
 
-.sidebar-patch-full,
 .nav-label,
 .player-meta {
   opacity: 0;
@@ -250,26 +277,10 @@ label {
   transition: opacity 120ms ease, max-width 160ms ease;
 }
 
-.sidebar:hover .sidebar-patch-full,
 .sidebar:hover .nav-label,
 .sidebar:hover .player-meta {
   opacity: 1;
   max-width: 160px;
-}
-
-.sidebar-patch {
-  color: var(--muted);
-  font-size: 0.75rem;
-  padding: 0;
-  min-height: 0;
-  width: 100%;
-  text-align: center;
-}
-
-.sidebar:hover .sidebar-patch {
-  padding: 0 0.35rem;
-  text-align: left;
-  min-height: 0.9rem;
 }
 
 .sidebar-nav {
@@ -277,7 +288,7 @@ label {
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
-  margin-top: 0.35rem;
+  margin-top: 0;
   width: 100%;
 }
 
@@ -352,9 +363,10 @@ label {
 
 .sidebar:hover .player-card {
   justify-content: flex-start;
+  align-items: center;
   gap: 0.7rem;
   width: 100%;
-  padding: 0.35rem 0.2rem;
+  padding: 0 0.2rem;
 }
 
 .player-card.clickable {
@@ -1439,8 +1451,9 @@ button.match-row-team-name.is-link:hover {
   border: none;
   border-radius: 0;
   background: transparent;
-  min-height: 160px;
-  margin: -1.1rem -1.25rem 0;
+  min-height: calc(160px + var(--titlebar-height));
+  /* Bleed under overlay titlebar + content padding so splash hits the window top. */
+  margin: calc(-1 * (var(--titlebar-height) + 0.55rem)) -1.25rem 0;
   padding: 0;
 }
 
@@ -1478,7 +1491,7 @@ button.match-row-team-name.is-link:hover {
   display: flex;
   align-items: center;
   gap: 1.1rem;
-  padding: 1.5rem 1.25rem 1.75rem;
+  padding: calc(var(--titlebar-height) + 0.85rem) 1.25rem 1.75rem;
 }
 
 .profile-avatar-wrap {
@@ -1603,7 +1616,7 @@ button.match-row-team-name.is-link:hover {
 
 .player-name {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 1rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1611,12 +1624,12 @@ button.match-row-team-name.is-link:hover {
 
 .player-phase {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.9rem;
   margin-top: 0.1rem;
 }
 
 .content {
-  padding: 1.1rem 1.25rem 4.75rem;
+  padding: calc(var(--titlebar-height) + 0.55rem) 1.25rem 4.75rem;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -1665,38 +1678,61 @@ button.match-row-team-name.is-link:hover {
   margin-bottom: 0.35rem;
 }
 
+.settings-header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
 .settings-header h2 {
   margin: 0;
   font-size: 1.15rem;
 }
 
-.settings-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 1fr);
-  gap: 0 2rem;
-  align-items: start;
+.settings-patch {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
   margin-top: 0.75rem;
   border-top: 1px solid var(--border);
+  max-width: 52rem;
 }
 
 .settings-category {
-  padding: 1.15rem 0;
+  padding: 1.25rem 0;
   min-width: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 
-.settings-layout > .settings-category + .settings-category {
-  border-left: 1px solid var(--border);
-  padding-left: 2rem;
+.settings-category:last-child {
+  border-bottom: none;
 }
 
 .settings-category-head {
-  margin-bottom: 0.85rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.settings-category-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
 }
 
 .settings-category-head h3 {
   margin: 0;
-  font-size: 0.95rem;
-  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--text);
 }
 
 .settings-category-head p {
@@ -1705,39 +1741,54 @@ button.match-row-team-name.is-link:hover {
 }
 
 .settings-groups {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
 }
 
 .settings-group {
   min-width: 0;
 }
 
-.settings-group:last-child {
-  grid-column: 1 / -1;
-}
-
 .settings-group-title {
-  margin: 0 0 0.55rem;
+  margin: 0 0 0.65rem;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--text);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .settings-fields {
   display: flex;
   flex-direction: column;
+  gap: 0.75rem;
 }
 
-.settings-fields > label {
-  margin-bottom: 0.75rem;
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: var(--text-sm);
 }
 
-.settings-fields .form-row > label {
+.settings-field-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.settings-fields .form-row {
+  margin-bottom: 0;
+}
+
+.settings-fields .form-row > .settings-field {
   flex: 1;
   min-width: 0;
-  margin-bottom: 0;
 }
 
 .settings-actions {
@@ -1753,25 +1804,131 @@ button.match-row-team-name.is-link:hover {
   font-size: 0.85em;
 }
 
-@media (max-width: 960px) {
-  .settings-layout {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-soft) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
 
-  .settings-layout > .settings-category + .settings-category {
-    border-left: none;
-    padding-left: 0;
-    border-top: 1px solid var(--border);
-  }
+.settings-toggle-row.is-compact {
+  padding: 0;
+  background: transparent;
+  border: none;
+  min-height: 0;
+  gap: 0.55rem;
+}
 
-  .settings-groups {
-    grid-template-columns: 1fr;
-  }
+.settings-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
 
-  .settings-group:last-child {
-    grid-column: auto;
-  }
+.settings-toggle-copy .muted {
+  font-size: var(--text-sm);
+}
+
+.settings-inline-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.settings-inline-field select {
+  width: auto;
+  min-width: 9rem;
+}
+
+.settings-slider-row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) 2.75rem;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.settings-slider-row input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  height: 4px;
+  appearance: none;
+  background: var(--border);
+  border-radius: 999px;
+  outline: none;
+}
+
+.settings-slider-row input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.settings-slider-row input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+}
+
+.toggle {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--border);
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+
+.toggle.is-on {
+  background: color-mix(in srgb, var(--accent) 80%, #fff 5%);
+}
+
+.toggle:hover {
+  border-color: transparent;
+}
+
+.toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 140ms ease;
+}
+
+.toggle.is-on .toggle-thumb {
+  transform: translateX(18px);
 }
 
 .badges-tab {
@@ -2694,7 +2851,7 @@ button.match-row-team-name.is-link:hover {
   width: 100%;
 }
 
-/* Same gutter as skill-priority › — sits on the primary item row only */
+/* Same gutter as skill-priority › - sits on the primary item row only */
 .build-step-sep-col {
   display: flex;
   flex-direction: column;
@@ -2841,16 +2998,6 @@ button.match-row-team-name.is-link:hover {
   font-size: 0.85rem;
 }
 
-.settings-check {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-}
-
-.settings-check input {
-  width: auto;
-}
 
 @media (max-width: 900px) {
   .build-suggest-row {
@@ -2981,7 +3128,7 @@ button.match-row-team-name.is-link:hover {
 .overlay-master {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.55rem;
   margin-bottom: 1rem;
   padding-bottom: 0.85rem;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
@@ -2996,7 +3143,7 @@ button.match-row-team-name.is-link:hover {
 .overlay-widget-card {
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 0.75rem 0.85rem;
+  padding: 0.85rem 0.9rem;
   background: var(--bg-elevated);
 }
 
@@ -3005,20 +3152,18 @@ button.match-row-team-name.is-link:hover {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.overlay-widget-card-head strong {
+  font-size: 1rem;
+  font-weight: 650;
 }
 
 .overlay-widget-fields {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.55rem;
-}
-
-.overlay-widget-fields label {
   display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin: 0;
+  flex-direction: column;
+  gap: 0.65rem;
 }
 
 .overlay-widget-fields input[type="color"] {
@@ -3031,26 +3176,13 @@ button.match-row-team-name.is-link:hover {
   cursor: pointer;
 }
 
-.overlay-widget-fields input[type="range"] {
-  flex: 1;
-  min-width: 0;
-}
-
 .overlay-opacity-val {
-  min-width: 2.5rem;
+  font-size: var(--text-sm);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.check {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0;
-  width: auto;
-}
-
-/* —— Live HUD overlay window —— */
+/* -- Live HUD overlay window -- */
 html.is-overlay-window,
 html.is-overlay-window body,
 html.is-overlay-window #root {
@@ -3203,7 +3335,7 @@ html.is-overlay-window #root {
 }
 
 .live-ov-build {
-  /* last | current | next — size to content, not a tall empty box */
+  /* last | current | next - size to content, not a tall empty box */
   box-sizing: border-box;
   width: fit-content;
   min-width: 148px;
@@ -3378,7 +3510,7 @@ html.is-overlay-window #root {
   font-size: 0.78rem;
 }
 
-/* —— Global search (Ctrl+K) —— */
+/* -- Global search (Ctrl+K) -- */
 .global-search-backdrop {
   position: fixed;
   inset: 0;

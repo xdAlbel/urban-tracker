@@ -53,7 +53,7 @@ import {
 type Props = {
   session: Record<string, unknown> | null;
   settings: AppSettings;
-  /** Full DDragon version e.g. 16.23.1 — converted to major.minor for API. */
+  /** Full DDragon version e.g. 16.23.1 - converted to major.minor for API. */
   patch: string | null;
 };
 
@@ -115,10 +115,10 @@ function parseTeam(
       session,
     );
     const championName =
-      championNameFromId(champId) ?? (champId > 0 ? String(champId) : "—");
+      championNameFromId(champId) ?? (champId > 0 ? String(champId) : "-");
     const icon = champId > 0 ? championIconUrl(champId) : "";
     const assignedRaw = normalizeRole(String(e.assignedPosition ?? ""));
-    // normalizeRole maps empty/none → "UNKNOWN" (truthy) — treat as unset.
+    // normalizeRole maps empty/none → "UNKNOWN" (truthy) - treat as unset.
     const assigned =
       assignedRaw && assignedRaw !== "UNKNOWN" ? assignedRaw : "";
     const guessedUi = guessedByCell?.get(cellId) ?? "";
@@ -154,7 +154,7 @@ function BanIcons({
   return (
     <div className={`champ-select-ban-icons${mirror ? " is-mirror" : ""}`}>
       {bans.length === 0 ? (
-        <span className="muted champ-select-ban-empty">—</span>
+        <span className="muted champ-select-ban-empty">-</span>
       ) : (
         bans.map((ban) => {
           const src = championIconUrl(ban.championId);
@@ -237,7 +237,7 @@ function ChampSelectTimer({
   ]);
 
   if (!timer) {
-    return <div className="champ-select-timer muted">—</div>;
+    return <div className="champ-select-timer muted">-</div>;
   }
 
   return (
@@ -297,7 +297,7 @@ function MatchupBar({ matchup }: { matchup: UrbanLaneMatchup | null }) {
     return (
       <GameTooltip content={{ title: "No matchup data yet" }}>
         <div className="lane-matchup is-empty">
-          <span className="lane-matchup-label muted">—</span>
+          <span className="lane-matchup-label muted">-</span>
           <div className="lane-matchup-line" />
         </div>
       </GameTooltip>
@@ -472,7 +472,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
     [session, enemyGuessedRoles],
   );
 
-  /** Manual enemy lane order — drag override on top of guessed roles. */
+  /** Manual enemy lane order - drag override on top of guessed roles. */
   const [enemyRoleOverrides, setEnemyRoleOverrides] = useState<
     Record<string, string>
   >({});
@@ -521,7 +521,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
   );
 
   const lanes = useMemo(() => {
-    // Ally rows follow LCU myTeam order — never reshuffle allies to enemies.
+    // Ally rows follow LCU myTeam order - never reshuffle allies to enemies.
     const rows = allies.map((ally, index) => {
       const softRole = LANE_ORDER[index] ?? "TOP";
       const role =

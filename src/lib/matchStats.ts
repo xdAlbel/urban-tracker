@@ -117,7 +117,7 @@ export function computeChampionStats(
 
   for (const m of matches) {
     const champ = (m.champion ?? "").trim();
-    if (!champ || champ === "—" || m.win == null) continue;
+    if (!champ || champ === "-" || m.win == null) continue;
     const cur = map.get(champ) ?? {
       games: 0,
       wins: 0,

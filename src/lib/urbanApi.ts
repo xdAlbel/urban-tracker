@@ -268,7 +268,7 @@ export type UrbanRolePriorsResponse = {
   priors: Record<string, Partial<Record<string, number>>>;
 };
 
-/** Public GET — role probability table for enemy role guessing. */
+/** Public GET - role probability table for enemy role guessing. */
 export async function urbanRolePriors(
   baseUrl: string,
   opts: { patch: string; tier?: string },
@@ -359,7 +359,7 @@ export async function urbanChampionCounters(
   return (await res.json()) as UrbanCountersResponse;
 }
 
-/** Public GET — no API key. patch is major.minor (e.g. 16.23). */
+/** Public GET - no API key. patch is major.minor (e.g. 16.23). */
 export async function urbanChampionRecommendations(
   baseUrl: string,
   opts: {

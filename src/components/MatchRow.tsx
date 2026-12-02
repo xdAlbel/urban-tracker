@@ -24,7 +24,7 @@ type Props = {
 };
 
 function formatDuration(seconds?: number): string {
-  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return "—";
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return "-";
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
@@ -71,7 +71,7 @@ function MatchRowBadges({ badges }: { badges: UrbanBadgeAward[] }) {
     const measure = () => {
       const parent = clip.parentElement;
       if (!parent) return;
-      // Cap layout width to the percentage — not just paint — so flex
+      // Cap layout width to the percentage - not just paint - so flex
       // wrapping / row snap ignore the clipped chips.
       const cap = parent.clientWidth * BADGE_MAX_PCT;
       const content = track.scrollWidth;
@@ -124,8 +124,6 @@ function TeamColumn({
   return (
     <ul className="match-row-team">
       {players.map((p) => {
-        const riotLabel =
-          p.gameName && p.tagLine ? `${p.gameName}#${p.tagLine}` : p.name;
         const canOpen =
           !p.isMe &&
           Boolean(onSelectPlayer) &&
@@ -153,7 +151,6 @@ function TeamColumn({
               <button
                 type="button"
                 className="match-row-team-name is-link"
-                title={riotLabel}
                 onClick={() =>
                   onSelectPlayer?.({
                     gameName: p.gameName,
@@ -170,9 +167,7 @@ function TeamColumn({
                 {p.name}
               </button>
             ) : (
-              <span className="match-row-team-name" title={riotLabel}>
-                {p.name}
-              </span>
+              <span className="match-row-team-name">{p.name}</span>
             )}
           </li>
         );
@@ -242,9 +237,7 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
               <div className="match-row-champ empty" />
             )}
             {match.champLevel != null && match.champLevel > 0 && (
-              <span className="match-row-level" title={`Level ${match.champLevel}`}>
-                {match.champLevel}
-              </span>
+              <span className="match-row-level">{match.champLevel}</span>
             )}
             {roleIcon && (
               <img className="match-row-role" src={roleIcon} alt={match.role} />
@@ -329,40 +322,40 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
           </div>
 
           <div className="match-row-kda">
-            <strong>{match.kda ?? "—"}</strong>
+            <strong>{match.kda ?? "-"}</strong>
             {kdaRatio != null && (
               <span className="match-row-stat-sub muted">{kdaRatio} KDA</span>
             )}
           </div>
 
-          <div className="match-row-kda" title="Gold per minute">
-            <strong>{gpm != null ? `${gpm} GPM` : "—"}</strong>
+          <div className="match-row-kda">
+            <strong>{gpm != null ? `${gpm} GPM` : "-"}</strong>
             <span className="match-row-stat-sub muted">
-              {match.cs != null ? `${match.cs} CS` : "— CS"}
+              {match.cs != null ? `${match.cs} CS` : "- CS"}
             </span>
           </div>
 
-          <div className="match-row-kda" title="Damage dealt to champions">
+          <div className="match-row-kda">
             <strong className={match.mostDamageOnTeam ? "is-top-damage" : undefined}>
               {formatCompact(match.damageDealt ?? 0)}
             </strong>
             <span className="match-row-stat-sub muted">Dealt</span>
           </div>
 
-          <div className="match-row-kda" title="Damage taken">
+          <div className="match-row-kda">
             <strong>{formatCompact(match.damageTaken ?? 0)}</strong>
             <span className="match-row-stat-sub muted">Taken</span>
           </div>
         </div>
 
         <div className="match-row-meta">
-          <span title="Queue">{queueLabel(match.queue)}</span>
-          <span title="Game length">{formatDuration(match.gameDuration)}</span>
-          <span title="Vision score">
-            {match.visionScore != null ? `${match.visionScore} Vision` : "— Vision"}
+          <span>{queueLabel(match.queue)}</span>
+          <span>{formatDuration(match.gameDuration)}</span>
+          <span>
+            {match.visionScore != null ? `${match.visionScore} Vision` : "- Vision"}
           </span>
-          <span title="Crowd control score">
-            {match.ccScore != null ? `${match.ccScore} CC` : "— CC"}
+          <span>
+            {match.ccScore != null ? `${match.ccScore} CC` : "- CC"}
           </span>
           {(match.badges?.length ?? 0) > 0 && (
             <MatchRowBadges badges={match.badges!} />

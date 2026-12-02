@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Layers } from "lucide-react";
 import { resetOverlayPositions } from "./LiveOverlay";
 import {
   pushOverlaySettings,
@@ -15,6 +16,7 @@ import {
   type OverlayWidgetId,
   type OverlayWidgetSettings,
 } from "../lib/types";
+import { Toggle } from "./Toggle";
 
 type Props = {
   settings: AppSettings;
@@ -59,8 +61,8 @@ export function OverlaySettingsPanel({ settings, onSettingsChange }: Props) {
       await api.setOverlayInteraction(LIVE_HUD_OVERLAY_ID, mode);
       setMessage(
         mode === "clickThrough"
-          ? "Click-through on — clicks pass to League"
-          : "Interactive — drag widgets; use × to leave",
+          ? "Click-through on - clicks pass to League"
+          : "Interactive - drag widgets. Use × to leave",
       );
     } catch (e) {
       setError(String(e));
@@ -86,7 +88,7 @@ export function OverlaySettingsPanel({ settings, onSettingsChange }: Props) {
       await api.showOverlay(LIVE_HUD_OVERLAY_ID);
       await setOverlayPreview(true);
       await api.setOverlayInteraction(LIVE_HUD_OVERLAY_ID, "interactive");
-      setMessage("Interactive — drag widgets; press × on the overlay to leave");
+      setMessage("Interactive - drag widgets. Press × on the overlay to leave");
     } catch (e) {
       setError(String(e));
     }
@@ -126,7 +128,7 @@ export function OverlaySettingsPanel({ settings, onSettingsChange }: Props) {
       await api.showOverlay(LIVE_HUD_OVERLAY_ID);
       await pushOverlaySettings(hud);
       await setOverlayPreview(true);
-      setMessage("Preview open — switch to Interactive to drag");
+      setMessage("Preview open - switch to Interactive to drag");
     } catch (e) {
       setError(String(e));
     }
@@ -151,52 +153,58 @@ export function OverlaySettingsPanel({ settings, onSettingsChange }: Props) {
   return (
     <section className="settings-category" aria-labelledby="settings-overlays">
       <div className="settings-category-head">
-        <h3 id="settings-overlays">Overlays</h3>
-        <p className="muted">
-          Live HUD: ability order, item build, and gold leads. Open Interactive
-          to drag widgets (use the X on the overlay to leave). Keep
-          click-through on during games so clicks reach League.
-        </p>
+        <span className="settings-category-icon" aria-hidden>
+          <Layers size={18} strokeWidth={1.75} />
+        </span>
+        <div>
+          <h3 id="settings-overlays">Overlays</h3>
+          <p className="muted">
+            Live HUD for ability order, item build, and gold. Use Interactive to
+            drag. Keep click-through on in games.
+          </p>
+        </div>
       </div>
+
       <div className="settings-fields">
         {error && <p className="error">{error}</p>}
         {message && <p className="ok-msg">{message}</p>}
 
         <div className="overlay-master">
-          <label className="check">
-            <input
-              type="checkbox"
+          <div className="settings-toggle-row">
+            <div className="settings-toggle-copy">
+              <span className="settings-field-label">Enable Live HUD</span>
+              <span className="muted">Show overlay widgets in game</span>
+            </div>
+            <Toggle
               checked={hud.enabled}
-              onChange={(e) => toggleMaster(e.target.checked)}
+              onChange={(v) => void toggleMaster(v)}
+              aria-label="Enable Live HUD"
             />
-            Enable Live HUD
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
+          </div>
+          <div className="settings-toggle-row">
+            <div className="settings-toggle-copy">
+              <span className="settings-field-label">Click-through</span>
+              <span className="muted">Clicks pass through to League</span>
+            </div>
+            <Toggle
               checked={hud.interactionMode === "clickThrough"}
-              onChange={(e) =>
-                updateMode(
-                  e.target.checked ? "clickThrough" : "interactive",
-                )
+              onChange={(v) =>
+                void updateMode(v ? "clickThrough" : "interactive")
               }
+              aria-label="Click-through"
             />
-            Click-through
-          </label>
+          </div>
           <div className="form-row settings-actions">
-            <button
-              type="button"
-              onClick={() => void enterInteractive()}
-            >
+            <button type="button" onClick={() => void enterInteractive()}>
               Interactive
             </button>
-            <button type="button" onClick={() => showPreview()}>
+            <button type="button" onClick={() => void showPreview()}>
               Show
             </button>
-            <button type="button" onClick={() => hideOverlay()}>
+            <button type="button" onClick={() => void hideOverlay()}>
               Hide
             </button>
-            <button type="button" onClick={() => resetPositions()}>
+            <button type="button" onClick={() => void resetPositions()}>
               Reset positions
             </button>
           </div>
@@ -209,20 +217,18 @@ export function OverlaySettingsPanel({ settings, onSettingsChange }: Props) {
               <div className="overlay-widget-card" key={id}>
                 <div className="overlay-widget-card-head">
                   <strong>{WIDGET_LABELS[id]}</strong>
-                  <label className="check">
-                    <input
-                      type="checkbox"
+                  <div className="settings-toggle-row is-compact">
+                    <span className="settings-field-label">Show</span>
+                    <Toggle
                       checked={w.enabled}
-                      onChange={(e) =>
-                        patchWidget(id, { enabled: e.target.checked })
-                      }
+                      onChange={(v) => void patchWidget(id, { enabled: v })}
+                      aria-label={`Show ${WIDGET_LABELS[id]}`}
                     />
-                    Show
-                  </label>
+                  </div>
                 </div>
                 <div className="overlay-widget-fields">
-                  <label>
-                    Background
+                  <label className="settings-inline-field">
+                    <span className="settings-field-label">Background</span>
                     <input
                       type="color"
                       value={
@@ -231,19 +237,19 @@ export function OverlaySettingsPanel({ settings, onSettingsChange }: Props) {
                           : "#0e1116"
                       }
                       onChange={(e) =>
-                        patchWidget(id, { background: e.target.value })
+                        void patchWidget(id, { background: e.target.value })
                       }
                     />
                   </label>
-                  <label>
-                    Transparency
+                  <label className="settings-slider-row">
+                    <span className="settings-field-label">Transparency</span>
                     <input
                       type="range"
                       min={0}
                       max={100}
                       value={w.opacity}
                       onChange={(e) =>
-                        patchWidget(id, {
+                        void patchWidget(id, {
                           opacity: Number(e.target.value),
                         })
                       }
@@ -254,14 +260,14 @@ export function OverlaySettingsPanel({ settings, onSettingsChange }: Props) {
                   </label>
                   {id === "build" ? (
                     <>
-                      <label>
-                        Layout
+                      <label className="settings-inline-field">
+                        <span className="settings-field-label">Layout</span>
                         <select
                           value={
                             w.layout === "vertical" ? "vertical" : "horizontal"
                           }
                           onChange={(e) =>
-                            patchWidget(id, {
+                            void patchWidget(id, {
                               layout: e.target.value as OverlayBuildLayout,
                             })
                           }
@@ -270,30 +276,32 @@ export function OverlaySettingsPanel({ settings, onSettingsChange }: Props) {
                           <option value="vertical">Vertical</option>
                         </select>
                       </label>
-                      <label className="check">
-                        <input
-                          type="checkbox"
+                      <div className="settings-toggle-row">
+                        <div className="settings-toggle-copy">
+                          <span className="settings-field-label">
+                            Show alternatives
+                          </span>
+                        </div>
+                        <Toggle
                           checked={w.showAlternatives !== false}
-                          onChange={(e) =>
-                            patchWidget(id, {
-                              showAlternatives: e.target.checked,
-                            })
+                          onChange={(v) =>
+                            void patchWidget(id, { showAlternatives: v })
                           }
+                          aria-label="Show alternatives"
                         />
-                        Show alternatives
-                      </label>
+                      </div>
                     </>
                   ) : null}
                   {id === "gold" ? (
-                    <label>
-                      Font size
+                    <label className="settings-slider-row">
+                      <span className="settings-field-label">Font size</span>
                       <input
                         type="range"
                         min={10}
                         max={28}
                         value={w.fontSize ?? 16}
                         onChange={(e) =>
-                          patchWidget(id, {
+                          void patchWidget(id, {
                             fontSize: Number(e.target.value),
                           })
                         }
