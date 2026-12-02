@@ -1,6 +1,6 @@
-# LoL Tracker
+# Urban
 
-Lightweight League of Legends tracker built with **Tauri v2** (Rust + React/TypeScript). Uses the OS WebView2 instead of bundling Chromium.
+League of Legends desktop tracker built with **Tauri v2** (Rust + React/TypeScript). Uses the OS WebView2 instead of bundling Chromium.
 
 ## Features (scaffold)
 

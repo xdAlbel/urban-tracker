@@ -1,12 +1,12 @@
 [package]
-name = "lol-tracker"
-version = "0.1.1"
-description = "Lightweight League of Legends tracker (LCU + Live Client + Riot API)"
+name = "urban-tracker"
+version = "0.1.2"
+description = "Urban — League of Legends desktop tracker (LCU + Live Client + Riot API)"
 authors = ["you"]
 edition = "2021"
 
 [lib]
-name = "lol_tracker_lib"
+name = "urban_tracker_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
