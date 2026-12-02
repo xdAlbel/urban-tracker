@@ -38,7 +38,7 @@ export function TitleBar() {
     <header className="titlebar">
       <div className="titlebar-drag" data-tauri-drag-region onDoubleClick={toggleMaximize}>
         <span className="titlebar-brand" data-tauri-drag-region>
-          Urban
+          Urban Alpha
         </span>
       </div>
       <div className="titlebar-controls">
