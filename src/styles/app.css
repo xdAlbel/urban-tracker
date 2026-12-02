@@ -1695,13 +1695,148 @@ button.match-row-team-name.is-link:hover {
   font-size: var(--text-sm);
 }
 
+.settings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: 0 2rem;
+  align-items: start;
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
 .settings-stack {
   display: flex;
   flex-direction: column;
   gap: 0;
-  margin-top: 0.75rem;
-  border-top: 1px solid var(--border);
-  max-width: 52rem;
+  min-width: 0;
+}
+
+.settings-patch-notes {
+  position: sticky;
+  top: 0.5rem;
+  min-width: 0;
+  padding: 1.25rem 0 1.25rem 1.25rem;
+  border-left: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.settings-patch-notes-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.settings-patch-notes-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.settings-patch-notes-head p {
+  margin: 0.2rem 0 0;
+  font-size: var(--text-sm);
+}
+
+.settings-patch-featured {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem 0.8rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-soft) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  margin-bottom: 0.85rem;
+}
+
+.settings-patch-featured-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.settings-patch-featured-top strong {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.settings-patch-date {
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+.settings-patch-blurb {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.settings-patch-open {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.15rem;
+}
+
+.settings-patch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.settings-patch-link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.35rem;
+  margin: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.settings-patch-link.is-current {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--bg-soft) 70%, transparent);
+}
+
+button.linkish {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+button.linkish:hover {
+  border-color: transparent;
+  color: var(--text);
+}
+
+@media (max-width: 1100px) {
+  .settings-body {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-patch-notes {
+    position: static;
+    padding: 1.25rem 0 0;
+    border-left: none;
+    border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  }
 }
 
 .settings-category {
@@ -1748,6 +1883,18 @@ button.match-row-team-name.is-link:hover {
 
 .settings-group {
   min-width: 0;
+}
+
+.settings-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.settings-group-head .settings-group-title {
+  margin-bottom: 0;
 }
 
 .settings-group-title {
@@ -1802,6 +1949,17 @@ button.match-row-team-name.is-link:hover {
 
 .settings-hint code {
   font-size: 0.85em;
+}
+
+.settings-panel-box {
+  padding: 0.75rem 0.85rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-soft) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+.settings-panel-box .settings-group-head {
+  margin-bottom: 0.75rem;
 }
 
 .settings-toggle-row {
@@ -2290,6 +2448,10 @@ button.match-row-team-name.is-link:hover {
 }
 
 .lane-matchup-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
   padding-bottom: 0.2rem;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -2305,6 +2467,16 @@ button.match-row-team-name.is-link:hover {
 
 .lane-matchup-label.is-enemy-favor {
   color: var(--ring-red);
+}
+
+.gold-diff-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.85em;
+  height: 0.85em;
+  min-width: 10px;
+  min-height: 10px;
+  object-fit: contain;
 }
 
 .lane-matchup-line {
@@ -3125,48 +3297,63 @@ button.match-row-team-name.is-link:hover {
   margin-bottom: 0;
 }
 
-.overlay-master {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  margin-bottom: 1rem;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-}
-
-.overlay-widget-list {
-  display: flex;
-  flex-direction: column;
+.overlay-control-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: center;
   gap: 0.75rem;
+  min-height: 2rem;
 }
 
-.overlay-widget-card {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.85rem 0.9rem;
-  background: var(--bg-elevated);
-}
-
-.overlay-widget-card-head {
+.overlay-control-end {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  min-width: 0;
 }
 
-.overlay-widget-card-head strong {
-  font-size: 1rem;
-  font-weight: 650;
+.overlay-control-end.is-slider {
+  justify-content: stretch;
 }
 
-.overlay-widget-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
+.overlay-control-end.is-slider input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  appearance: none;
+  background: var(--border);
+  border-radius: 999px;
+  outline: none;
 }
 
-.overlay-widget-fields input[type="color"] {
+.overlay-control-end.is-slider input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.overlay-control-end.is-slider input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+}
+
+.overlay-control-end select {
+  width: auto;
+  min-width: 9rem;
+  margin: 0;
+}
+
+.overlay-control-end input[type="color"] {
   width: 2.25rem;
   height: 1.75rem;
   padding: 0;
@@ -3174,9 +3361,27 @@ button.match-row-team-name.is-link:hover {
   border-radius: 6px;
   background: transparent;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+.overlay-control-end input.overlay-hex-input {
+  width: 5.75rem;
+  min-width: 0;
+  height: 1.75rem;
+  margin: 0;
+  padding: 0 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-soft);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 
 .overlay-opacity-val {
+  flex-shrink: 0;
+  width: 2.75rem;
   font-size: var(--text-sm);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -3202,10 +3407,15 @@ html.is-overlay-window #root {
   user-select: none;
   font-family: Segoe UI, IBM Plex Sans, system-ui, sans-serif;
   color: #e8eef7;
+  /* Keep overlay WebView2 cheap: no blur / continuous paint work. */
+  backdrop-filter: none;
+  filter: none;
 }
 
 .live-overlay-root.is-interactive {
   cursor: default;
+  /* Flat dim only — no blur/filter; free while editing layout. */
+  background: rgba(0, 0, 0, 0.48);
 }
 
 .live-ov-edit-banner {
@@ -3231,18 +3441,25 @@ html.is-overlay-window #root {
   right: 14px;
   z-index: 30;
   pointer-events: auto;
+  box-sizing: border-box;
   width: 36px;
   height: 36px;
   padding: 0;
+  margin: 0;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(14, 17, 22, 0.92);
   color: #e8eef7;
-  font-size: 1.45rem;
-  line-height: 1;
+  line-height: 0;
   cursor: pointer;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.live-ov-close svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 .live-ov-close:hover {
@@ -3257,11 +3474,61 @@ html.is-overlay-window #root {
   gap: 0.45rem;
   padding: 0.45rem 0.55rem;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: none;
   pointer-events: none;
   -webkit-user-drag: none;
   user-select: none;
+  contain: layout paint;
+}
+
+.live-ov-widget.has-title {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.28rem;
+}
+
+.live-ov-widget-title {
+  align-self: flex-start;
+  margin: 0;
+  padding: 0;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, #e8eef7 78%, transparent);
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.live-ov-widget-title-suffix {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+  color: color-mix(in srgb, #e8eef7 62%, transparent);
+}
+
+.live-ov-widget-body {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.live-ov-widget-body.is-column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.live-ov-widget-body.is-vertical {
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .live-ov-widget img {
@@ -3335,11 +3602,11 @@ html.is-overlay-window #root {
 }
 
 .live-ov-build {
-  /* last | current | next - size to content, not a tall empty box */
+  /* Fixed footprint: 4 tier slots, stable whether alts/steps are filled. */
   box-sizing: border-box;
-  width: fit-content;
-  min-width: 148px;
-  height: fit-content;
+  width: max-content;
+  min-width: 168px;
+  height: max-content;
   gap: 0.45rem;
   align-items: flex-end;
   justify-content: center;
@@ -3348,25 +3615,39 @@ html.is-overlay-window #root {
 }
 
 .live-ov-build.has-alts {
-  height: fit-content;
+  /* 2 alt icons (22) + gaps above 52px current primary */
+  min-height: 118px;
 }
 
 .live-ov-build.is-vertical {
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
-  width: fit-content;
+  width: max-content;
   min-width: 64px;
-  max-width: 160px;
-  height: fit-content;
+  max-width: none;
+  height: max-content;
   min-height: 0;
   padding: 0.45rem 0.45rem;
   gap: 0.35rem;
 }
 
 .live-ov-build.is-vertical.has-alts {
-  width: fit-content;
-  height: fit-content;
+  min-width: 120px;
+}
+
+.live-ov-build .live-ov-widget-body {
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.live-ov-build.is-vertical .live-ov-widget-body,
+.live-ov-build .live-ov-widget-body.is-vertical {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.35rem;
 }
 
 .live-ov-build-step {
@@ -3375,6 +3656,9 @@ html.is-overlay-window #root {
   align-items: center;
   gap: 0.25rem;
   flex-shrink: 0;
+  /* Side tiers 36px; current 52px — grow when starter includes potions. */
+  min-width: 52px;
+  width: auto;
 }
 
 .live-ov-build-step.is-vertical-slot {
@@ -3383,6 +3667,21 @@ html.is-overlay-window #root {
   justify-content: flex-start;
   gap: 0.3rem;
   width: auto;
+  min-height: 52px;
+}
+
+.live-ov-build-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  min-width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+}
+
+.live-ov-item.is-pot {
+  opacity: 0.85;
 }
 
 .live-ov-build-alts {
@@ -3393,8 +3692,11 @@ html.is-overlay-window #root {
   justify-content: flex-start;
   align-items: center;
   gap: 0.15rem;
-  min-height: 0;
-  max-width: none;
+  /* Always reserve 2×22px alt slots so the panel does not resize. */
+  width: 22px;
+  height: calc(22px * 2 + 0.15rem);
+  max-width: 22px;
+  flex-shrink: 0;
 }
 
 .live-ov-build-step.is-vertical-slot .live-ov-build-alts {
@@ -3403,16 +3705,16 @@ html.is-overlay-window #root {
   flex-wrap: nowrap;
   justify-content: flex-start;
   align-items: center;
+  width: calc(22px * 2 + 0.15rem);
+  height: 22px;
+  max-width: none;
 }
 
-.live-ov-build-alts.is-empty {
-  display: none;
-}
-
-.live-ov-build-primary {
-  display: flex;
-  align-items: center;
-  gap: 0.15rem;
+.live-ov-item.is-alt.is-placeholder {
+  opacity: 0;
+  pointer-events: none;
+  border: none;
+  background: transparent;
 }
 
 .live-ov-item {
@@ -3465,12 +3767,21 @@ html.is-overlay-window #root {
   padding: 0.55rem 0.7rem;
 }
 
+.live-ov-gold .live-ov-widget-body.is-column {
+  gap: 0.4rem;
+}
+
 .live-ov-gold-team {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22em;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   font-size: 1.15em;
   text-align: center;
   line-height: 1.15;
+  color: #c8a35b;
 }
 
 .live-ov-gold-lanes {
@@ -3481,6 +3792,7 @@ html.is-overlay-window #root {
 
 .live-ov-gold-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   font-size: 0.92em;
@@ -3495,19 +3807,121 @@ html.is-overlay-window #root {
   font-size: 0.78em;
 }
 
+.live-ov-gold-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18em;
+  color: #c8a35b;
+}
+
 .live-ov-gold-diff.is-up,
 .live-ov-gold-team.is-up {
-  color: #3ecf8e;
+  color: #c8a35b;
 }
 
 .live-ov-gold-diff.is-down,
 .live-ov-gold-team.is-down {
-  color: #f07178;
+  color: #e5484d;
+}
+
+.live-ov-gold .gold-diff-icon {
+  width: 0.85em;
+  height: 0.85em;
+  min-width: 10px;
+  min-height: 10px;
+}
+
+.live-ov-stacks {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 7.5em;
+  gap: 0.4rem;
+  padding: 0.55rem 0.7rem;
+}
+
+.live-ov-stacks-body {
+  gap: 0.35rem;
+}
+
+.live-ov-stacks-main {
+  display: flex;
+  align-items: baseline;
+  gap: 0.28rem;
+  font-weight: 700;
+  font-size: 1.15em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: #e8eef7;
+}
+
+.live-ov-stacks-current {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.22em;
+}
+
+.live-ov-stacks-unit {
+  font-size: 0.78em;
+  font-weight: 550;
+  color: color-mix(in srgb, #e8eef7 62%, transparent);
+  text-transform: lowercase;
+}
+
+.live-ov-stacks-sep {
+  color: color-mix(in srgb, #e8eef7 40%, transparent);
+  font-weight: 500;
+}
+
+.live-ov-stacks-target {
+  color: color-mix(in srgb, #e8eef7 78%, transparent);
+  font-weight: 650;
+}
+
+.live-ov-stacks-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: #8b9bb4;
+}
+
+.live-ov-stacks-delta {
+  font-weight: 650;
+  color: #c8a35b;
+}
+
+.live-ov-stacks-delta.is-up {
+  color: #c8a35b;
+}
+
+.live-ov-stacks-delta.is-down {
+  color: #e5484d;
+}
+
+.live-ov-stacks-rate,
+.live-ov-stacks-eta,
+.live-ov-stacks-goal-at {
+  color: #8b9bb4;
+}
+
+.live-ov-stacks-curve {
+  font-size: 0.85em;
+  color: color-mix(in srgb, #8b9bb4 90%, transparent);
+  line-height: 1.2;
 }
 
 .live-ov-muted {
   color: #8b9bb4;
   font-size: 0.78rem;
+}
+
+.settings-inline-note {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 
 /* -- Global search (Ctrl+K) -- */

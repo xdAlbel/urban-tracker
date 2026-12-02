@@ -1,0 +1,43 @@
+export type UrbanPatchNote = {
+  tag: string;
+  title: string;
+  date: string;
+  body: string;
+};
+
+/** Hardcoded Urban Alpha release notes (newest first). */
+export const URBAN_PATCH_NOTES: UrbanPatchNote[] = [
+  {
+    tag: "v0.1.2",
+    title: "Urban Alpha v0.1.2",
+    date: "2026-03-02",
+    body: [
+      "Custom transparent titlebar with overlay splash support",
+      "Settings overhaul: single column, toggles, category icons",
+      "Match history: rune icons, champ level, badge fade, Fiddlesticks fix",
+      "Role quest complete detection for Season 2026 reward items",
+      "Live HUD drag clamps widgets to the screen",
+      "Thin in-app scrollbars across the client",
+    ].join("\n"),
+  },
+  {
+    tag: "v0.1.1",
+    title: "Urban Alpha v0.1.1",
+    date: "2026-02-20",
+    body: [
+      "Live HUD overlay: ability order, item build, gold leads",
+      "Per-widget opacity, colors, and interactive drag layout",
+      "Auto-import runes and summoners in champ select",
+    ].join("\n"),
+  },
+  {
+    tag: "v0.1.0", 
+    title: "Urban Alpha v0.1.0",
+    date: "2026-02-01",
+    body: [
+      "First alpha build",
+      "Session, profile, match history, and LCU integration",
+      "Self-update from GitHub Releases on launch",
+    ].join("\n"),
+  },
+];

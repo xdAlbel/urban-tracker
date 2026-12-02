@@ -60,6 +60,10 @@ fn default_opacity() -> u8 {
     70
 }
 
+fn default_border_radius() -> u8 {
+    10
+}
+
 fn default_skill_widget() -> OverlayWidgetSettings {
     OverlayWidgetSettings {
         enabled: true,
@@ -99,6 +103,19 @@ fn default_gold_widget() -> OverlayWidgetSettings {
     }
 }
 
+fn default_stacks_widget() -> OverlayWidgetSettings {
+    OverlayWidgetSettings {
+        enabled: true,
+        x: 82.0,
+        y: 28.0,
+        background: default_background(),
+        opacity: default_opacity(),
+        layout: None,
+        show_alternatives: None,
+        font_size: Some(16),
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OverlayWidgets {
@@ -108,6 +125,8 @@ pub struct OverlayWidgets {
     pub build: OverlayWidgetSettings,
     #[serde(default = "default_gold_widget")]
     pub gold: OverlayWidgetSettings,
+    #[serde(default = "default_stacks_widget")]
+    pub stacks: OverlayWidgetSettings,
 }
 
 impl Default for OverlayWidgets {
@@ -116,8 +135,13 @@ impl Default for OverlayWidgets {
             skill: default_skill_widget(),
             build: default_build_widget(),
             gold: default_gold_widget(),
+            stacks: default_stacks_widget(),
         }
     }
+}
+
+fn default_show_titles() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -127,6 +151,10 @@ pub struct OverlaySettings {
     pub enabled: bool,
     #[serde(default)]
     pub interaction_mode: InteractionMode,
+    #[serde(default = "default_show_titles")]
+    pub show_titles: bool,
+    #[serde(default = "default_border_radius")]
+    pub border_radius: u8,
     #[serde(default)]
     pub widgets: OverlayWidgets,
 }
@@ -136,6 +164,8 @@ impl Default for OverlaySettings {
         Self {
             enabled: false,
             interaction_mode: InteractionMode::ClickThrough,
+            show_titles: true,
+            border_radius: default_border_radius(),
             widgets: OverlayWidgets::default(),
         }
     }

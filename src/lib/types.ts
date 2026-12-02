@@ -1,6 +1,6 @@
 export type InteractionMode = "clickThrough" | "interactive";
 
-export type OverlayWidgetId = "skill" | "build" | "gold";
+export type OverlayWidgetId = "skill" | "build" | "gold" | "stacks";
 
 export type OverlayBuildLayout = "horizontal" | "vertical";
 
@@ -25,10 +25,15 @@ export type OverlayWidgetSettings = {
 export type LiveHudOverlaySettings = {
   enabled: boolean;
   interactionMode: InteractionMode;
+  /** Left-aligned widget titles on the Live HUD. */
+  showTitles: boolean;
+  /** Corner radius in px applied to all Live HUD panels (0–24). */
+  borderRadius: number;
   widgets: {
     skill: OverlayWidgetSettings;
     build: OverlayWidgetSettings;
     gold: OverlayWidgetSettings;
+    stacks: OverlayWidgetSettings;
   };
 };
 
@@ -68,6 +73,15 @@ export function defaultOverlayWidget(
         opacity: 70,
         fontSize: 16,
       };
+    case "stacks":
+      return {
+        enabled: true,
+        x: 82,
+        y: 28,
+        background: "#0e1116",
+        opacity: 70,
+        fontSize: 16,
+      };
   }
 }
 
@@ -75,10 +89,13 @@ export function defaultLiveHudOverlay(): LiveHudOverlaySettings {
   return {
     enabled: false,
     interactionMode: "clickThrough",
+    showTitles: true,
+    borderRadius: 10,
     widgets: {
       skill: defaultOverlayWidget("skill"),
       build: defaultOverlayWidget("build"),
       gold: defaultOverlayWidget("gold"),
+      stacks: defaultOverlayWidget("stacks"),
     },
   };
 }
@@ -90,21 +107,31 @@ export function normalizeLiveHudOverlay(
   const base = defaultLiveHudOverlay();
   if (!raw || typeof raw !== "object") return base;
   const widgets = raw.widgets ?? base.widgets;
+  // Migrate older per-widget radius → global.
+  const legacyRadius =
+    (raw as { borderRadius?: number }).borderRadius ??
+    (widgets.skill as { borderRadius?: number } | undefined)?.borderRadius ??
+    (widgets.build as { borderRadius?: number } | undefined)?.borderRadius ??
+    (widgets.gold as { borderRadius?: number } | undefined)?.borderRadius;
   return {
     enabled: Boolean(raw.enabled),
     interactionMode:
       raw.interactionMode === "interactive" ? "interactive" : "clickThrough",
+    showTitles: raw.showTitles !== false,
+    borderRadius: clampRadius(legacyRadius ?? base.borderRadius),
     widgets: {
       skill: {
-        ...base.widgets.skill,
-        ...(widgets.skill ?? {}),
+        enabled: Boolean(widgets.skill?.enabled ?? base.widgets.skill.enabled),
+        background:
+          widgets.skill?.background ?? base.widgets.skill.background,
         opacity: clampOpacity(widgets.skill?.opacity ?? base.widgets.skill.opacity),
         x: clampPct(widgets.skill?.x ?? base.widgets.skill.x),
         y: clampPct(widgets.skill?.y ?? base.widgets.skill.y),
       },
       build: {
-        ...base.widgets.build,
-        ...(widgets.build ?? {}),
+        enabled: Boolean(widgets.build?.enabled ?? base.widgets.build.enabled),
+        background:
+          widgets.build?.background ?? base.widgets.build.background,
         opacity: clampOpacity(widgets.build?.opacity ?? base.widgets.build.opacity),
         x: clampPct(widgets.build?.x ?? base.widgets.build.x),
         y: clampPct(widgets.build?.y ?? base.widgets.build.y),
@@ -116,13 +143,29 @@ export function normalizeLiveHudOverlay(
             : (base.widgets.build.showAlternatives ?? true),
       },
       gold: {
-        ...base.widgets.gold,
-        ...(widgets.gold ?? {}),
+        enabled: Boolean(widgets.gold?.enabled ?? base.widgets.gold.enabled),
+        background:
+          widgets.gold?.background ?? base.widgets.gold.background,
         opacity: clampOpacity(widgets.gold?.opacity ?? base.widgets.gold.opacity),
         x: clampPct(widgets.gold?.x ?? base.widgets.gold.x),
         y: clampPct(widgets.gold?.y ?? base.widgets.gold.y),
         fontSize: clampFontSize(
           widgets.gold?.fontSize ?? base.widgets.gold.fontSize ?? 16,
+        ),
+      },
+      stacks: {
+        enabled: Boolean(
+          widgets.stacks?.enabled ?? base.widgets.stacks.enabled,
+        ),
+        background:
+          widgets.stacks?.background ?? base.widgets.stacks.background,
+        opacity: clampOpacity(
+          widgets.stacks?.opacity ?? base.widgets.stacks.opacity,
+        ),
+        x: clampPct(widgets.stacks?.x ?? base.widgets.stacks.x),
+        y: clampPct(widgets.stacks?.y ?? base.widgets.stacks.y),
+        fontSize: clampFontSize(
+          widgets.stacks?.fontSize ?? base.widgets.stacks.fontSize ?? 16,
         ),
       },
     },
@@ -138,6 +181,11 @@ function clampPct(n: number): number {
 function clampOpacity(n: number): number {
   if (!Number.isFinite(n)) return 70;
   return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+function clampRadius(n: number | undefined): number {
+  if (n == null || !Number.isFinite(n)) return 10;
+  return Math.max(0, Math.min(24, Math.round(n)));
 }
 
 function clampFontSize(n: number): number {

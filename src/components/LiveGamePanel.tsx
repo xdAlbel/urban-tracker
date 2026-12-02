@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
-  assembleBuildSteps,
+  BuildPurchaseTracker,
+  resolveBuildPlan,
   assembleSkillPath,
   starterDisplayStacks,
   type AssembledSkillPath,
@@ -36,6 +37,7 @@ import {
   liveRecsCacheKey,
   setLiveRecsCache,
 } from "../lib/liveRecsCache";
+import { buildInventoryItemIds } from "../lib/overlayHud";
 import {
   getRolePriorsVersion,
   subscribeRolePriors,
@@ -60,6 +62,7 @@ type LiveItem = {
   itemID?: number;
   price?: number;
   count?: number;
+  slot?: number;
 };
 
 type LivePlayer = {
@@ -75,6 +78,7 @@ type LivePlayer = {
   };
   items?: LiveItem[];
   team?: string;
+  roleBoundItem?: number;
   summonerSpells?: {
     summonerSpellOne?: {
       displayName?: string;
@@ -93,6 +97,7 @@ type LiveData = {
   activePlayer?: {
     summonerName?: string;
     level?: number;
+    roleBoundItem?: number;
   };
   allPlayers?: LivePlayer[];
   gameData?: { gameTime?: number };
@@ -159,6 +164,14 @@ function liveEconomyKey(
   return `${enemy ? "e" : "a"}:${name}`;
 }
 
+/** Prefer Data Dragon gold.total — Live Client price is often combine cost only. */
+function itemUnitGold(id: number, livePrice?: number): number {
+  const fromDdragon = itemGold(id);
+  if (fromDdragon > 0) return fromDdragon;
+  if (typeof livePrice === "number" && livePrice > 0) return livePrice;
+  return 0;
+}
+
 function itemStacks(
   player: LivePlayer | null | undefined,
 ): Map<number, ItemStack> {
@@ -168,10 +181,7 @@ function itemStacks(
     const id = it.itemID ?? 0;
     if (id <= 0) continue;
     const count = Math.max(1, Number(it.count) || 1);
-    const unit =
-      typeof it.price === "number" && it.price > 0
-        ? it.price
-        : itemGold(id);
+    const unit = itemUnitGold(id, it.price);
     const prev = stacks.get(id);
     if (prev) {
       prev.count += count;
@@ -440,6 +450,8 @@ function LaneEconomyBar({
     diff > 0 ? "is-ally-favor" : diff < 0 ? "is-enemy-favor" : "";
   const label =
     diff === 0 ? "0" : `${diff > 0 ? "+" : ""}${Math.round(diff)}`;
+  const goldIcon =
+    diff < 0 ? "/gold_icon_enemy.svg" : "/gold_icon_ally.svg";
 
   return (
     <GameTooltip
@@ -451,6 +463,14 @@ function LaneEconomyBar({
       <div className="lane-matchup lane-economy">
         <span className={`lane-matchup-label${favor ? ` ${favor}` : ""}`}>
           {label}
+          <img
+            className="gold-diff-icon"
+            src={goldIcon}
+            alt=""
+            width={12}
+            height={12}
+            draggable={false}
+          />
         </span>
         <div className="lane-matchup-line">
           <div
@@ -657,6 +677,8 @@ export function LiveGamePanel({ settings, patch }: Props) {
   const [priorsVersion, setPriorsVersion] = useState(getRolePriorsVersion);
   const fetchGen = useRef(0);
   const consumableGoldRef = useRef(new Map<string, ConsumableGoldTrack>());
+  const purchaseRef = useRef(new BuildPurchaseTracker());
+  const [purchaseOrder, setPurchaseOrder] = useState<number[]>([]);
 
   useEffect(
     () => subscribeRolePriors(() => setPriorsVersion(getRolePriorsVersion())),
@@ -668,6 +690,8 @@ export function LiveGamePanel({ settings, patch }: Props) {
   useEffect(() => {
     if (!inGame) {
       consumableGoldRef.current.clear();
+      purchaseRef.current.clear();
+      setPurchaseOrder([]);
       lastGameTimeRef.current = 0;
       clearLiveRecsCache();
     }
@@ -678,8 +702,11 @@ export function LiveGamePanel({ settings, patch }: Props) {
     // New match while live socket stayed up (time jumped back near start).
     if (t < 45 && lastGameTimeRef.current > 90) {
       consumableGoldRef.current.clear();
+      purchaseRef.current.clear();
+      setPurchaseOrder([]);
     }
     lastGameTimeRef.current = t;
+    purchaseRef.current.noteGameTime(t);
   }, [data?.gameData?.gameTime]);
 
   useEffect(() => {
@@ -895,9 +922,28 @@ export function LiveGamePanel({ settings, patch }: Props) {
     return () => window.clearTimeout(handle);
   }, [championId, apiRole, apiPatch, settings.urbanApiBaseUrl]);
 
+  const buildBag = useMemo(() => {
+    if (!me) return [];
+    const activeBound = Number(data?.activePlayer?.roleBoundItem ?? 0);
+    const player =
+      activeBound > 0 && !me.roleBoundItem
+        ? { ...me, roleBoundItem: activeBound }
+        : me;
+    return buildInventoryItemIds(player);
+  }, [me, data?.activePlayer?.roleBoundItem]);
+
+  useEffect(() => {
+    const next = purchaseRef.current.noteInventory(buildBag);
+    setPurchaseOrder((prev) =>
+      prev.length === next.length && prev.every((id, i) => id === next[i])
+        ? prev
+        : next,
+    );
+  }, [buildBag]);
+
   const buildSteps = useMemo(
-    () => (recs ? assembleBuildSteps(recs) : []),
-    [recs],
+    () => (recs ? resolveBuildPlan(recs, purchaseOrder).steps : []),
+    [recs, purchaseOrder],
   );
   const skillPath = useMemo(
     () => (recs ? assembleSkillPath(recs) : null),

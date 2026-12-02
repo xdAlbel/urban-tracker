@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
-import { championIdFromName, getDdragonVersion } from "./ddragon";
+import { BuildPurchaseTracker } from "./buildSuggest";
+import {
+  championIdFromName,
+  ensureChampionBaseStats,
+  getDdragonVersion,
+} from "./ddragon";
+import { isStackingChampion } from "./stackPace";
 import {
   clearLiveRecsCache,
   getLiveRecsCache,
@@ -37,6 +43,8 @@ export const OVERLAY_SETTINGS_EVENT = "overlay-settings";
 export const OVERLAY_PREVIEW_EVENT = "overlay-preview";
 /** Overlay → main: persist layout / mode without clobbering drag. */
 export const OVERLAY_LAYOUT_EVENT = "overlay-layout";
+/** Rust tracker: overlay active / League focus (skip idle work when inactive). */
+export const OVERLAY_TRACKING_EVENT = "overlay-tracking";
 
 /**
  * Main-window bridge: listens to live client, fetches Urban recs once per
@@ -48,6 +56,7 @@ export function useOverlayHudBridge(
   onOverlaySettingsChange?: (hud: LiveHudOverlaySettings) => void,
 ): void {
   const trackerRef = useRef(new OverlayGoldTracker());
+  const purchaseRef = useRef(new BuildPurchaseTracker());
   const recsRef = useRef<UrbanChampionRecommendations | null>(null);
   const recKeyRef = useRef("");
   const fetchGen = useRef(0);
@@ -56,6 +65,7 @@ export function useOverlayHudBridge(
   const dataRef = useRef<LiveData | null>(null);
   const previewRef = useRef(false);
   const shownRef = useRef(false);
+  const trackingActiveRef = useRef(true);
   const overlayCfgRef = useRef(
     normalizeLiveHudOverlay(settings.overlays?.liveHudOverlay),
   );
@@ -72,7 +82,7 @@ export function useOverlayHudBridge(
       (overlayCfgRef.current.enabled && inGameRef.current);
     if (want) {
       void api
-        .showOverlay(LIVE_HUD_OVERLAY_ID)
+        .showOverlay(LIVE_HUD_OVERLAY_ID, { pin: previewRef.current })
         .then(() => {
           shownRef.current = true;
         })
@@ -92,13 +102,12 @@ export function useOverlayHudBridge(
 
     async function syncWindow(inGame: boolean) {
       if (cancelled) return;
-      const want =
-        previewRef.current ||
-        (overlayCfgRef.current.enabled && inGame);
+      const pin = previewRef.current;
+      const want = pin || (overlayCfgRef.current.enabled && inGame);
       if (want === shownRef.current) return;
       if (want) {
         try {
-          await api.showOverlay(LIVE_HUD_OVERLAY_ID);
+          await api.showOverlay(LIVE_HUD_OVERLAY_ID, { pin });
           shownRef.current = true;
         } catch {
           /* ignore */
@@ -114,6 +123,14 @@ export function useOverlayHudBridge(
     }
 
     function publish(payload: OverlayHudPayload) {
+      // Skip IPC while the tracker has the overlay hidden (alt-tab / minimize).
+      if (
+        !trackingActiveRef.current &&
+        !previewRef.current &&
+        payload.inGame
+      ) {
+        return;
+      }
       const fp = payloadFingerprint(payload);
       if (fp === lastFpRef.current) return;
       lastFpRef.current = fp;
@@ -125,11 +142,33 @@ export function useOverlayHudBridge(
         publish(sampleOverlayHudPayload());
         return;
       }
+      const data = dataRef.current;
+      const me = findActivePlayer(data);
+      const champId =
+        championIdFromName(me?.championName) ??
+        championIdFromName(me?.rawChampionName) ??
+        0;
+      if (
+        champId > 0 &&
+        isStackingChampion(champId, me?.championName ?? me?.rawChampionName)
+      ) {
+        void ensureChampionBaseStats(champId).then(() => {
+          const payload = buildOverlayHudPayload(
+            dataRef.current,
+            inGameRef.current,
+            trackerRef.current,
+            recsRef.current,
+            purchaseRef.current,
+          );
+          publish(payload);
+        });
+      }
       const payload = buildOverlayHudPayload(
-        dataRef.current,
+        data,
         inGameRef.current,
         trackerRef.current,
         recsRef.current,
+        purchaseRef.current,
       );
       publish(payload);
       void syncWindow(inGameRef.current);
@@ -188,7 +227,10 @@ export function useOverlayHudBridge(
       if (cancelled) return;
       inGameRef.current = Boolean(snap.inGame);
       if (snap.data) dataRef.current = snap.data as LiveData;
-      if (!inGameRef.current) trackerRef.current.clear();
+      if (!inGameRef.current) {
+        trackerRef.current.clear();
+        purchaseRef.current.clear();
+      }
       maybeFetchRecs();
       recompute();
     });
@@ -205,6 +247,7 @@ export function useOverlayHudBridge(
           inGameRef.current = false;
           dataRef.current = null;
           trackerRef.current.clear();
+          purchaseRef.current.clear();
           recsRef.current = null;
           recKeyRef.current = "";
           lastFpRef.current = "";
@@ -219,10 +262,20 @@ export function useOverlayHudBridge(
       listen<{ preview?: boolean }>(OVERLAY_PREVIEW_EVENT, (ev) => {
         previewRef.current = Boolean(ev.payload?.preview);
         if (previewRef.current) {
+          trackingActiveRef.current = true;
           publish(sampleOverlayHudPayload());
           shownRef.current = false; // force syncWindow to show
           void syncWindow(true);
         } else {
+          recompute();
+        }
+      }),
+      listen<{ active?: boolean }>(OVERLAY_TRACKING_EVENT, (ev) => {
+        const active = Boolean(ev.payload?.active);
+        const was = trackingActiveRef.current;
+        trackingActiveRef.current = active || previewRef.current;
+        if (trackingActiveRef.current && !was) {
+          lastFpRef.current = "";
           recompute();
         }
       }),

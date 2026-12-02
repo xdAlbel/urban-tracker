@@ -26,6 +26,7 @@ import {
   OVERLAY_LAYOUT_EVENT,
   OVERLAY_PREVIEW_EVENT,
   OVERLAY_SETTINGS_EVENT,
+  OVERLAY_TRACKING_EVENT,
   setOverlayPreview,
 } from "../lib/useOverlayHudBridge";
 import { api } from "../lib/tauri";
@@ -77,20 +78,88 @@ function clampWidgetPlacement(
 
 function panelStyle(
   cfg: OverlayWidgetSettings,
+  borderRadius: number,
   dragOffset: { dx: number; dy: number } | null,
 ): CSSProperties {
   const a = Math.max(0, Math.min(100, cfg.opacity)) / 100;
+  const radius = Math.max(0, Math.min(24, borderRadius ?? 10));
   return {
     left: `${cfg.x}%`,
     top: `${cfg.y}%`,
     background: widgetPanelBackground(cfg.background, cfg.opacity),
     borderColor: a <= 0 ? "transparent" : `rgba(255, 255, 255, ${0.08 * a})`,
-    boxShadow:
-      a <= 0 ? "none" : `0 8px 28px rgba(0, 0, 0, ${0.35 * a})`,
+    borderRadius: `${radius}px`,
+    boxShadow: "none",
     ...(dragOffset
       ? { transform: `translate(${dragOffset.dx}px, ${dragOffset.dy}px)` }
       : undefined),
   };
+}
+
+const WIDGET_IDS: OverlayWidgetId[] = ["skill", "build", "gold", "stacks"];
+
+/** Pull widgets back on-screen when titles/layout change their height. */
+function clampAllWidgetPositions(
+  hud: LiveHudOverlaySettings,
+): LiveHudOverlaySettings {
+  let changed = false;
+  const widgets = { ...hud.widgets };
+  for (const id of WIDGET_IDS) {
+    const w = widgets[id];
+    if (!w.enabled) continue;
+    const el = document.querySelector(
+      `[data-ov-widget="${id}"]`,
+    ) as HTMLElement | null;
+    if (!el) continue;
+    const rect = el.getBoundingClientRect();
+    const { x, y } = clampWidgetPlacement(
+      w.x,
+      w.y,
+      0,
+      0,
+      rect.width,
+      rect.height,
+    );
+    if (x !== w.x || y !== w.y) {
+      widgets[id] = { ...w, x, y };
+      changed = true;
+    }
+  }
+  if (!changed) return hud;
+  return normalizeLiveHudOverlay({ ...hud, widgets });
+}
+
+/** Ability icon filenames come from a per-champion DDragon fetch — re-render when ready. */
+function useAbilityReady(
+  championId: number,
+  slot: string,
+  /** Overlay boot finished (CDN version + champion id map). */
+  cdnReady: boolean,
+) {
+  const [ready, setReady] = useState(() =>
+    Boolean(abilityIconUrl(championId, slot)),
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!cdnReady || !championId || !slot) {
+      setReady(false);
+      return;
+    }
+    if (abilityIconUrl(championId, slot)) {
+      setReady(true);
+      return;
+    }
+    setReady(false);
+    void loadChampionAbilities(championId).then(() => {
+      if (!cancelled) setReady(Boolean(abilityIconUrl(championId, slot)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [championId, slot, cdnReady]);
+
+  return ready;
 }
 
 function SkillIcon({
@@ -98,12 +167,15 @@ function SkillIcon({
   letter,
   size,
   dim,
+  cdnReady,
 }: {
   championId: number;
   letter: string | null;
   size: number;
   dim?: boolean;
+  cdnReady: boolean;
 }) {
+  const ready = useAbilityReady(championId, letter ?? "", cdnReady);
   if (!letter) {
     return (
       <span
@@ -112,7 +184,7 @@ function SkillIcon({
       />
     );
   }
-  const src = championId > 0 ? abilityIconUrl(championId, letter) : "";
+  const src = ready ? abilityIconUrl(championId, letter) : "";
   return (
     <span
       className={`live-ov-skill-slot${dim ? " is-dim" : ""}`}
@@ -135,46 +207,22 @@ function SkillIcon({
   );
 }
 
-function AbilityWidget({
-  cfg,
-  payload,
-  interactive,
-  dragging,
-  dragOffset,
-  onDragStart,
+function OverlayWidgetTitle({
+  show,
+  children,
+  suffix,
 }: {
-  cfg: OverlayWidgetSettings;
-  payload: OverlayHudPayload;
-  interactive: boolean;
-  dragging: boolean;
-  dragOffset: { dx: number; dy: number } | null;
-  onDragStart: (id: OverlayWidgetId, e: ReactPointerEvent) => void;
+  show: boolean;
+  children: string;
+  suffix?: string | null;
 }) {
-  if (!cfg.enabled) return null;
+  if (!show) return null;
   return (
-    <div
-      className={`live-ov-widget live-ov-skill${interactive ? " is-interactive" : ""}${dragging ? " is-dragging" : ""}`}
-      style={panelStyle(cfg, dragOffset)}
-      onPointerDown={(e) => onDragStart("skill", e)}
-      onDragStart={(e) => e.preventDefault()}
-    >
-      <SkillIcon
-        championId={payload.championId}
-        letter={payload.skill.last}
-        size={36}
-        dim
-      />
-      <SkillIcon
-        championId={payload.championId}
-        letter={payload.skill.current}
-        size={52}
-      />
-      <SkillIcon
-        championId={payload.championId}
-        letter={payload.skill.next}
-        size={36}
-        dim
-      />
+    <div className="live-ov-widget-title">
+      {children}
+      {suffix ? (
+        <span className="live-ov-widget-title-suffix">{suffix}</span>
+      ) : null}
     </div>
   );
 }
@@ -182,6 +230,63 @@ function AbilityWidget({
 const SKILL_SIDE_SIZE = 36;
 const SKILL_CURRENT_SIZE = 52;
 const ALT_SIZE = 22;
+
+function AbilityWidget({
+  cfg,
+  payload,
+  showTitle,
+  borderRadius,
+  interactive,
+  dragging,
+  dragOffset,
+  onDragStart,
+  cdnReady,
+}: {
+  cfg: OverlayWidgetSettings;
+  payload: OverlayHudPayload;
+  showTitle: boolean;
+  borderRadius: number;
+  interactive: boolean;
+  dragging: boolean;
+  dragOffset: { dx: number; dy: number } | null;
+  onDragStart: (id: OverlayWidgetId, e: ReactPointerEvent) => void;
+  cdnReady: boolean;
+}) {
+  if (!cfg.enabled) return null;
+  return (
+    <div
+      className={`live-ov-widget live-ov-skill${showTitle ? " has-title" : ""}${interactive ? " is-interactive" : ""}${dragging ? " is-dragging" : ""}`}
+      data-ov-widget="skill"
+      style={panelStyle(cfg, borderRadius, dragOffset)}
+      onPointerDown={(e) => onDragStart("skill", e)}
+      onDragStart={(e) => e.preventDefault()}
+    >
+      <OverlayWidgetTitle show={showTitle}>Ability order</OverlayWidgetTitle>
+      <div className="live-ov-widget-body">
+        <SkillIcon
+          championId={payload.championId}
+          letter={payload.skill.last}
+          size={SKILL_SIDE_SIZE}
+          dim
+          cdnReady={cdnReady}
+        />
+        <SkillIcon
+          championId={payload.championId}
+          letter={payload.skill.current}
+          size={SKILL_CURRENT_SIZE}
+          cdnReady={cdnReady}
+        />
+        <SkillIcon
+          championId={payload.championId}
+          letter={payload.skill.next}
+          size={SKILL_SIDE_SIZE}
+          dim
+          cdnReady={cdnReady}
+        />
+      </div>
+    </div>
+  );
+}
 
 function ItemIconImg({
   itemId,
@@ -212,6 +317,8 @@ function ItemIconImg({
 
 type BuildTierKind = "last" | "current" | "next" | "next2";
 
+const BUILD_ALT_SLOTS = 2;
+
 function BuildTierSlot({
   step,
   kind,
@@ -228,50 +335,56 @@ function BuildTierSlot({
   const isCurrent = kind === "current";
   const isUpcoming = kind === "next" || kind === "next2";
   const primarySize = isCurrent ? SKILL_CURRENT_SIZE : SKILL_SIDE_SIZE;
-  const alts =
-    showAlts && step && step.altIds.length > 0 ? (
-      <div className="live-ov-build-alts">
-        {step.altIds.map((altId) => (
-          <span className="live-ov-item is-alt" key={`alt-${altId}`}>
-            <ItemIconImg itemId={altId} size={ALT_SIZE} />
-          </span>
-        ))}
-      </div>
-    ) : showAlts ? (
-      <div className="live-ov-build-alts is-empty" aria-hidden />
-    ) : null;
+  // Starter may include potion stacks (same as in-app); keep first icon large.
+  const primaryIds = (step?.primaryIds ?? []).filter((id) => id > 0);
+  const potSize = Math.max(18, Math.round(primarySize * 0.55));
+  const altIds = step?.altIds.slice(0, BUILD_ALT_SLOTS) ?? [];
+  const alts = showAlts ? (
+    <div className="live-ov-build-alts" aria-hidden={!step || altIds.length === 0}>
+      {Array.from({ length: BUILD_ALT_SLOTS }, (_, i) => {
+        const altId = altIds[i];
+        if (altId && altId > 0) {
+          return (
+            <span className="live-ov-item is-alt" key={`alt-${altId}-${i}`}>
+              <ItemIconImg itemId={altId} size={ALT_SIZE} />
+            </span>
+          );
+        }
+        return (
+          <span
+            className="live-ov-item is-alt is-placeholder"
+            key={`alt-ph-${i}`}
+            style={{ width: ALT_SIZE, height: ALT_SIZE }}
+          />
+        );
+      })}
+    </div>
+  ) : null;
 
-  if (!step) {
-    return (
-      <div
-        className={`live-ov-build-step is-${kind}${vertical ? " is-vertical-slot" : ""}`}
-      >
-        {!vertical ? alts : null}
-        <div className="live-ov-build-primary">
+  return (
+    <div
+      className={`live-ov-build-step is-${kind}${vertical ? " is-vertical-slot" : ""}${primaryIds.length > 1 ? " has-pots" : ""}`}
+    >
+      {!vertical ? alts : null}
+      <div className="live-ov-build-primary">
+        {primaryIds.length > 0 ? (
+          primaryIds.map((primaryId, pi) => (
+            <span
+              key={`p-${primaryId}-${pi}`}
+              className={`live-ov-item${pi > 0 ? " is-pot" : ""}${owned ? " is-owned" : ""}${isCurrent && !owned ? " is-current" : ""}${isUpcoming ? " is-dim" : ""}`}
+            >
+              <ItemIconImg
+                itemId={primaryId}
+                size={pi === 0 ? primarySize : potSize}
+              />
+            </span>
+          ))
+        ) : (
           <span
             className="live-ov-item is-empty"
             style={{ width: primarySize, height: primarySize }}
           />
-        </div>
-        {vertical ? alts : null}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={`live-ov-build-step is-${kind}${vertical ? " is-vertical-slot" : ""}`}
-    >
-      {!vertical ? alts : null}
-      <div className="live-ov-build-primary">
-        {step.primaryIds.map((primaryId, pi) => (
-          <span
-            key={`p-${primaryId}-${pi}`}
-            className={`live-ov-item${owned ? " is-owned" : ""}${isCurrent && !owned ? " is-current" : ""}${isUpcoming ? " is-dim" : ""}`}
-          >
-            <ItemIconImg itemId={primaryId} size={primarySize} />
-          </span>
-        ))}
+        )}
       </div>
       {vertical ? alts : null}
     </div>
@@ -281,6 +394,8 @@ function BuildTierSlot({
 function BuildWidget({
   cfg,
   payload,
+  showTitle,
+  borderRadius,
   interactive,
   dragging,
   dragOffset,
@@ -288,6 +403,8 @@ function BuildWidget({
 }: {
   cfg: OverlayWidgetSettings;
   payload: OverlayHudPayload;
+  showTitle: boolean;
+  borderRadius: number;
   interactive: boolean;
   dragging: boolean;
   dragOffset: { dx: number; dy: number } | null;
@@ -299,57 +416,72 @@ function BuildWidget({
   const steps = payload.build.steps;
   const rawNext = Math.max(0, payload.build.nextIndex);
   const complete = steps.length > 0 && rawNext >= steps.length;
-  // Focus the next purchase; if finished, keep the final step as current.
+  // Focus the next purchase; if finished, stop on the final owned item.
   let focus = rawNext;
   if (complete) focus = steps.length - 1;
   const lastStep = focus > 0 ? (steps[focus - 1] ?? null) : null;
   const currentStep = steps[focus] ?? null;
   const nextStep =
-    focus + 1 < steps.length ? (steps[focus + 1] ?? null) : null;
+    !complete && focus + 1 < steps.length ? (steps[focus + 1] ?? null) : null;
   const next2Step =
-    focus + 2 < steps.length ? (steps[focus + 2] ?? null) : null;
+    !complete && focus + 2 < steps.length ? (steps[focus + 2] ?? null) : null;
+  // Keep alt slot footprint for stable size, but clear alt icons when done
+  // so it does not look like the next goal is a last-step alternative.
+  const stripAlts = <T extends { altIds: number[] } | null>(s: T): T =>
+    complete && s ? ({ ...s, altIds: [] } as T) : s;
 
   return (
     <div
-      className={`live-ov-widget live-ov-build${vertical ? " is-vertical" : ""}${showAlts ? " has-alts" : ""}${interactive ? " is-interactive" : ""}${dragging ? " is-dragging" : ""}`}
-      style={panelStyle(cfg, dragOffset)}
+      className={`live-ov-widget live-ov-build${showTitle ? " has-title" : ""}${vertical ? " is-vertical" : ""}${showAlts ? " has-alts" : ""}${interactive ? " is-interactive" : ""}${dragging ? " is-dragging" : ""}`}
+      data-ov-widget="build"
+      style={panelStyle(cfg, borderRadius, dragOffset)}
       onPointerDown={(e) => onDragStart("build", e)}
       onDragStart={(e) => e.preventDefault()}
     >
-      {steps.length === 0 ? (
-        <span className="live-ov-muted">No build</span>
-      ) : (
-        <>
-          <BuildTierSlot
-            step={lastStep}
-            kind="last"
-            showAlts={showAlts}
-            vertical={vertical}
-            owned
-          />
-          <BuildTierSlot
-            step={currentStep}
-            kind="current"
-            showAlts={showAlts}
-            vertical={vertical}
-            owned={complete}
-          />
-          <BuildTierSlot
-            step={nextStep}
-            kind="next"
-            showAlts={showAlts}
-            vertical={vertical}
-            owned={false}
-          />
-          <BuildTierSlot
-            step={next2Step}
-            kind="next2"
-            showAlts={showAlts}
-            vertical={vertical}
-            owned={false}
-          />
-        </>
-      )}
+      <OverlayWidgetTitle
+        show={showTitle}
+        suffix={payload.build.offPath ? " - diff" : null}
+      >
+        Item build
+      </OverlayWidgetTitle>
+      <div
+        className={`live-ov-widget-body${vertical ? " is-vertical" : ""}${showAlts ? " has-alts" : ""}`}
+      >
+        {steps.length === 0 ? (
+          <span className="live-ov-muted">No build</span>
+        ) : (
+          <>
+            <BuildTierSlot
+              step={stripAlts(lastStep)}
+              kind="last"
+              showAlts={showAlts}
+              vertical={vertical}
+              owned
+            />
+            <BuildTierSlot
+              step={stripAlts(currentStep)}
+              kind="current"
+              showAlts={showAlts}
+              vertical={vertical}
+              owned={complete}
+            />
+            <BuildTierSlot
+              step={nextStep}
+              kind="next"
+              showAlts={showAlts}
+              vertical={vertical}
+              owned={false}
+            />
+            <BuildTierSlot
+              step={next2Step}
+              kind="next2"
+              showAlts={showAlts}
+              vertical={vertical}
+              owned={false}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -357,6 +489,8 @@ function BuildWidget({
 function GoldWidget({
   cfg,
   payload,
+  showTitle,
+  borderRadius,
   interactive,
   dragging,
   dragOffset,
@@ -364,6 +498,8 @@ function GoldWidget({
 }: {
   cfg: OverlayWidgetSettings;
   payload: OverlayHudPayload;
+  showTitle: boolean;
+  borderRadius: number;
   interactive: boolean;
   dragging: boolean;
   dragOffset: { dx: number; dy: number } | null;
@@ -373,38 +509,160 @@ function GoldWidget({
   const team = payload.teamDiff;
   const teamLabel = team === 0 ? "0" : `${team > 0 ? "+" : ""}${team}`;
   const fontSize = cfg.fontSize ?? 16;
+  const teamIcon =
+    team < 0 ? "/gold_icon_enemy.svg" : "/gold_icon_ally.svg";
   return (
     <div
-      className={`live-ov-widget live-ov-gold${interactive ? " is-interactive" : ""}${dragging ? " is-dragging" : ""}`}
+      className={`live-ov-widget live-ov-gold${showTitle ? " has-title" : ""}${interactive ? " is-interactive" : ""}${dragging ? " is-dragging" : ""}`}
+      data-ov-widget="gold"
       style={{
-        ...panelStyle(cfg, dragOffset),
+        ...panelStyle(cfg, borderRadius, dragOffset),
         fontSize: `${fontSize}px`,
       }}
       onPointerDown={(e) => onDragStart("gold", e)}
       onDragStart={(e) => e.preventDefault()}
     >
-      <div
-        className={`live-ov-gold-team${team > 0 ? " is-up" : team < 0 ? " is-down" : ""}`}
-      >
-        {teamLabel}
+      <OverlayWidgetTitle show={showTitle}>Gold leads</OverlayWidgetTitle>
+      <div className="live-ov-widget-body is-column">
+        <div
+          className={`live-ov-gold-team${team > 0 ? " is-up" : team < 0 ? " is-down" : ""}`}
+        >
+          {teamLabel}
+          <img
+            className="gold-diff-icon"
+            src={teamIcon}
+            alt=""
+            width={14}
+            height={14}
+            draggable={false}
+          />
+        </div>
+        <div className="live-ov-gold-lanes">
+          {payload.lanes.map((lane) => {
+            const label =
+              lane.diff === 0
+                ? "0"
+                : `${lane.diff > 0 ? "+" : ""}${lane.diff}`;
+            const icon =
+              lane.diff < 0 ? "/gold_icon_enemy.svg" : "/gold_icon_ally.svg";
+            return (
+              <div className="live-ov-gold-row" key={lane.role}>
+                <span className="live-ov-gold-role">
+                  {lane.role.slice(0, 3)}
+                </span>
+                <span
+                  className={`live-ov-gold-diff${lane.diff > 0 ? " is-up" : lane.diff < 0 ? " is-down" : ""}`}
+                >
+                  {label}
+                  <img
+                    className="gold-diff-icon"
+                    src={icon}
+                    alt=""
+                    width={11}
+                    height={11}
+                    draggable={false}
+                  />
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
-      <div className="live-ov-gold-lanes">
-        {payload.lanes.map((lane) => {
-          const label =
-            lane.diff === 0
-              ? "0"
-              : `${lane.diff > 0 ? "+" : ""}${lane.diff}`;
-          return (
-            <div className="live-ov-gold-row" key={lane.role}>
-              <span className="live-ov-gold-role">{lane.role.slice(0, 3)}</span>
-              <span
-                className={`live-ov-gold-diff${lane.diff > 0 ? " is-up" : lane.diff < 0 ? " is-down" : ""}`}
-              >
-                {label}
+    </div>
+  );
+}
+
+function StacksWidget({
+  cfg,
+  payload,
+  showTitle,
+  borderRadius,
+  interactive,
+  dragging,
+  dragOffset,
+  onDragStart,
+}: {
+  cfg: OverlayWidgetSettings;
+  payload: OverlayHudPayload;
+  showTitle: boolean;
+  borderRadius: number;
+  interactive: boolean;
+  dragging: boolean;
+  dragOffset: { dx: number; dy: number } | null;
+  onDragStart: (id: OverlayWidgetId, e: ReactPointerEvent) => void;
+}) {
+  if (!cfg.enabled) return null;
+  const s = payload.stacks;
+  // Only mount for the 12 stacking champions.
+  if (!s?.active || !s.key) return null;
+  const fontSize = cfg.fontSize ?? 16;
+  const delta = s.paceDelta;
+  const deltaLabel =
+    delta == null
+      ? null
+      : delta === 0
+        ? "0"
+        : `${delta > 0 ? "+" : ""}${delta}`;
+  return (
+    <div
+      className={`live-ov-widget live-ov-stacks${showTitle ? " has-title" : ""}${interactive ? " is-interactive" : ""}${dragging ? " is-dragging" : ""}`}
+      data-ov-widget="stacks"
+      style={{
+        ...panelStyle(cfg, borderRadius, dragOffset),
+        fontSize: `${fontSize}px`,
+      }}
+      onPointerDown={(e) => onDragStart("stacks", e)}
+      onDragStart={(e) => e.preventDefault()}
+    >
+      <OverlayWidgetTitle show={showTitle}>Stack pace</OverlayWidgetTitle>
+      <div className="live-ov-widget-body is-column live-ov-stacks-body">
+        {s.mode === "live" ? (
+          <>
+            <div className="live-ov-stacks-main">
+              <span className="live-ov-stacks-current">
+                {s.currentStacks ?? "—"}
+                <span className="live-ov-stacks-unit">{s.unit}</span>
+              </span>
+              <span className="live-ov-stacks-sep">/</span>
+              <span className="live-ov-stacks-target">{s.targetGoal}</span>
+            </div>
+            <div className="live-ov-stacks-meta">
+              {deltaLabel != null ? (
+                <span
+                  className={`live-ov-stacks-delta${delta != null && delta > 0 ? " is-up" : delta != null && delta < 0 ? " is-down" : ""}`}
+                >
+                  {deltaLabel}
+                </span>
+              ) : null}
+              {s.stacksPerMin != null ? (
+                <span className="live-ov-stacks-rate">
+                  {s.stacksPerMin}/min
+                </span>
+              ) : null}
+              <span className="live-ov-stacks-eta">ETA {s.etaLabel}</span>
+            </div>
+            <div className="live-ov-stacks-curve">
+              curve {s.goalNow}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="live-ov-stacks-main">
+              <span className="live-ov-stacks-current">
+                {s.goalNow}
+                <span className="live-ov-stacks-unit">{s.unit}</span>
               </span>
             </div>
-          );
-        })}
+            <div className="live-ov-stacks-meta">
+              <span className="live-ov-stacks-goal-at">
+                {s.goalAtLabel ?? `Goal @ ${s.etaLabel}`}
+              </span>
+            </div>
+            <div className="live-ov-stacks-curve">
+              next {s.targetGoal} · {s.etaLabel}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -462,13 +720,17 @@ export function LiveOverlay() {
   }, []);
 
   useEffect(() => {
-    if (!hud.championId) return;
+    // Wait for boot (champion id map + CDN version) before fetching spell filenames.
+    if (!ready || !hud.championId) return;
     void loadChampionAbilities(hud.championId);
-  }, [hud.championId]);
+  }, [ready, hud.championId]);
 
   useEffect(() => {
+    let trackingActive = true;
+    let previewOn = false;
     const unsubs = [
       listen<OverlayHudPayload>(OVERLAY_HUD_EVENT, (ev) => {
+        if (!trackingActive && !previewOn) return;
         setHud(ev.payload ?? emptyPayload());
       }),
       listen<LiveHudOverlaySettings>(OVERLAY_SETTINGS_EVENT, (ev) => {
@@ -476,7 +738,11 @@ export function LiveOverlay() {
         setCfg(normalizeLiveHudOverlay(ev.payload));
       }),
       listen<{ preview?: boolean }>(OVERLAY_PREVIEW_EVENT, (ev) => {
-        setPreview(Boolean(ev.payload?.preview));
+        previewOn = Boolean(ev.payload?.preview);
+        setPreview(previewOn);
+      }),
+      listen<{ active?: boolean }>(OVERLAY_TRACKING_EVENT, (ev) => {
+        trackingActive = Boolean(ev.payload?.active);
       }),
     ];
     return () => {
@@ -616,6 +882,7 @@ export function LiveOverlay() {
   }
 
   const interactive = cfg.interactionMode === "interactive";
+  const showTitles = cfg.showTitles !== false;
   const showSample = ready && preview && !hud.inGame;
   const showLive = ready && hud.inGame;
   const showWidgets = showSample || showLive;
@@ -623,6 +890,53 @@ export function LiveOverlay() {
 
   const offsetFor = (id: OverlayWidgetId) =>
     dragUi?.id === id ? { dx: dragUi.dx, dy: dragUi.dy } : null;
+
+  // Keep widgets fully on-screen when titles / content resize them.
+  useEffect(() => {
+    if (!showWidgets) return;
+    let clampTimer = 0;
+    const runClamp = () => {
+      if (dragRef.current) return;
+      setCfg((prev) => {
+        const next = clampAllWidgetPositions(prev);
+        if (next === prev) return prev;
+        cfgRef.current = next;
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = window.setTimeout(() => {
+          void persistHud(next);
+        }, 120);
+        return next;
+      });
+    };
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(clampTimer);
+      clampTimer = window.setTimeout(runClamp, 32);
+    });
+    const observe = () => {
+      for (const id of WIDGET_IDS) {
+        const el = document.querySelector(`[data-ov-widget="${id}"]`);
+        if (el) ro.observe(el);
+      }
+      runClamp();
+    };
+    const raf = window.requestAnimationFrame(observe);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(clampTimer);
+      ro.disconnect();
+    };
+  }, [
+    showWidgets,
+    showTitles,
+    persistHud,
+    cfg.widgets.skill.enabled,
+    cfg.widgets.build.enabled,
+    cfg.widgets.gold.enabled,
+    cfg.widgets.stacks.enabled,
+    cfg.widgets.build.layout,
+    cfg.widgets.build.showAlternatives,
+    hud.stacks.active,
+  ]);
 
   return (
     <div
@@ -640,7 +954,15 @@ export function LiveOverlay() {
             aria-label="Exit interactive mode"
             onClick={() => void exitInteractive()}
           >
-            ×
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path
+                d="M6 6l12 12M18 6L6 18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.25"
+                strokeLinecap="round"
+              />
+            </svg>
           </button>
         </>
       ) : null}
@@ -649,14 +971,19 @@ export function LiveOverlay() {
           <AbilityWidget
             cfg={cfg.widgets.skill}
             payload={payload}
+            showTitle={showTitles}
+            borderRadius={cfg.borderRadius ?? 10}
             interactive={interactive}
             dragging={dragUi?.id === "skill"}
             dragOffset={offsetFor("skill")}
             onDragStart={onDragStart}
+            cdnReady={ready}
           />
           <BuildWidget
             cfg={cfg.widgets.build}
             payload={payload}
+            showTitle={showTitles}
+            borderRadius={cfg.borderRadius ?? 10}
             interactive={interactive}
             dragging={dragUi?.id === "build"}
             dragOffset={offsetFor("build")}
@@ -665,9 +992,21 @@ export function LiveOverlay() {
           <GoldWidget
             cfg={cfg.widgets.gold}
             payload={payload}
+            showTitle={showTitles}
+            borderRadius={cfg.borderRadius ?? 10}
             interactive={interactive}
             dragging={dragUi?.id === "gold"}
             dragOffset={offsetFor("gold")}
+            onDragStart={onDragStart}
+          />
+          <StacksWidget
+            cfg={cfg.widgets.stacks}
+            payload={payload}
+            showTitle={showTitles}
+            borderRadius={cfg.borderRadius ?? 10}
+            interactive={interactive}
+            dragging={dragUi?.id === "stacks"}
+            dragOffset={offsetFor("stacks")}
             onDragStart={onDragStart}
           />
         </>
@@ -696,6 +1035,11 @@ export function resetOverlayPositions(
         ...cfg.widgets.gold,
         x: defaultOverlayWidget("gold").x,
         y: defaultOverlayWidget("gold").y,
+      },
+      stacks: {
+        ...cfg.widgets.stacks,
+        x: defaultOverlayWidget("stacks").x,
+        y: defaultOverlayWidget("stacks").y,
       },
     },
   };

@@ -5,6 +5,7 @@ import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
 import { urbanClearAllAwards, urbanSeedBadges } from "../lib/urbanApi";
 import { OverlaySettingsPanel } from "./OverlaySettingsPanel";
+import { PatchNotesPanel } from "./PatchNotesPanel";
 import { Toggle } from "./Toggle";
 
 type Props = {
@@ -19,19 +20,15 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [seedMsg, setSeedMsg] = useState<string | null>(null);
 
   function update<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
     setDraft((d) => ({ ...d, [key]: value }));
-    setSaved(false);
   }
 
   function patchLive<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
     const next = { ...draft, [key]: value };
     setDraft(next);
-    setSaved(false);
     onSettingsChange(next);
   }
 
@@ -41,7 +38,6 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
       const next = await api.saveSettings(draft);
       onSettingsChange(next);
       setDraft(next);
-      setSaved(true);
     } catch (e) {
       setError(String(e));
     }
@@ -64,8 +60,8 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
       </header>
 
       {error && <p className="error">{error}</p>}
-      {saved && <p className="ok-msg">Settings saved.</p>}
 
+      <div className="settings-body">
       <div className="settings-stack">
         <section
           className="settings-category"
@@ -155,14 +151,12 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
                     className="secondary"
                     disabled={!draft.urbanApiBaseUrl || !draft.urbanApiKey}
                     onClick={async () => {
-                      setSeedMsg(null);
                       setError(null);
                       try {
                         await urbanSeedBadges(
                           draft.urbanApiBaseUrl,
                           draft.urbanApiKey,
                         );
-                        setSeedMsg("Badge catalog seeded.");
                       } catch (e) {
                         setError(String(e));
                       }
@@ -175,7 +169,6 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
                     className="secondary"
                     disabled={!draft.urbanApiBaseUrl || !draft.urbanApiKey}
                     onClick={async () => {
-                      setSeedMsg(null);
                       setError(null);
                       if (
                         !window.confirm(
@@ -192,11 +185,11 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
                         const left =
                           (result.remainingMatchBadges ?? 0) +
                           (result.remainingBadgeRanks ?? 0);
-                        setSeedMsg(
-                          left > 0
-                            ? `Clear incomplete - ${left} badge rows still remain. Restart Urban API and try again.`
-                            : `Cleared all badge data (awards ${result.deletedMatchBadges ?? 0}, ranks ${result.deletedBadgeRanks ?? 0}).`,
-                        );
+                        if (left > 0) {
+                          setError(
+                            `Clear incomplete - ${left} badge rows still remain. Restart Urban API and try again.`,
+                          );
+                        }
                       } catch (e) {
                         setError(String(e));
                       }
@@ -205,7 +198,6 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
                     Clear all badges
                   </button>
                 </div>
-                {seedMsg && <p className="ok-msg">{seedMsg}</p>}
               </div>
             </div>
 
@@ -296,10 +288,11 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
           settings={draft}
           onSettingsChange={(next) => {
             setDraft(next);
-            setSaved(false);
             onSettingsChange(next);
           }}
         />
+      </div>
+      <PatchNotesPanel />
       </div>
     </div>
   );

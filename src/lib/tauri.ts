@@ -59,7 +59,20 @@ export const api = {
     invoke<unknown[]>("riot_champion_masteries", { puuid }),
 
   listOverlays: () => invoke<unknown[]>("list_overlays"),
-  showOverlay: (id: string) => invoke("show_overlay", { id }),
+  overlayCompat: () =>
+    invoke<{
+      windowMode: "fullscreen" | "borderless" | "windowed" | "unknown";
+      compatible: boolean;
+      gameWindowFound: boolean;
+      message: string | null;
+    }>("overlay_compat"),
+  showOverlay: (id: string, opts?: { pin?: boolean }) =>
+    invoke<{
+      id: string;
+      shown: boolean;
+      pinned?: boolean;
+      note?: string | null;
+    }>("show_overlay", { id, pin: opts?.pin ?? false }),
   hideOverlay: (id: string) => invoke("hide_overlay", { id }),
   setOverlayInteraction: (id: string, mode: InteractionMode) =>
     invoke("set_overlay_interaction", { id, mode }),

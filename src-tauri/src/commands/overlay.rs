@@ -1,8 +1,9 @@
 use crate::services::settings::{InteractionMode, OVERLAY_IDS};
+use crate::services::window_tracker::{self, OverlayCompatStatus};
 use crate::state::AppState;
 use serde_json::{json, Value};
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindowBuilder,
+    window::Color, AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_store::StoreExt;
 
@@ -10,23 +11,51 @@ fn overlay_url(id: &str) -> WebviewUrl {
     WebviewUrl::App(format!("index.html?overlay={id}").into())
 }
 
-fn fit_to_primary_monitor(window: &tauri::WebviewWindow) -> Result<(), String> {
-    let monitor = window
-        .current_monitor()
-        .map_err(|e| e.to_string())?
-        .or(window.primary_monitor().map_err(|e| e.to_string())?);
-    let Some(monitor) = monitor else {
-        return Ok(());
-    };
-    let size = monitor.size();
-    let pos = monitor.position();
-    window
-        .set_position(PhysicalPosition::new(pos.x, pos.y))
-        .map_err(|e| e.to_string())?;
-    window
-        .set_size(PhysicalSize::new(size.width, size.height))
-        .map_err(|e| e.to_string())?;
-    Ok(())
+fn overlay_native_hwnd(window: &tauri::WebviewWindow) -> isize {
+    #[cfg(windows)]
+    {
+        window.hwnd().map(|h| h.0 as isize).unwrap_or(0)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        0
+    }
+}
+
+/// Place overlay with SetWindowPos only — never Tauri set_size/set_position
+/// (those panic on transition rects that overflow u32).
+fn place_overlay_window(window: &tauri::WebviewWindow, show: bool) {
+    let hwnd = overlay_native_hwnd(window);
+    if hwnd == 0 {
+        if show {
+            let _ = window.show();
+        } else {
+            let _ = window.hide();
+        }
+        return;
+    }
+    if show {
+        if !window_tracker::fit_overlay_to_primary_monitor(hwnd) {
+            // Safe fallback: show without resizing through Tauri.
+            let _ = window.show();
+            window_tracker::place_overlay_hwnd(hwnd, 0, 0, 1280, 720, true);
+        }
+        let _ = window.set_always_on_top(true);
+    } else {
+        window_tracker::hide_overlay_hwnd(hwnd);
+        let _ = window.hide();
+    }
+}
+
+fn sync_overlay_styles(window: &tauri::WebviewWindow, mode: &InteractionMode) {
+    let hwnd = overlay_native_hwnd(window);
+    if hwnd != 0 {
+        let click_through = matches!(mode, InteractionMode::ClickThrough);
+        window_tracker::apply_overlay_ex_styles(hwnd, click_through);
+    }
+    let ignore = matches!(mode, InteractionMode::ClickThrough);
+    let _ = window.set_ignore_cursor_events(ignore);
 }
 
 #[tauri::command]
@@ -48,55 +77,88 @@ pub async fn list_overlays(state: State<'_, AppState>) -> Result<Value, String> 
 }
 
 #[tauri::command]
+pub async fn overlay_compat(state: State<'_, AppState>) -> Result<OverlayCompatStatus, String> {
+    let install_path = {
+        let settings = state.settings.lock().await;
+        settings.league_install_path.clone()
+    };
+    Ok(window_tracker::overlay_compat_status(&install_path))
+}
+
+#[tauri::command]
 pub async fn show_overlay(
     app: AppHandle,
     state: State<'_, AppState>,
     id: String,
+    pin: Option<bool>,
 ) -> Result<Value, String> {
     if !OVERLAY_IDS.contains(&id.as_str()) {
         return Err(format!("unknown overlay id: {id}"));
     }
 
-    let mode = {
+    let pinned = pin.unwrap_or(false);
+    let (mode, install_path) = {
         let settings = state.settings.lock().await;
-        settings
+        let mode = settings
             .overlays
             .get(&id)
             .map(|o| o.interaction_mode.clone())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        (mode, settings.league_install_path.clone())
     };
 
-    if let Some(existing) = app.get_webview_window(&id) {
-        fit_to_primary_monitor(&existing)?;
-        existing.show().map_err(|e| e.to_string())?;
-        apply_interaction(&existing, &mode)?;
-        return Ok(json!({ "id": id, "shown": true }));
-    }
+    let compat = window_tracker::overlay_compat_status(&install_path);
+    let note = compat.message.clone();
 
-    let window = WebviewWindowBuilder::new(&app, &id, overlay_url(&id))
-        .title(format!("Overlay — {id}"))
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .focused(false)
-        .visible(false)
-        .inner_size(1280.0, 720.0)
-        .build()
-        .map_err(|e| format!("create overlay: {e}"))?;
+    let window = if let Some(existing) = app.get_webview_window(&id) {
+        place_overlay_window(&existing, true);
+        existing
+    } else {
+        let window = WebviewWindowBuilder::new(&app, &id, overlay_url(&id))
+            .title(format!("Overlay - {id}"))
+            .decorations(false)
+            // shadow(true) draws a 1px white border + Win11 rounded corners — visible on dim.
+            .shadow(false)
+            .transparent(true)
+            .background_color(Color(0, 0, 0, 0))
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .focused(false)
+            .visible(false)
+            .inner_size(1280.0, 720.0)
+            .build()
+            .map_err(|e| format!("create overlay: {e}"))?;
 
-    fit_to_primary_monitor(&window)?;
-    window.show().map_err(|e| e.to_string())?;
-    apply_interaction(&window, &mode)?;
-    Ok(json!({ "id": id, "shown": true, "created": true }))
+        place_overlay_window(&window, true);
+        window
+    };
+
+    let hwnd = overlay_native_hwnd(&window);
+    // Existing overlays may have been created with default shadow/border — strip it.
+    let _ = window.set_shadow(false);
+    let _ = window.set_background_color(Some(Color(0, 0, 0, 0)));
+    window_tracker::set_overlay_hwnd(hwnd);
+    window_tracker::set_overlay_desired(true, pinned);
+    sync_overlay_styles(&window, &mode);
+
+    Ok(json!({
+        "id": id,
+        "shown": true,
+        "pinned": pinned,
+        "windowMode": compat.window_mode,
+        "compatible": compat.compatible,
+        "note": note,
+    }))
 }
 
 #[tauri::command]
 pub async fn hide_overlay(app: AppHandle, id: String) -> Result<Value, String> {
+    window_tracker::set_overlay_desired(false, false);
     if let Some(window) = app.get_webview_window(&id) {
-        window.hide().map_err(|e| e.to_string())?;
+        place_overlay_window(&window, false);
     }
+    window_tracker::set_overlay_hwnd(0);
     Ok(json!({ "id": id, "shown": false }))
 }
 
@@ -126,15 +188,20 @@ pub async fn set_overlay_interaction(
     store.save().map_err(|e| e.to_string())?;
 
     if let Some(window) = app.get_webview_window(&id) {
-        apply_interaction(&window, &mode)?;
+        sync_overlay_styles(&window, &mode);
+        let pinned = matches!(mode, InteractionMode::Interactive);
+        window_tracker::set_overlay_desired(true, pinned);
+
+        if pinned {
+            // Raise League above Discord/Chrome/etc., then keep overlay on top
+            // without stealing activation so widgets stay editable over the game.
+            let _ = window_tracker::focus_league_client();
+            let hwnd = overlay_native_hwnd(&window);
+            if hwnd != 0 {
+                window_tracker::raise_overlay_topmost(hwnd);
+            }
+        }
     }
 
     Ok(json!({ "id": id, "interactionMode": mode }))
-}
-
-fn apply_interaction(window: &tauri::WebviewWindow, mode: &InteractionMode) -> Result<(), String> {
-    let ignore = matches!(mode, InteractionMode::ClickThrough);
-    window
-        .set_ignore_cursor_events(ignore)
-        .map_err(|e| e.to_string())
 }

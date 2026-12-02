@@ -1,13 +1,18 @@
 import {
   assembleBuildSteps,
   assembleSkillPath,
+  BuildPurchaseTracker,
+  resolveBuildPlan,
   starterDisplayStacks,
+  type BuildStep,
 } from "./buildSuggest";
 import { uiRoleToApiRole } from "./champSelect";
 import {
   championIdFromName,
   itemGold,
   itemIsConsumable,
+  itemIsTrinket,
+  itemSatisfiesAccept,
 } from "./ddragon";
 import { normalizeRole } from "./matchStats";
 import {
@@ -16,14 +21,26 @@ import {
   parseLockedApiRole,
   type EnemyPick,
 } from "./roleGuess";
+import {
+  emptyStacksPayload,
+  stacksFromLiveData,
+  type OverlayStacksPayload,
+} from "./stackPace";
 import type { UrbanChampionRecommendations } from "./urbanApi";
 
 const LANE_ORDER = ["TOP", "JUNGLE", "MID", "ADC", "SUPPORT"] as const;
+
+/** In-progress role-quest trackers (not completed reward items). */
+const ROLE_QUEST_IN_PROGRESS_IDS = new Set([
+  1090, 1091, 1092, 1093, 1094, 1200, 1201, 1202, 1203, 1204, 1222,
+]);
 
 export type LiveItem = {
   itemID?: number;
   price?: number;
   count?: number;
+  /** Live Client inventory slot (0–5 items, 6 trinket, 7+ role-bound if present). */
+  slot?: number;
 };
 
 export type LivePlayer = {
@@ -37,12 +54,32 @@ export type LivePlayer = {
   scores?: { creepScore?: number };
   items?: LiveItem[];
   team?: string;
+  /** Season role-quest reward / boots slot when Live Client exposes it. */
+  roleBoundItem?: number;
 };
 
 export type LiveData = {
   activePlayer?: {
     summonerName?: string;
     level?: number;
+    roleBoundItem?: number;
+    championStats?: {
+      abilityPower?: number;
+      attackDamage?: number;
+      attackRange?: number;
+      attackSpeed?: number;
+      maxHealth?: number;
+      currentHealth?: number;
+    };
+    abilities?: {
+      Q?: { abilityLevel?: number };
+      W?: { abilityLevel?: number };
+      E?: { abilityLevel?: number };
+      R?: { abilityLevel?: number };
+    };
+    fullRunes?: {
+      statRunes?: Array<{ id?: number; rawDescription?: string }>;
+    };
   };
   allPlayers?: LivePlayer[];
   gameData?: { gameTime?: number };
@@ -65,12 +102,19 @@ export type OverlayHudPayload = {
     current: string | null;
     next: string | null;
   };
-  /** Recommended build steps (same assembleBuildSteps as live panel). */
-  build: { steps: OverlayBuildStep[]; nextIndex: number };
+  /** Recommended build steps (same resolveBuildPlan as live panel). */
+  build: {
+    steps: OverlayBuildStep[];
+    nextIndex: number;
+    /** Owned items not covered by any recommended path/row. */
+    offPath: boolean;
+  };
   /** Flat inventory item ids (with duplicates for stacks). */
   items: number[];
   lanes: { role: string; diff: number }[];
   teamDiff: number;
+  /** Stack Pace widget — `active` only for the 12 stacking champions. */
+  stacks: OverlayStacksPayload;
 };
 
 type ItemStack = { count: number; unit: number };
@@ -122,6 +166,18 @@ function stacksGold(stacks: Map<number, ItemStack>): number {
   return total;
 }
 
+/**
+ * Unit gold for inventory value. Prefer Data Dragon `gold.total`.
+ * Live Client `price` is often the remaining combine cost (or sell-related),
+ * not full item value — using it undercounts completed builds badly.
+ */
+function itemUnitGold(id: number, livePrice?: number): number {
+  const fromDdragon = itemGold(id);
+  if (fromDdragon > 0) return fromDdragon;
+  if (typeof livePrice === "number" && livePrice > 0) return livePrice;
+  return 0;
+}
+
 function itemStacks(player: LivePlayer | null | undefined): Map<number, ItemStack> {
   const stacks = new Map<number, ItemStack>();
   if (!player?.items?.length) return stacks;
@@ -129,8 +185,7 @@ function itemStacks(player: LivePlayer | null | undefined): Map<number, ItemStac
     const id = it.itemID ?? 0;
     if (id <= 0) continue;
     const count = Math.max(1, Number(it.count) || 1);
-    const unit =
-      typeof it.price === "number" && it.price > 0 ? it.price : itemGold(id);
+    const unit = itemUnitGold(id, it.price);
     const prev = stacks.get(id);
     if (prev) {
       prev.count += count;
@@ -185,6 +240,51 @@ export function inventoryItemIds(player: LivePlayer | null): number[] {
     const count = Math.max(1, Number(it.count) || 1);
     for (let i = 0; i < count; i++) out.push(id);
   }
+  return out;
+}
+
+function pushItemCopies(out: number[], id: number, count: number): void {
+  if (id <= 0) return;
+  const n = Math.max(1, count);
+  for (let i = 0; i < n; i++) out.push(id);
+}
+
+function isBuildNoiseItem(id: number): boolean {
+  if (id <= 0) return true;
+  if (ROLE_QUEST_IN_PROGRESS_IDS.has(id)) return true;
+  if (itemIsConsumable(id)) return true;
+  if (itemIsTrinket(id)) return true;
+  return false;
+}
+
+/**
+ * Inventory used for build progress / replan: normal slots + role-bound /
+ * 7th-slot items, excluding consumables, trinkets, and in-progress quests.
+ */
+export function buildInventoryItemIds(player: LivePlayer | null): number[] {
+  if (!player) return [];
+  const out: number[] = [];
+
+  for (const it of player.items ?? []) {
+    const id = it.itemID ?? 0;
+    if (id <= 0) continue;
+    const slot = Number(it.slot);
+    // Slot 6 is the trinket slot; slot 7+ / 8 is role-bound when exposed.
+    if (Number.isFinite(slot) && slot === 6) continue;
+    if (isBuildNoiseItem(id)) continue;
+    const count = Math.max(1, Number(it.count) || 1);
+    pushItemCopies(out, id, count);
+  }
+
+  const roleBound = Number(player.roleBoundItem ?? 0);
+  if (
+    roleBound > 0 &&
+    !isBuildNoiseItem(roleBound) &&
+    !out.includes(roleBound)
+  ) {
+    out.push(roleBound);
+  }
+
   return out;
 }
 
@@ -342,16 +442,32 @@ function flattenStacks(
   return ids;
 }
 
-/** Same assembleBuildSteps path as LiveGamePanel, with alts for the overlay. */
-export function buildOverlaySteps(
-  recs: UrbanChampionRecommendations | null,
+/** Project assembled BuildSteps into overlay primary/alt ids. */
+export function buildOverlayStepsFromPlan(
+  steps: BuildStep[],
 ): OverlayBuildStep[] {
-  if (!recs) return [];
-  const steps = assembleBuildSteps(recs);
   const out: OverlayBuildStep[] = [];
+  const usedPrimary = new Set<number>();
   for (const step of steps) {
-    const primary =
-      step.options.find((o) => o.recommended) ?? step.options[0];
+    // Prefer the marked recommended option; never fall back onto a duplicate
+    // of an earlier primary (that promoted "last alt" goals after completion).
+    let primary =
+      step.options.find(
+        (o) =>
+          o.recommended &&
+          o.itemIds[0] &&
+          o.itemIds[0] > 0 &&
+          !usedPrimary.has(o.itemIds[0]),
+      ) ?? null;
+    if (!primary) {
+      primary =
+        step.options.find(
+          (o) =>
+            o.itemIds[0] &&
+            o.itemIds[0] > 0 &&
+            !usedPrimary.has(o.itemIds[0]),
+        ) ?? null;
+    }
     if (!primary) continue;
     const stacks =
       step.id === "starter"
@@ -362,20 +478,37 @@ export function buildOverlaySteps(
         : primary.itemIds.map((id) => ({ id, count: 1 }));
     const primaryIds = flattenStacks(stacks);
     if (primaryIds.length === 0) continue;
+    const mainId = primaryIds[0]!;
+    usedPrimary.add(mainId);
     const altIds: number[] = [];
     for (const opt of step.options) {
       if (opt === primary) continue;
       const first = opt.itemIds[0];
-      if (first && first > 0 && !altIds.includes(first)) altIds.push(first);
+      if (
+        first &&
+        first > 0 &&
+        !altIds.includes(first) &&
+        !usedPrimary.has(first)
+      ) {
+        altIds.push(first);
+      }
     }
     out.push({ id: step.id, primaryIds, altIds });
   }
   return out;
 }
 
+/** @deprecated Prefer resolveBuildPlan + buildOverlayStepsFromPlan. */
+export function buildOverlaySteps(
+  recs: UrbanChampionRecommendations | null,
+): OverlayBuildStep[] {
+  if (!recs) return [];
+  return buildOverlayStepsFromPlan(resolveBuildPlan(recs, []).steps);
+}
+
 /**
  * Ids that count as completing a tier: main recommended item (primaryIds[0])
- * or any alternate. Buying any of these advances the tracker.
+ * or any alternate. Buying any of these (or an upgrade) advances the tracker.
  */
 function stepAcceptIds(step: OverlayBuildStep): number[] {
   const ids: number[] = [];
@@ -387,24 +520,63 @@ function stepAcceptIds(step: OverlayBuildStep): number[] {
   return ids;
 }
 
-/** Next incomplete step - any suggested item for that tier counts. */
+function findAcceptMatch(bag: number[], accept: number[]): number {
+  for (let i = 0; i < bag.length; i++) {
+    const owned = bag[i]!;
+    for (const id of accept) {
+      if (itemSatisfiesAccept(owned, id)) return i;
+    }
+  }
+  return -1;
+}
+
+function laterStepMatchesPool(
+  steps: OverlayBuildStep[],
+  fromIndex: number,
+  bag: number[],
+  history: number[],
+): boolean {
+  for (let j = fromIndex + 1; j < steps.length; j++) {
+    const accept = stepAcceptIds(steps[j]!);
+    if (findAcceptMatch(bag, accept) >= 0) return true;
+    if (findAcceptMatch(history, accept) >= 0) return true;
+  }
+  return false;
+}
+
+function consumeAcceptMatch(pool: number[], accept: number[]): boolean {
+  const at = findAcceptMatch(pool, accept);
+  if (at < 0) return false;
+  pool.splice(at, 1);
+  return true;
+}
+
+/**
+ * Next incomplete step. Exact or upgrade matches count. Lifetime purchase
+ * history still counts after sells (e.g. starter sold for inventory space).
+ * Unmatched earlier steps soft-skip when a later step is already owned/history.
+ */
 export function nextBuildStepIndex(
   steps: OverlayBuildStep[],
   inventory: number[],
+  purchaseHistory: number[] = inventory,
 ): number {
   const bag = [...inventory];
+  const hist = [...purchaseHistory];
   for (let i = 0; i < steps.length; i++) {
     const accept = stepAcceptIds(steps[i]!);
-    let matched = -1;
-    for (const id of accept) {
-      const at = bag.indexOf(id);
-      if (at >= 0) {
-        matched = at;
-        break;
-      }
+    if (consumeAcceptMatch(bag, accept)) {
+      // Keep history in sync so one owned id cannot satisfy two steps.
+      consumeAcceptMatch(hist, accept);
+      continue;
     }
-    if (matched < 0) return i;
-    bag.splice(matched, 1);
+    if (consumeAcceptMatch(hist, accept)) {
+      continue;
+    }
+    if (laterStepMatchesPool(steps, i, bag, hist)) {
+      continue;
+    }
+    return i;
   }
   return steps.length;
 }
@@ -414,12 +586,20 @@ export function buildOverlayHudPayload(
   inGame: boolean,
   tracker: OverlayGoldTracker,
   recs: UrbanChampionRecommendations | null,
+  purchaseTracker?: BuildPurchaseTracker | null,
 ): OverlayHudPayload {
   if (!inGame || !data) {
     return emptyPayload();
   }
-  tracker.noteGameTime(data.gameData?.gameTime ?? 0);
-  const me = findActivePlayer(data);
+  const gameTime = data.gameData?.gameTime ?? 0;
+  tracker.noteGameTime(gameTime);
+  purchaseTracker?.noteGameTime(gameTime);
+  const meRaw = findActivePlayer(data);
+  const activeBound = Number(data.activePlayer?.roleBoundItem ?? 0);
+  const me =
+    meRaw && activeBound > 0 && !meRaw.roleBoundItem
+      ? { ...meRaw, roleBoundItem: activeBound }
+      : meRaw;
   const championId = me
     ? (championIdFromName(me.championName) ??
         championIdFromName(me.rawChampionName) ??
@@ -427,23 +607,51 @@ export function buildOverlayHudPayload(
     : 0;
   const level = Number(data.activePlayer?.level) || 0;
   const items = inventoryItemIds(me);
+  const buildBag = buildInventoryItemIds(me);
+  const purchaseOrder = purchaseTracker
+    ? purchaseTracker.noteInventory(buildBag)
+    : buildBag;
   const skillPath = recs ? assembleSkillPath(recs) : null;
   const skill = skillTriple(skillPath?.slots ?? [], level);
-  const steps = buildOverlaySteps(recs);
-  const nextIndex = nextBuildStepIndex(steps, items);
+  const plan = recs ? resolveBuildPlan(recs, purchaseOrder) : null;
+  let steps = plan ? buildOverlayStepsFromPlan(plan.steps) : [];
+  let nextIndex = nextBuildStepIndex(steps, buildBag, purchaseOrder);
+
+  // If the baseline recommendation path is fully owned, freeze there —
+  // do not keep inventing trailing goals from last-step alternatives.
+  if (recs) {
+    const baseline = buildOverlayStepsFromPlan(assembleBuildSteps(recs));
+    const baselineNext = nextBuildStepIndex(
+      baseline,
+      buildBag,
+      purchaseOrder,
+    );
+    if (baseline.length > 0 && baselineNext >= baseline.length) {
+      steps = baseline;
+      nextIndex = baseline.length;
+    }
+  }
   const gold = me
     ? buildLaneGoldDiffs(data, me, tracker)
     : { lanes: LANE_ORDER.map((role) => ({ role, diff: 0 })), teamDiff: 0 };
+  const stacks = data
+    ? stacksFromLiveData(data, me, championId)
+    : emptyStacksPayload();
 
   return {
     inGame: true,
     championId,
     level,
     skill,
-    build: { steps, nextIndex },
+    build: {
+      steps,
+      nextIndex,
+      offPath: Boolean(plan?.offPath),
+    },
     items,
     lanes: gold.lanes,
     teamDiff: gold.teamDiff,
+    stacks,
   };
 }
 
@@ -453,10 +661,11 @@ export function emptyPayload(): OverlayHudPayload {
     championId: 0,
     level: 0,
     skill: { last: null, current: null, next: null },
-    build: { steps: [], nextIndex: 0 },
+    build: { steps: [], nextIndex: 0, offPath: false },
     items: [],
     lanes: LANE_ORDER.map((role) => ({ role, diff: 0 })),
     teamDiff: 0,
+    stacks: emptyStacksPayload(),
   };
 }
 
@@ -464,7 +673,7 @@ export function emptyPayload(): OverlayHudPayload {
 export function sampleOverlayHudPayload(): OverlayHudPayload {
   return {
     inGame: true,
-    championId: 103,
+    championId: 45, // Veigar — so Stack pace is visible while laying out
     level: 6,
     skill: { last: "Q", current: "R", next: "W" },
     build: {
@@ -476,6 +685,7 @@ export function sampleOverlayHudPayload(): OverlayHudPayload {
         { id: "core-3", primaryIds: [3072], altIds: [3033] },
       ],
       nextIndex: 2,
+      offPath: false,
     },
     items: [1054, 3006, 2003, 2003],
     lanes: [
@@ -486,6 +696,21 @@ export function sampleOverlayHudPayload(): OverlayHudPayload {
       { role: "SUPPORT", diff: -40 },
     ],
     teamDiff: 540,
+    stacks: {
+      active: true,
+      key: "Veigar",
+      mode: "live",
+      unit: "AP",
+      currentStacks: 86,
+      goalNow: 72,
+      targetGoal: 100,
+      paceDelta: 14,
+      stacksPerMin: 8.2,
+      etaLabel: "12:40",
+      goalAtLabel: null,
+      activeMin: 10.5,
+      gameTimeSec: 660,
+    },
   };
 }
 

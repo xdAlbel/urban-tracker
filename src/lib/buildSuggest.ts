@@ -1,3 +1,8 @@
+import {
+  itemIsBoots,
+  itemIsUpgradeOf,
+  itemSatisfiesAccept,
+} from "./ddragon";
 import type {
   UrbanChampionRecommendations,
   UrbanRankedStat,
@@ -309,26 +314,12 @@ function pickStepOptions(
   };
 
   let primary: RawOption | null = null;
-  if (forceSpine) {
-    for (const opt of ranked) {
-      if (opt.itemIds.length === 0) continue;
-      primary = opt;
-      break;
-    }
-  } else {
-    for (const opt of ranked) {
-      if (opt.itemIds.length === 0) continue;
-      if (overlapsUsed(opt.itemIds, usedPrimary)) continue;
-      primary = opt;
-      break;
-    }
-    if (!primary) {
-      for (const opt of ranked) {
-        if (opt.itemIds.length === 0) continue;
-        primary = opt;
-        break;
-      }
-    }
+  // Prefer first candidate (spine / purchase lock), but never reuse an earlier primary.
+  for (const opt of ranked) {
+    if (opt.itemIds.length === 0) continue;
+    if (overlapsUsed(opt.itemIds, usedPrimary)) continue;
+    primary = opt;
+    break;
   }
   if (primary) {
     push(primary, true, forceSpine);
@@ -339,33 +330,11 @@ function pickStepOptions(
   for (const opt of alts) {
     if (out.length >= limit) break;
     if (opt.itemIds.length === 0) continue;
+    // Don't re-offer items already locked as an earlier primary.
+    if (overlapsUsed(opt.itemIds, usedPrimary)) continue;
     push(opt, false);
   }
   return out;
-}
-
-function optionsFromStats(
-  stats: UrbanRankedStat[],
-  limit: number,
-  usedPrimary: Set<number>,
-  toItems: (stat: UrbanRankedStat) => number[] | null,
-): BuildStepOption[] {
-  const candidates: RawOption[] = [];
-  const seen = new Set<string>();
-  for (const stat of [...stats].sort(byGamesDesc)) {
-    const itemIds = toItems(stat);
-    if (!itemIds || itemIds.length === 0) continue;
-    const key = itemIds.join("-");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    candidates.push({
-      key: stat.key,
-      itemIds,
-      games: stat.games,
-      winRate: stat.winRate,
-    });
-  }
-  return pickStepOptions(candidates, limit, usedPrimary);
 }
 
 /**
@@ -445,15 +414,53 @@ function situationalSlotCandidates(
   return out;
 }
 
+export type AssembleBuildOptions = {
+  optionsPerStep?: number;
+  /** Force core primaries to this `core_path` key when present. */
+  spinePathKey?: string | null;
+  /** Prefer this boots item id as the primary boots option when present. */
+  preferBootsId?: number | null;
+  /**
+   * Lock core-1..core-3 primaries to these ids (purchase order).
+   * `null` keeps the spine / top-WR pick for that slot.
+   */
+  lockedCoreIds?: Array<number | null | undefined>;
+  /** Lock situational slot primaries (4/5/6) to purchased legendaries. */
+  lockedSitIds?: Partial<Record<4 | 5 | 6, number>>;
+};
+
+function withForcedPrimary(
+  candidates: RawOption[],
+  forcedId: number | null | undefined,
+): RawOption[] {
+  if (!forcedId || forcedId <= 0) return candidates;
+  const existing = candidates.find((c) => c.itemIds[0] === forcedId);
+  const rest = candidates.filter((c) => c.itemIds[0] !== forcedId);
+  const head =
+    existing ??
+    ({
+      key: String(forcedId),
+      itemIds: [forcedId],
+      games: 0,
+      winRate: 0,
+    } satisfies RawOption);
+  return [head, ...rest];
+}
+
 /**
  * One build timeline: starter → flex → boots → core1 → core2 → core3 → sit4 → sit5 → sit6.
- * Core primaries are locked to the top `core_path` spine and share that path's
- * games/WR. Starter/boots/situational stay satellite picks; primary items stay unique.
+ * Core primaries are locked to the chosen `core_path` spine (default: top by games)
+ * and share that path's games/WR. Starter/boots/situational stay satellite picks.
  */
 export function assembleBuildSteps(
   recs: UrbanChampionRecommendations,
-  optionsPerStep = 3,
+  optionsPerStepOrOpts: number | AssembleBuildOptions = 3,
 ): BuildStep[] {
+  const opts: AssembleBuildOptions =
+    typeof optionsPerStepOrOpts === "number"
+      ? { optionsPerStep: optionsPerStepOrOpts }
+      : optionsPerStepOrOpts;
+  const optionsPerStep = opts.optionsPerStep ?? 3;
   const starters = recs.starters ?? [];
   const boots = recs.boots ?? [];
   const cores = [...(recs.corePaths ?? [])].sort(byGamesDesc);
@@ -483,61 +490,419 @@ export function assembleBuildSteps(
     steps.push({ id: "flex", label: "Flex", options: flexOpts });
   }
 
-  const bootsOpts = optionsFromStats(
-    boots,
+  const bootsCandidates = bootsRawOptions(boots);
+  if (opts.preferBootsId) {
+    const prefer = opts.preferBootsId;
+    bootsCandidates.sort((a, b) => {
+      const aHit = a.itemIds[0] === prefer ? 1 : 0;
+      const bHit = b.itemIds[0] === prefer ? 1 : 0;
+      return bHit - aHit || b.games - a.games;
+    });
+  }
+  const bootsOpts = pickStepOptions(
+    bootsCandidates,
     optionsPerStep,
     usedPrimary,
-    (s) => {
-      const ids = parseItemIds(s.key);
-      return ids.length > 0 ? [ids[0]!] : null;
-    },
+    opts.preferBootsId
+      ? { preferFirst: true, forceSpine: true }
+      : undefined,
   );
   if (bootsOpts.length > 0) {
     steps.push({ id: "boots", label: "Boots", options: bootsOpts });
   }
 
-  const primaryPath = cores[0] ?? null;
+  const forced =
+    opts.spinePathKey != null && opts.spinePathKey !== ""
+      ? cores.find((c) => c.key === opts.spinePathKey) ?? null
+      : null;
+  const primaryPath = forced ?? cores[0] ?? null;
   const primaryPathIds = primaryPath ? parseItemIds(primaryPath.key) : [];
   const pathGames = Number(primaryPath?.games) || 0;
   const pathWinRate = Number(primaryPath?.winRate) || 0;
+  const lockedCores = opts.lockedCoreIds ?? [];
   const coreLabels = ["1st", "2nd", "3rd"] as const;
   for (let i = 0; i < 3; i++) {
-    const spineId = primaryPathIds[i];
-    const candidates = coreSlotCandidates(
+    const lockedId = lockedCores[i] ?? null;
+    const spineId = lockedId || primaryPathIds[i];
+    let candidates = coreSlotCandidates(
       cores,
       i,
       primaryPathIds,
       pathGames,
       pathWinRate,
     );
-    // Always lock primary to the spine item when present (coherence > dedupe).
-    const opts = pickStepOptions(candidates, optionsPerStep, usedPrimary, {
+    candidates = withForcedPrimary(candidates, lockedId);
+    // Purchase lock or spine item stays primary; otherwise top-WR unused.
+    const stepOpts = pickStepOptions(candidates, optionsPerStep, usedPrimary, {
       preferFirst: true,
-      forceSpine: Boolean(spineId && candidates[0]?.itemIds[0] === spineId),
+      forceSpine: Boolean(
+        lockedId || (spineId && candidates[0]?.itemIds[0] === spineId),
+      ),
     });
-    if (opts.length === 0) continue;
+    if (stepOpts.length === 0) continue;
     steps.push({
       id: `core-${i + 1}`,
       label: coreLabels[i]!,
-      options: opts,
+      options: stepOpts,
     });
   }
 
   for (const slot of [4, 5, 6] as const) {
-    const opts = pickStepOptions(
-      situationalSlotCandidates(situational, slot),
+    const lockedId = opts.lockedSitIds?.[slot] ?? null;
+    let candidates = situationalSlotCandidates(situational, slot);
+    candidates = withForcedPrimary(candidates, lockedId);
+    const sitOpts = pickStepOptions(
+      candidates,
       optionsPerStep,
       usedPrimary,
+      lockedId ? { preferFirst: true, forceSpine: true } : undefined,
     );
-    if (opts.length === 0) continue;
+    if (sitOpts.length === 0) continue;
     steps.push({
       id: `sit-${slot}`,
       label: `${slot}th`,
-      options: opts,
+      options: sitOpts,
     });
   }
 
   return steps;
+}
+
+function bootsRawOptions(boots: UrbanRankedStat[]): RawOption[] {
+  const candidates: RawOption[] = [];
+  const seen = new Set<string>();
+  for (const stat of [...boots].sort(byGamesDesc)) {
+    const ids = parseItemIds(stat.key);
+    if (ids.length === 0) continue;
+    const itemIds = [ids[0]!];
+    const key = itemIds.join("-");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    candidates.push({
+      key: stat.key,
+      itemIds,
+      games: stat.games,
+      winRate: stat.winRate,
+    });
+  }
+  return candidates;
+}
+
+function scoreIdsAgainstOwned(pathIds: number[], owned: number[]): number {
+  if (pathIds.length === 0 || owned.length === 0) return 0;
+  const bag = [...owned];
+  let score = 0;
+  for (const id of pathIds) {
+    const at = bag.findIndex((o) => itemSatisfiesAccept(o, id));
+    if (at < 0) continue;
+    score += 1;
+    bag.splice(at, 1);
+  }
+  return score;
+}
+
+/** Every item id that appears in the recommendation response (for off-path checks). */
+function allRecommendedItemIds(
+  recs: UrbanChampionRecommendations,
+): number[] {
+  const ids: number[] = [];
+  const push = (id: number) => {
+    if (id > 0 && !ids.includes(id)) ids.push(id);
+  };
+  for (const s of recs.starters ?? []) {
+    for (const id of parseItemIds(s.key)) push(id);
+  }
+  for (const s of recs.boots ?? []) {
+    for (const id of parseItemIds(s.key)) push(id);
+  }
+  for (const s of recs.corePaths ?? []) {
+    for (const id of parseItemIds(s.key)) push(id);
+  }
+  for (const s of recs.situational ?? []) {
+    const parsed = parseSituational(s);
+    if (parsed) push(parsed.itemId);
+  }
+  return ids;
+}
+
+function ownedAbsorbedByRecs(ownedId: number, recIds: number[]): boolean {
+  // Upgrade of a rec id, or a component that builds into a rec id.
+  return recIds.some(
+    (id) =>
+      itemSatisfiesAccept(ownedId, id) || itemSatisfiesAccept(id, ownedId),
+  );
+}
+
+export type ResolvedBuildPlan = {
+  steps: BuildStep[];
+  /** True when owned build items are not covered by any recommended path/row. */
+  offPath: boolean;
+  spinePathKey: string | null;
+  preferBootsId: number | null;
+};
+
+/**
+ * Track build-item purchase order from Live Client inventory snapshots.
+ * Live Client has no purchase timestamps, so first-seen order (with upgrade
+ * replacement) is treated as the player's build order.
+ */
+export class BuildPurchaseTracker {
+  private order: number[] = [];
+  private lastGameTime = 0;
+
+  clear(): void {
+    this.order = [];
+    this.lastGameTime = 0;
+  }
+
+  noteGameTime(t: number): void {
+    if (t < 45 && this.lastGameTime > 90) this.clear();
+    this.lastGameTime = t;
+  }
+
+  /**
+   * Sync from current build bag; returns lifetime purchase order.
+   * Sold items stay in history so selling a starter for inventory space
+   * does not rewind build progress.
+   */
+  noteInventory(bag: number[]): number[] {
+    // Replace components with upgrades still in the bag.
+    for (let i = 0; i < this.order.length; i++) {
+      const cur = this.order[i]!;
+      const upgrade = bag.find((b) => b !== cur && itemIsUpgradeOf(b, cur));
+      if (upgrade) this.order[i] = upgrade;
+    }
+
+    // Append newly seen items in bag order (never drop sold ones mid-game).
+    for (const id of bag) {
+      if (
+        this.order.some(
+          (o) => itemSatisfiesAccept(id, o) || itemSatisfiesAccept(o, id),
+        )
+      ) {
+        continue;
+      }
+      this.order.push(id);
+    }
+
+    return this.order.slice();
+  }
+
+  orderIds(): number[] {
+    return this.order.slice();
+  }
+}
+
+function starterItemIdSet(recs: UrbanChampionRecommendations): Set<number> {
+  const ids = new Set<number>();
+  for (const s of recs.starters ?? []) {
+    for (const id of parseItemIds(s.key)) ids.add(id);
+  }
+  return ids;
+}
+
+function isStarterish(id: number, starterIds: Set<number>): boolean {
+  for (const s of starterIds) {
+    if (itemSatisfiesAccept(id, s) || itemSatisfiesAccept(s, id)) return true;
+  }
+  return false;
+}
+
+function isBootsish(id: number, bootsRecIds: number[]): boolean {
+  if (itemIsBoots(id)) return true;
+  return bootsRecIds.some(
+    (b) => itemSatisfiesAccept(id, b) || itemSatisfiesAccept(b, id),
+  );
+}
+
+/** Map owned id to a recommended id only when it matches the rec graph. */
+function mapOwnedToRecId(owned: number, recIds: number[]): number | null {
+  for (const id of recIds) {
+    if (itemSatisfiesAccept(owned, id)) return id;
+  }
+  return null;
+}
+
+/**
+ * Replan from purchase order for items that appear in recommendations.
+ * Off-path buys (not in any rec row) keep the default recommended primaries
+ * visible and only set `offPath`. Lockable buys follow purchase order; remaining
+ * slots keep top win-rate / games picks. Primaries stay unique across steps.
+ */
+export function resolveBuildPlan(
+  recs: UrbanChampionRecommendations,
+  purchaseOrder: number[],
+  optionsPerStep = 3,
+): ResolvedBuildPlan {
+  const cores = [...(recs.corePaths ?? [])].sort(byGamesDesc);
+  const defaultPath = cores[0] ?? null;
+  const defaultKey = defaultPath?.key ?? null;
+
+  const bootsOpts = bootsRawOptions(recs.boots ?? []);
+  const bootsRecIds = bootsOpts
+    .map((o) => o.itemIds[0])
+    .filter((id): id is number => Boolean(id && id > 0));
+  const starterIds = starterItemIdSet(recs);
+  const recIds = allRecommendedItemIds(recs);
+
+  const boughtBoots = purchaseOrder.filter((id) =>
+    isBootsish(id, bootsRecIds),
+  );
+  const boughtLegendaries = purchaseOrder.filter(
+    (id) => !isBootsish(id, bootsRecIds) && !isStarterish(id, starterIds),
+  );
+
+  // Only finished/upgrade matches of recommended items may rewrite primaries.
+  // Components and fully off-path buys leave the default recommendations visible.
+  const lockableBoots = boughtBoots
+    .map((id) => mapOwnedToRecId(id, bootsRecIds))
+    .filter((id): id is number => id != null);
+  const lockableLegendaries = boughtLegendaries
+    .map((id) => mapOwnedToRecId(id, recIds))
+    .filter((id): id is number => id != null);
+  const offPath =
+    purchaseOrder.length > 0 &&
+    purchaseOrder.some((id) => !ownedAbsorbedByRecs(id, recIds));
+
+  const preferBootsId = lockableBoots[0] ?? null;
+
+  const uniqueLocks: number[] = [];
+  for (const id of lockableLegendaries) {
+    if (uniqueLocks.includes(id)) continue;
+    uniqueLocks.push(id);
+  }
+
+  // Prefer a published core_path that overlaps lockable buys; else top path.
+  let best = defaultPath;
+  let bestScore = defaultPath
+    ? scoreIdsAgainstOwned(parseItemIds(defaultPath.key), uniqueLocks)
+    : 0;
+  for (const path of cores) {
+    const score = scoreIdsAgainstOwned(parseItemIds(path.key), uniqueLocks);
+    if (score > bestScore) {
+      best = path;
+      bestScore = score;
+    }
+  }
+  const spinePathKey = best?.key ?? defaultKey;
+  const spineIds = best ? parseItemIds(best.key) : [];
+
+  // Place each bought item on the earliest timeline step that lists it
+  // (spine or cross-path alt), so finishing the final item does not shove
+  // an alternate into a new trailing recommended slot.
+  const lockedCoreIds: Array<number | null> = [null, null, null];
+  const lockedSitIds: Partial<Record<4 | 5 | 6, number>> = {};
+  const slotTaken = new Set<string>();
+  const placeLock = (slotKey: string, id: number) => {
+    if (slotTaken.has(slotKey)) return false;
+    slotTaken.add(slotKey);
+    if (slotKey.startsWith("core-")) {
+      lockedCoreIds[Number(slotKey.slice(5)) - 1] = id;
+    } else if (slotKey.startsWith("sit-")) {
+      lockedSitIds[Number(slotKey.slice(4)) as 4 | 5 | 6] = id;
+    }
+    return true;
+  };
+
+  for (const id of uniqueLocks) {
+    let placed = false;
+    for (let i = 0; i < 3; i++) {
+      if (lockedCoreIds[i] != null) continue;
+      if (!coreSlotAccepts(cores, i, spineIds, id)) continue;
+      placed = placeLock(`core-${i + 1}`, id);
+      if (placed) break;
+    }
+    if (placed) continue;
+    for (const slot of [4, 5, 6] as const) {
+      if (lockedSitIds[slot] != null) continue;
+      if (!situationalSlotAccepts(recs.situational ?? [], slot, id)) continue;
+      placed = placeLock(`sit-${slot}`, id);
+      if (placed) break;
+    }
+    if (placed) continue;
+    // Fallback: first empty legendary slot in timeline order.
+    for (let i = 0; i < 3; i++) {
+      if (placeLock(`core-${i + 1}`, id)) {
+        placed = true;
+        break;
+      }
+    }
+    if (placed) continue;
+    for (const slot of [4, 5, 6] as const) {
+      if (placeLock(`sit-${slot}`, id)) break;
+    }
+  }
+
+  const steps = assembleBuildSteps(recs, {
+    optionsPerStep,
+    spinePathKey,
+    preferBootsId,
+    lockedCoreIds,
+    lockedSitIds,
+  });
+
+  return {
+    steps: dedupeRecommendedPrimaries(steps),
+    offPath,
+    spinePathKey,
+    preferBootsId,
+  };
+}
+
+function coreSlotAccepts(
+  cores: UrbanRankedStat[],
+  slotIndex: number,
+  spineIds: number[],
+  itemId: number,
+): boolean {
+  if (spineIds[slotIndex] && itemSatisfiesAccept(itemId, spineIds[slotIndex]!)) {
+    return true;
+  }
+  for (const stat of cores) {
+    const id = parseItemIds(stat.key)[slotIndex];
+    if (id && itemSatisfiesAccept(itemId, id)) return true;
+  }
+  return false;
+}
+
+function situationalSlotAccepts(
+  situational: UrbanRankedStat[],
+  slot: number,
+  itemId: number,
+): boolean {
+  for (const stat of situational) {
+    const parsed = parseSituational(stat);
+    if (!parsed || parsed.slot !== slot) continue;
+    if (itemSatisfiesAccept(itemId, parsed.itemId)) return true;
+  }
+  return false;
+}
+
+/**
+ * Ensure no item id is recommended on more than one step.
+ * Never promote an alternate into a new recommended primary — that caused the
+ * overlay to "continue" into the last step's alt after the build was done.
+ */
+function dedupeRecommendedPrimaries(steps: BuildStep[]): BuildStep[] {
+  const used = new Set<number>();
+  return steps.map((step) => {
+    const primary =
+      step.options.find((o) => o.recommended) ?? step.options[0] ?? null;
+    if (!primary) return step;
+    const primaryId = primary.itemIds[0] ?? 0;
+    if (primaryId > 0 && used.has(primaryId)) {
+      return {
+        ...step,
+        options: step.options.map((o) =>
+          o.itemIds[0] === primaryId
+            ? { ...o, recommended: false, spine: undefined }
+            : o,
+        ),
+      };
+    }
+    if (primaryId > 0) used.add(primaryId);
+    return step;
+  });
 }
 
 function parseSkillSlots(key: string): string[] {

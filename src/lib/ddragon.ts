@@ -21,6 +21,27 @@ const championAbilityIcons = new Map<number, ChampionAbilityIcons>();
 const championAbilityTips = new Map<number, Partial<Record<AbilitySlot, GameTip>>>();
 const abilityLoadPromises = new Map<number, Promise<void>>();
 
+export type ChampionBaseStats = {
+  hp: number;
+  hpperlevel: number;
+  attackdamage: number;
+  attackdamageperlevel: number;
+  attackspeed: number;
+  attackspeedperlevel: number;
+  attackrange: number;
+};
+
+const championBaseStats = new Map<number, ChampionBaseStats>();
+
+export type ItemFlatStats = {
+  flatHP: number;
+  flatAD: number;
+  flatAP: number;
+  percentAS: number;
+};
+
+const itemFlatStats = new Map<number, ItemFlatStats>();
+
 type GameTip = { title: string; body?: string };
 
 const spellTips = new Map<number, GameTip>();
@@ -30,6 +51,14 @@ const itemTips = new Map<number, GameTip>();
 const itemGoldTotal = new Map<number, number>();
 /** Item ids that are used up (potions, wards, elixirs, …) */
 const consumableItemIds = new Set<number>();
+/** Trinket / ward-slot items */
+const trinketItemIds = new Set<number>();
+/** Items tagged Boots in Data Dragon */
+const bootsItemIds = new Set<number>();
+/** Components that build into this item (Data Dragon `from`) */
+const itemFromIds = new Map<number, number[]>();
+/** Items this builds into (Data Dragon `into`) */
+const itemIntoIds = new Map<number, number[]>();
 
 /** Live Client / display name aliases → DDragon champion id */
 const CHAMPION_NAME_ALIASES: Record<string, string> = {
@@ -139,7 +168,7 @@ export async function loadChampionAbilities(
 ): Promise<void> {
   const id = Number(championId);
   if (!Number.isFinite(id) || id <= 0 || !cachedVersion) return;
-  if (championAbilityIcons.has(id)) return;
+  if (championAbilityIcons.has(id) && championBaseStats.has(id)) return;
   const existing = abilityLoadPromises.get(id);
   if (existing) return existing;
 
@@ -154,6 +183,7 @@ export async function loadChampionAbilities(
       data?: Record<
         string,
         {
+          stats?: Record<string, number>;
           passive?: {
             name?: string;
             description?: string;
@@ -169,6 +199,16 @@ export async function loadChampionAbilities(
     };
     const detail = json.data?.[champKey];
     if (!detail) return;
+    const st = detail.stats ?? {};
+    championBaseStats.set(id, {
+      hp: Number(st.hp) || 0,
+      hpperlevel: Number(st.hpperlevel) || 0,
+      attackdamage: Number(st.attackdamage) || 0,
+      attackdamageperlevel: Number(st.attackdamageperlevel) || 0,
+      attackspeed: Number(st.attackspeed) || 0.625,
+      attackspeedperlevel: Number(st.attackspeedperlevel) || 0,
+      attackrange: Number(st.attackrange) || 125,
+    });
     const icons: ChampionAbilityIcons = {};
     const tips: Partial<Record<AbilitySlot, GameTip>> = {};
     if (detail.passive?.image?.full) {
@@ -196,6 +236,53 @@ export async function loadChampionAbilities(
 
   abilityLoadPromises.set(id, promise);
   await promise;
+}
+
+/** Ensure champion base stats are cached (same fetch as abilities). */
+export async function ensureChampionBaseStats(
+  championId: number,
+): Promise<ChampionBaseStats | null> {
+  const id = Number(championId);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  if (!championBaseStats.has(id)) await loadChampionAbilities(id);
+  return championBaseStats.get(id) ?? null;
+}
+
+export function getChampionBaseStats(
+  championId: number | undefined | null,
+): ChampionBaseStats | null {
+  if (championId == null) return null;
+  return championBaseStats.get(Number(championId)) ?? null;
+}
+
+/** League growth curve for base + per-level stats. */
+export function scaledBaseStat(
+  base: number,
+  perLevel: number,
+  level: number,
+): number {
+  const lvl = Math.max(1, Math.min(18, Math.floor(level) || 1));
+  return base + perLevel * (lvl - 1) * (0.7025 + 0.0175 * (lvl - 1));
+}
+
+export function getItemFlatStats(
+  itemId: number | undefined | null,
+): ItemFlatStats {
+  const empty = { flatHP: 0, flatAD: 0, flatAP: 0, percentAS: 0 };
+  if (itemId == null || itemId === 0) return empty;
+  return itemFlatStats.get(Number(itemId)) ?? empty;
+}
+
+export function sumItemFlatStats(itemIds: number[]): ItemFlatStats {
+  const out = { flatHP: 0, flatAD: 0, flatAP: 0, percentAS: 0 };
+  for (const id of itemIds) {
+    const s = getItemFlatStats(id);
+    out.flatHP += s.flatHP;
+    out.flatAD += s.flatAD;
+    out.flatAP += s.flatAP;
+    out.percentAS += s.percentAS;
+  }
+  return out;
 }
 
 export function abilityIconUrl(
@@ -322,6 +409,88 @@ export function itemGold(itemId: number | undefined | null): number {
 export function itemIsConsumable(itemId: number | undefined | null): boolean {
   if (itemId == null || itemId === 0) return false;
   return consumableItemIds.has(Number(itemId));
+}
+
+/** True for trinket-slot items (wards, oracle lens, …). */
+export function itemIsTrinket(itemId: number | undefined | null): boolean {
+  if (itemId == null || itemId === 0) return false;
+  return trinketItemIds.has(Number(itemId));
+}
+
+/** True for boot-line items (basic or completed). */
+export function itemIsBoots(itemId: number | undefined | null): boolean {
+  if (itemId == null || itemId === 0) return false;
+  return bootsItemIds.has(Number(itemId));
+}
+
+/** Direct component ids for an item (`from`). */
+export function itemComponents(itemId: number | undefined | null): number[] {
+  if (itemId == null || itemId === 0) return [];
+  return itemFromIds.get(Number(itemId)) ?? [];
+}
+
+/** Direct upgrade targets for an item (`into`). */
+export function itemUpgrades(itemId: number | undefined | null): number[] {
+  if (itemId == null || itemId === 0) return [];
+  return itemIntoIds.get(Number(itemId)) ?? [];
+}
+
+/** All ancestors + self + descendants via from/into (BFS). */
+export function relatedItemIds(itemId: number | undefined | null): number[] {
+  const root = Number(itemId);
+  if (!Number.isFinite(root) || root <= 0) return [];
+  const out: number[] = [];
+  const seen = new Set<number>();
+  const queue = [root];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    for (const next of itemFromIds.get(id) ?? []) {
+      if (!seen.has(next)) queue.push(next);
+    }
+    for (const next of itemIntoIds.get(id) ?? []) {
+      if (!seen.has(next)) queue.push(next);
+    }
+  }
+  return out;
+}
+
+/**
+ * True when `owned` is the same as `target` or an upgrade of it
+ * (reachable by following Data Dragon `into` from `target`).
+ */
+export function itemIsUpgradeOf(
+  owned: number | undefined | null,
+  target: number | undefined | null,
+): boolean {
+  const o = Number(owned);
+  const t = Number(target);
+  if (!Number.isFinite(o) || o <= 0 || !Number.isFinite(t) || t <= 0) {
+    return false;
+  }
+  if (o === t) return true;
+  const seen = new Set<number>();
+  const queue = [t];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    for (const next of itemIntoIds.get(id) ?? []) {
+      if (next === o) return true;
+      if (!seen.has(next)) queue.push(next);
+    }
+  }
+  return false;
+}
+
+/** Owned inventory id satisfies a recommended accept id (exact or upgrade). */
+export function itemSatisfiesAccept(
+  owned: number | undefined | null,
+  acceptId: number | undefined | null,
+): boolean {
+  return itemIsUpgradeOf(owned, acceptId);
 }
 
 const ROLE_QUEST_LABEL: Record<string, string> = {
@@ -554,12 +723,20 @@ async function loadItemTipMap(version?: string): Promise<void> {
         consumable?: boolean;
         tags?: string[];
         gold?: { total?: number };
+        from?: string[];
+        into?: string[];
+        stats?: Record<string, number>;
       }
     >;
   };
   itemTips.clear();
   itemGoldTotal.clear();
   consumableItemIds.clear();
+  trinketItemIds.clear();
+  bootsItemIds.clear();
+  itemFromIds.clear();
+  itemIntoIds.clear();
+  itemFlatStats.clear();
   for (const [idStr, item] of Object.entries(json.data ?? {})) {
     const id = Number(idStr);
     if (!Number.isFinite(id) || !item.name) continue;
@@ -575,6 +752,28 @@ async function loadItemTipMap(version?: string): Promise<void> {
       tags.includes("Consumable")
     ) {
       consumableItemIds.add(id);
+    }
+    if (tags.includes("Trinket")) {
+      trinketItemIds.add(id);
+    }
+    if (tags.includes("Boots")) {
+      bootsItemIds.add(id);
+    }
+    const from = (item.from ?? [])
+      .map((x) => Number(x))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    if (from.length > 0) itemFromIds.set(id, from);
+    const into = (item.into ?? [])
+      .map((x) => Number(x))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    if (into.length > 0) itemIntoIds.set(id, into);
+    const st = item.stats ?? {};
+    const flatHP = Number(st.FlatHPPoolMod) || 0;
+    const flatAD = Number(st.FlatPhysicalDamageMod) || 0;
+    const flatAP = Number(st.FlatMagicDamageMod) || 0;
+    const percentAS = Number(st.PercentAttackSpeedMod) || 0;
+    if (flatHP || flatAD || flatAP || percentAS) {
+      itemFlatStats.set(id, { flatHP, flatAD, flatAP, percentAS });
     }
   }
 }

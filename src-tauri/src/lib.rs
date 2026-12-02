@@ -8,7 +8,9 @@ use commands::lcu::{
     lcu_current_runes, lcu_push_item_set, lcu_push_rune_page, lcu_status,
 };
 use commands::live::{live_fetch_once, live_snapshot, live_start, live_stop};
-use commands::overlay::{hide_overlay, list_overlays, set_overlay_interaction, show_overlay};
+use commands::overlay::{
+    hide_overlay, list_overlays, overlay_compat, set_overlay_interaction, show_overlay,
+};
 use commands::riot::{
     riot_account_by_puuid, riot_champion_masteries, riot_lookup_account, riot_match,
     riot_match_ids, riot_match_timeline, riot_ranked_by_puuid, riot_summoner_by_puuid,
@@ -48,6 +50,9 @@ pub fn run() {
             let live_handle = app.handle().clone();
             services::live_client::spawn_poller(live_handle, state.clone());
 
+            // Event-driven League window tracker for Live HUD overlays
+            services::window_tracker::start(app.handle().clone());
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -77,6 +82,7 @@ pub fn run() {
             riot_match_timeline,
             riot_champion_masteries,
             list_overlays,
+            overlay_compat,
             show_overlay,
             hide_overlay,
             set_overlay_interaction,
