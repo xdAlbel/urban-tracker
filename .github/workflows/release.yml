@@ -66,8 +66,11 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v$(jq -r .version src-tauri/tauri.conf.json)"
+          # tauri-action leaves latest.json in the workspace; download won't overwrite it.
+          rm -f latest.json
           gh release download "$TAG" -p latest.json -O latest.json
-          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}/assets" > assets.json
+          # /releases/tags/{tag}/assets does not exist — assets live on the release object.
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.assets' > assets.json
           python - <<'PY'
           import json
           from pathlib import Path
@@ -76,11 +79,15 @@ jobs:
           id_to_browser = {str(a["id"]): a["browser_download_url"] for a in assets}
           path = Path("latest.json")
           data = json.loads(path.read_text(encoding="utf-8"))
+          changed = False
           for meta in data.get("platforms", {}).values():
               url = meta.get("url", "")
               asset_id = url.rsplit("/", 1)[-1]
               if asset_id in id_to_browser:
                   meta["url"] = id_to_browser[asset_id]
+                  changed = True
+          if not changed:
+              raise SystemExit("No api.github.com asset URLs were rewritten — aborting")
           path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
           print(path.read_text(encoding="utf-8"))
           PY
