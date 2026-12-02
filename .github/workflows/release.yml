@@ -51,7 +51,38 @@ jobs:
           releaseName: "Urban Tracker v__VERSION__"
           releaseBody: "Alpha build. Install the NSIS setup, then the app will self-update from GitHub Releases on launch."
           releaseDraft: false
-          prerelease: true
-          includeUpdaterJson: true
+          # Must be false: GitHub /releases/latest ignores prereleases, which breaks the updater endpoint.
+          prerelease: false
+          uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
+
+      # tauri-action v1 writes api.github.com asset URLs (rate-limited).
+      # Rewrite to public browser download URLs so alpha clients update reliably.
+      - name: Fix latest.json download URLs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="v$(jq -r .version src-tauri/tauri.conf.json)"
+          gh release download "$TAG" -p latest.json -O latest.json
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}/assets" > assets.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          assets = json.loads(Path("assets.json").read_text(encoding="utf-8"))
+          id_to_browser = {str(a["id"]): a["browser_download_url"] for a in assets}
+          path = Path("latest.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          for meta in data.get("platforms", {}).values():
+              url = meta.get("url", "")
+              asset_id = url.rsplit("/", 1)[-1]
+              if asset_id in id_to_browser:
+                  meta["url"] = id_to_browser[asset_id]
+          path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          print(path.read_text(encoding="utf-8"))
+          PY
+          gh release upload "$TAG" latest.json --clobber
+          rm -f latest.json assets.json

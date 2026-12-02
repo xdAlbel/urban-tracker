@@ -31,3 +31,7 @@ src-tauri/target
 *.key.pub
 .env
 .env.*
+
+# Generated updater manifest (uploaded to releases only)
+/latest.json
+
