@@ -238,7 +238,6 @@ type LiveChampionStats = {
   maxHealth?: number;
 };
 
-type LiveAbility = { abilityLevel?: number };
 type LiveStatRune = { id?: number; rawDescription?: string };
 
 function roleMultiplier(def: StackCurveDef, position: string): number {
