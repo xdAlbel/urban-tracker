@@ -9,7 +9,7 @@ League of Legends desktop tracker built with **Tauri v2** (Rust + React/TypeScri
 | LCU lockfile / WMI discovery + HTTP + WebSocket | Working (read-only Champ Select / runes) |
 | Live Client Data poller (`127.0.0.1:2999`) | Working |
 | Data Dragon CDN (version + icons) | Working |
-| Riot REST (account, ranked, match history) | Working (needs API key) |
+| Riot REST (account, ranked, match history) | Via Urban API (`RIOT_API_KEY` on server) |
 | Rune / item page push | Backend stubs only |
 | Overlay windows | Stub windows + per-window click-through settings |
 | League window follow (`FindWindowA`) | Stubbed — not implemented |
@@ -20,7 +20,7 @@ League of Legends desktop tracker built with **Tauri v2** (Rust + React/TypeScri
 - [Node.js](https://nodejs.org/) 20+
 - [Rust](https://rustup.rs/) stable
 - League of Legends client (for LCU / Live Client)
-- Optional: [Riot API key](https://developer.riotgames.com/) for match history
+- Urban API base URL + API key (Settings) for Riot match history / mastery / search
 
 ## Develop
 

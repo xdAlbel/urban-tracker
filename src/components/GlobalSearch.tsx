@@ -10,6 +10,10 @@ import { profileIconUrl } from "../lib/ddragon";
 import { PLATFORM_REGIONS, routingForRegion } from "../lib/regions";
 import { api } from "../lib/tauri";
 import type { NavId, SummonerInfo } from "../lib/types";
+import {
+  urbanRiotLookupAccount,
+  urbanRiotSummonerByPuuid,
+} from "../lib/urbanApi";
 
 type Props = {
   settingsRegion: string;
@@ -107,11 +111,18 @@ export function GlobalSearch({
     setBusy(true);
     setError(null);
     try {
+      const s = await api.getSettings();
       const routing = routingForRegion(platform);
-      const account = await api.riotLookupAccount(
+      const riotOpts = {
+        baseUrl: (s.urbanApiBaseUrl || "").trim(),
+        apiKey: (s.urbanApiKey || "").trim(),
+        region: platform,
+        routing,
+      };
+      const account = await urbanRiotLookupAccount(
+        riotOpts,
         parsed.gameName,
         parsed.tagLine,
-        { routing },
       );
       if (gen !== lookupGen.current) return;
       const puuid = String(account.puuid ?? "").trim();
@@ -124,9 +135,7 @@ export function GlobalSearch({
       let profileIconId: number | undefined;
       let summonerLevel: number | undefined;
       try {
-        const summoner = (await api.riotSummonerByPuuid(puuid, {
-          region: platform,
-        })) as Record<string, unknown>;
+        const summoner = await urbanRiotSummonerByPuuid(riotOpts, puuid);
         if (gen !== lookupGen.current) return;
         const icon = Number(summoner.profileIconId ?? 0);
         const level = Number(summoner.summonerLevel ?? 0);

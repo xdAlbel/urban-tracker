@@ -9,6 +9,10 @@ import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import {
+  setDamageSplits,
+  setDdragonDamageFallback,
+} from "./lib/damageSplits";
+import {
   loadDdragonGameData,
   setChampionIdMap,
   setDdragonVersion,
@@ -33,7 +37,6 @@ import { useOverlayHudBridge } from "./lib/useOverlayHudBridge";
 import "./styles/app.css";
 
 const defaultSettings: AppSettings = {
-  riotApiKey: "",
   region: "euw1",
   routing: "europe",
   livePollMs: 750,
@@ -144,9 +147,20 @@ function MainApp() {
         setPatch(v.version);
         setDdragonVersion(v.version, v.cdnBase);
         const champs = (await api.ddragonChampions()) as {
-          data?: Record<string, { key?: string; id?: string; name?: string }>;
+          data?: Record<
+            string,
+            {
+              key?: string;
+              id?: string;
+              name?: string;
+              info?: { attack?: number; magic?: number };
+            }
+          >;
         };
-        if (champs?.data) setChampionIdMap(champs.data);
+        if (champs?.data) {
+          setChampionIdMap(champs.data);
+          setDdragonDamageFallback(champs.data);
+        }
         await loadDdragonGameData(v.version);
       } catch {
         /* ignore */
@@ -160,9 +174,20 @@ function MainApp() {
         setDdragonVersion(ev.payload.version);
         api.ddragonChampions().then((raw) => {
           const champs = raw as {
-            data?: Record<string, { key?: string; id?: string; name?: string }>;
+            data?: Record<
+              string,
+              {
+                key?: string;
+                id?: string;
+                name?: string;
+                info?: { attack?: number; magic?: number };
+              }
+            >;
           };
-          if (champs?.data) setChampionIdMap(champs.data);
+          if (champs?.data) {
+            setChampionIdMap(champs.data);
+            setDdragonDamageFallback(champs.data);
+          }
         });
         loadDdragonGameData(ev.payload.version).catch(() => undefined);
       }
@@ -173,7 +198,7 @@ function MainApp() {
     };
   }, []);
 
-  // Download role priors once per patch (used for enemy role guessing in champ select).
+  // Download role priors + damage splits once per patch (enemy role guess + AD/AP ratio).
   useEffect(() => {
     const baseUrl = (settings.urbanApiBaseUrl || "").trim();
     const majorMinor = patchMajorMinor(patch);
@@ -191,9 +216,14 @@ function MainApp() {
             Partial<Record<"TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY", number>>
           >,
         });
+        setDamageSplits({
+          patch: data.patch,
+          tier: data.tier,
+          splits: data.damageSplits ?? {},
+        });
       })
       .catch(() => {
-        /* offline / empty - guessing falls back to epsilon */
+        /* offline / empty - guessing falls back to epsilon; AD/AP uses DDragon */
       });
 
     return () => {

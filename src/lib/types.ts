@@ -194,7 +194,6 @@ function clampFontSize(n: number): number {
 }
 
 export type AppSettings = {
-  riotApiKey: string;
   region: string;
   routing: string;
   livePollMs: number;

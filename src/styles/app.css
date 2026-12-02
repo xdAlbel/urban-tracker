@@ -410,6 +410,18 @@ label {
   font-size: 1.15rem;
 }
 
+.match-history-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.match-history-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .match-stats {
   display: flex;
   flex-wrap: wrap;
@@ -2326,9 +2338,35 @@ button.linkish:hover {
   justify-content: flex-end;
 }
 
+.champ-select-topbar-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.champ-select-topbar-col .team-damage-bar {
+  margin-top: 0.45rem;
+}
+
+.champ-select-topbar-col.is-enemy {
+  align-items: flex-end;
+}
+
+.champ-select-topbar-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.champ-select-topbar-heading.is-enemy {
+  justify-content: flex-end;
+}
+
 .champ-select-topbar-side h3 {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.45rem;
   font-weight: 700;
   color: var(--accent);
   white-space: nowrap;
@@ -2336,6 +2374,73 @@ button.linkish:hover {
 
 .champ-select-topbar-side h3.is-enemy {
   color: var(--ring-red);
+}
+
+.team-damage-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 220px;
+  max-width: 300px;
+  width: 100%;
+  font-size: 0.9rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.team-damage-bar.is-empty {
+  opacity: 0.7;
+}
+
+.team-damage-ad,
+.team-damage-ap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  white-space: nowrap;
+}
+
+.team-damage-ad {
+  color: var(--accent);
+}
+
+.team-damage-ap {
+  color: #7aa2ff;
+}
+
+.team-damage-icon {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.team-damage-line {
+  flex: 1;
+  display: flex;
+  height: 4px;
+  min-width: 110px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--bg-soft);
+}
+
+.team-damage-fill {
+  height: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.team-damage-fill.is-ad {
+  background: var(--accent);
+}
+
+.team-damage-fill.is-ap {
+  background: #7aa2ff;
 }
 
 .champ-select-ban-icons {
@@ -2413,6 +2518,12 @@ button.linkish:hover {
   letter-spacing: 0.04em;
 }
 
+.lane-counters-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
 .lane-counters-icons {
   display: flex;
   gap: 0.28rem;
@@ -2445,6 +2556,27 @@ button.linkish:hover {
   gap: 0.28rem;
   width: 100%;
   min-width: 110px;
+}
+
+.lane-champ-wr {
+  flex-shrink: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--muted);
+  min-width: 3em;
+}
+
+.lane-champ-wr.is-ally {
+  text-align: right;
+  color: color-mix(in srgb, var(--accent) 80%, var(--muted));
+}
+
+.lane-champ-wr.is-enemy {
+  text-align: left;
+  color: color-mix(in srgb, var(--ring-red) 80%, var(--muted));
 }
 
 .lane-matchup-label {
@@ -2549,15 +2681,10 @@ button.linkish:hover {
   touch-action: none;
 }
 
-/* GameTooltip wraps reorderable enemies in an inline-flex + line-height:0
-   anchor; stretch it and restore text line-height so names stay visible. */
-.champ-select-enemy-slot > .game-tooltip-anchor {
-  display: flex;
+.champ-select-enemy-slot > .champ-select-player {
   width: 100%;
-  min-width: 0;
-  line-height: normal;
+  max-width: 100%;
   justify-content: flex-end;
-  cursor: grab;
 }
 
 .champ-select-lane.is-live > .champ-select-player.is-mirror {

@@ -1,13 +1,30 @@
 import { useEffect, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { evaluateAndPersistMatchBadges } from "../lib/evaluateBadges";
 import { roleFromParticipant } from "../lib/matchRoles";
 import { riotIdFromMatchParticipant } from "../lib/riotIdFromMatch";
 import { api } from "../lib/tauri";
 import type { SummonerInfo } from "../lib/types";
 import { summonerRiotId } from "../lib/types";
-import type { UrbanBadgeAward } from "../lib/urbanApi";
+import {
+  urbanRiotLookupAccount,
+  urbanRiotMatch,
+  urbanRiotMatchIds,
+  type UrbanBadgeAward,
+  type UrbanRiotOpts,
+} from "../lib/urbanApi";
 import { MatchHistoryStats } from "./MatchHistoryStats";
 import { MatchRow } from "./MatchRow";
+
+async function riotOptsFromSettings(): Promise<UrbanRiotOpts> {
+  const s = await api.getSettings();
+  return {
+    baseUrl: (s.urbanApiBaseUrl || "").trim(),
+    apiKey: (s.urbanApiKey || "").trim(),
+    region: s.region || "euw1",
+    routing: s.routing || "europe",
+  };
+}
 
 export type MatchParticipant = {
   puuid: string;
@@ -81,8 +98,14 @@ type Props = {
 
 function friendlyRiotError(err: unknown): string {
   const raw = String(err);
+  if (/RIOT_API_KEY is not configured/i.test(raw)) {
+    return "Urban API has no Riot key configured (RIOT_API_KEY on the server).";
+  }
+  if (/Urban API base URL and API key/i.test(raw)) {
+    return "Set Urban API base URL and API key in Settings to load match history.";
+  }
   if (/failed to decrypt|invalid\/expired api key|403/i.test(raw)) {
-    return "Riot API key invalid or expired (or region/routing mismatch). Update it in Settings - personal keys expire every 24h.";
+    return "Riot rejected the request (server RIOT_API_KEY invalid, or region/routing mismatch).";
   }
   return raw;
 }
@@ -268,7 +291,8 @@ export function MatchHistoryPanel({
     const name = (opts.gameName ?? "").trim();
     const tag = (opts.tagLine ?? "").trim();
     if (name && tag) {
-      const account = await api.riotLookupAccount(name, tag);
+      const riotOpts = await riotOptsFromSettings();
+      const account = await urbanRiotLookupAccount(riotOpts, name, tag);
       const id = String(account.puuid ?? "");
       if (id) return id;
     }
@@ -279,6 +303,8 @@ export function MatchHistoryPanel({
     puuid?: string;
     gameName?: string;
     tagLine?: string;
+    /** Bypass 60m match-id cache and pull fresh IDs from Riot. */
+    force?: boolean;
   }) {
     setBusy(true);
     setError(null);
@@ -288,7 +314,13 @@ export function MatchHistoryPanel({
       const id = await resolvePuuid(opts);
       setPuuid(id);
 
-      const ids = await api.riotMatchIds(id, 20);
+      const riotOpts = await riotOptsFromSettings();
+      const ids = await urbanRiotMatchIds(
+        riotOpts,
+        id,
+        20,
+        Boolean(opts.force),
+      );
       const details: MatchSummary[] = [];
       const rawMatches: Array<{
         matchId: string;
@@ -296,7 +328,7 @@ export function MatchHistoryPanel({
       }> = [];
       for (const matchId of ids) {
         try {
-          const m = await api.riotMatch(matchId);
+          const m = await urbanRiotMatch(riotOpts, matchId);
           rawMatches.push({ matchId, raw: m });
           const info = m.info as Record<string, unknown> | undefined;
           const participants =
@@ -452,6 +484,19 @@ export function MatchHistoryPanel({
     return loadFor({ gameName, tagLine });
   }
 
+  function refresh() {
+    const id = summonerRiotId(identity);
+    return loadFor({
+      force: true,
+      puuid:
+        trustPuuid && identity?.puuid?.trim()
+          ? identity.puuid.trim()
+          : puuid ?? undefined,
+      gameName: id?.gameName ?? gameName,
+      tagLine: id?.tagLine ?? tagLine,
+    });
+  }
+
   useEffect(() => {
     if (!identity) return;
     const id = summonerRiotId(identity);
@@ -494,17 +539,35 @@ export function MatchHistoryPanel({
 
   return (
     <section className="match-history">
-      {(title || busy) && (
+      {(title || busy || hideLookupForm) && (
         <div className="match-history-header">
           {title ? <h2>{title}</h2> : <span />}
-          {busy && <span className="muted">Loading…</span>}
+          <div className="match-history-header-actions">
+            {busy ? <span className="muted">Loading…</span> : null}
+            <button
+              type="button"
+              className="secondary match-history-refresh"
+              onClick={() => void refresh()}
+              disabled={
+                busy ||
+                (!puuid &&
+                  !gameName.trim() &&
+                  !(trustPuuid && identity?.puuid?.trim()) &&
+                  !summonerRiotId(identity))
+              }
+              title="Fetch latest matches from Riot (skips 60m cache)"
+            >
+              <RefreshCw size={15} strokeWidth={2} aria-hidden />
+              Refresh
+            </button>
+          </div>
         </div>
       )}
       {!hideLookupForm && (
         <>
           <p className="muted">
-            Uses the Riot REST API. Set your personal API key under Settings
-            (developer.riotgames.com). Keys expire every 24 hours.
+            Match history goes through Urban API (server Riot key). Set Urban
+            base URL, API key, and region/routing in Settings.
           </p>
           <div className="form-row">
             <input

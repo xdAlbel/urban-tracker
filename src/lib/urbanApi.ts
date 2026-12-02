@@ -262,10 +262,18 @@ export type UrbanChampionRecommendations = {
   skillOrders?: UrbanRankedStat[];
 };
 
+export type UrbanDamageSplit = {
+  physicalPct: number;
+  magicPct: number;
+  truePct: number;
+};
+
 export type UrbanRolePriorsResponse = {
   patch: string;
   tier: string;
   priors: Record<string, Partial<Record<string, number>>>;
+  /** Empirical AD/AP/true mix from champion_totals damage sums. */
+  damageSplits?: Record<string, UrbanDamageSplit>;
 };
 
 /** Public GET - role probability table for enemy role guessing. */
@@ -296,6 +304,50 @@ export type UrbanLaneMatchup = {
   expectedWR: number;
   laneDelta: number | null;
 };
+
+export type UrbanRoleWinRate = {
+  role: string;
+  games: number;
+  wins: number;
+  winRate: number;
+  share: number;
+};
+
+/** Role-agnostic WR from champion_totals (sum wins/games across roles). */
+export type UrbanChampionWinRate = {
+  championId: number;
+  patch: string;
+  tier: string;
+  games: number;
+  wins: number;
+  winRate: number | null;
+  roles: UrbanRoleWinRate[];
+};
+
+export async function urbanChampionWinRates(
+  baseUrl: string,
+  opts: {
+    championIds: number[];
+    patch: string;
+    tier?: string;
+  },
+): Promise<UrbanChampionWinRate[]> {
+  const ids = [
+    ...new Set(opts.championIds.filter((id) => Number.isFinite(id) && id > 0)),
+  ];
+  if (ids.length === 0) return [];
+  const params = new URLSearchParams({
+    patch: opts.patch,
+    tier: opts.tier ?? "EMERALD_PLUS",
+    ids: ids.join(","),
+  });
+  const res = await fetch(
+    `${normalizeBase(baseUrl)}/champions/winrates?${params}`,
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  const data = (await res.json()) as { champions?: UrbanChampionWinRate[] };
+  return data.champions ?? [];
+}
 
 export type UrbanCounterEntry = {
   enemyChampionId: number;
@@ -399,4 +451,166 @@ export async function urbanRecomputeBadgeRanks(
   if (!res.ok) throw new Error(await parseError(res));
   const data = (await res.json()) as { badgeRanks: UrbanBadgeRank[] };
   return data.badgeRanks ?? [];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Riot proxy (Urban API → Riot; requires x-api-key)                          */
+/* -------------------------------------------------------------------------- */
+
+export type UrbanRiotOpts = {
+  baseUrl: string;
+  apiKey: string;
+  region?: string;
+  routing?: string;
+};
+
+function requireUrbanRiot(opts: UrbanRiotOpts): {
+  base: string;
+  apiKey: string;
+  region: string;
+  routing: string;
+} {
+  const base = normalizeBase(opts.baseUrl || "");
+  const apiKey = (opts.apiKey || "").trim();
+  if (!base || !apiKey) {
+    throw new Error(
+      "Set Urban API base URL and API key in Settings to use Riot data.",
+    );
+  }
+  return {
+    base,
+    apiKey,
+    region: (opts.region || "euw1").trim() || "euw1",
+    routing: (opts.routing || "europe").trim() || "europe",
+  };
+}
+
+async function urbanRiotGet(
+  path: string,
+  opts: UrbanRiotOpts,
+  query: Record<string, string | number | boolean | undefined> = {},
+): Promise<unknown> {
+  const ctx = requireUrbanRiot(opts);
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) {
+    if (v === undefined || v === "") continue;
+    params.set(k, String(v));
+  }
+  const qs = params.toString();
+  const res = await fetch(`${ctx.base}${path}${qs ? `?${qs}` : ""}`, {
+    headers: { "x-api-key": ctx.apiKey },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function urbanRiotLookupAccount(
+  opts: UrbanRiotOpts,
+  gameName: string,
+  tagLine: string,
+): Promise<Record<string, unknown>> {
+  const ctx = requireUrbanRiot(opts);
+  return (await urbanRiotGet("/riot/account", opts, {
+    gameName: gameName.trim(),
+    tagLine: tagLine.trim(),
+    routing: ctx.routing,
+  })) as Record<string, unknown>;
+}
+
+export async function urbanRiotAccountByPuuid(
+  opts: UrbanRiotOpts,
+  puuid: string,
+): Promise<Record<string, unknown>> {
+  const ctx = requireUrbanRiot(opts);
+  return (await urbanRiotGet(
+    `/riot/accounts/${encodeURIComponent(puuid)}`,
+    opts,
+    { routing: ctx.routing },
+  )) as Record<string, unknown>;
+}
+
+export async function urbanRiotSummonerByPuuid(
+  opts: UrbanRiotOpts,
+  puuid: string,
+): Promise<Record<string, unknown>> {
+  const ctx = requireUrbanRiot(opts);
+  return (await urbanRiotGet(
+    `/riot/summoners/${encodeURIComponent(puuid)}`,
+    opts,
+    { region: ctx.region },
+  )) as Record<string, unknown>;
+}
+
+export async function urbanRiotRankedByPuuid(
+  opts: UrbanRiotOpts,
+  puuid: string,
+): Promise<unknown> {
+  const ctx = requireUrbanRiot(opts);
+  return urbanRiotGet(`/riot/ranked/${encodeURIComponent(puuid)}`, opts, {
+    region: ctx.region,
+  });
+}
+
+export async function urbanRiotChampionMasteries(
+  opts: UrbanRiotOpts,
+  puuid: string,
+): Promise<unknown[]> {
+  const ctx = requireUrbanRiot(opts);
+  const data = await urbanRiotGet(
+    `/riot/masteries/${encodeURIComponent(puuid)}`,
+    opts,
+    { region: ctx.region },
+  );
+  return Array.isArray(data) ? data : [];
+}
+
+export async function urbanRiotMatchIds(
+  opts: UrbanRiotOpts,
+  puuid: string,
+  count = 20,
+  force = false,
+): Promise<string[]> {
+  const ctx = requireUrbanRiot(opts);
+  const data = await urbanRiotGet(
+    `/riot/matches/by-puuid/${encodeURIComponent(puuid)}`,
+    opts,
+    {
+      routing: ctx.routing,
+      count,
+      force: force ? "true" : undefined,
+    },
+  );
+  return Array.isArray(data) ? (data as string[]) : [];
+}
+
+export async function urbanRiotMatch(
+  opts: UrbanRiotOpts,
+  matchId: string,
+  force = false,
+): Promise<Record<string, unknown>> {
+  const ctx = requireUrbanRiot(opts);
+  return (await urbanRiotGet(
+    `/riot/matches/${encodeURIComponent(matchId)}`,
+    opts,
+    {
+      routing: ctx.routing,
+      force: force ? "true" : undefined,
+    },
+  )) as Record<string, unknown>;
+}
+
+export async function urbanRiotMatchTimeline(
+  opts: UrbanRiotOpts,
+  matchId: string,
+  force = false,
+): Promise<Record<string, unknown>> {
+  const ctx = requireUrbanRiot(opts);
+  return (await urbanRiotGet(
+    `/riot/matches/${encodeURIComponent(matchId)}/timeline`,
+    opts,
+    {
+      routing: ctx.routing,
+      force: force ? "true" : undefined,
+    },
+  )) as Record<string, unknown>;
 }

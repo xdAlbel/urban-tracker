@@ -7,6 +7,10 @@ import {
 import { api } from "../lib/tauri";
 import type { SummonerInfo } from "../lib/types";
 import { hasSummonerIdentity, mergeSummoner, summonerRiotId } from "../lib/types";
+import {
+  urbanRiotAccountByPuuid,
+  urbanRiotSummonerByPuuid,
+} from "../lib/urbanApi";
 import { BadgesTab } from "./BadgesTab";
 import { ChampionsTab } from "./ChampionsTab";
 import { MasteryTab } from "./MasteryTab";
@@ -114,35 +118,40 @@ export function ProfilePage({
     async function enrich() {
       const patch: SummonerInfo = { puuid };
       try {
-        const account = (await api.riotAccountByPuuid(puuid)) as Record<
-          string,
-          unknown
-        >;
-        if (cancelled) return;
-        const gameName = String(account.gameName ?? "").trim();
-        const tagLine = String(account.tagLine ?? "").trim();
-        if (gameName) patch.gameName = gameName;
-        if (tagLine) patch.tagLine = tagLine;
-        if (gameName && tagLine) patch.displayName = `${gameName}#${tagLine}`;
-      } catch {
-        /* Match-V5 harvest may still fill #tag */
-      }
-      try {
-        const raw = (await api.riotSummonerByPuuid(puuid)) as Record<
-          string,
-          unknown
-        >;
-        if (cancelled) return;
-        const profileIconId = Number(raw.profileIconId ?? 0);
-        const summonerLevel = Number(raw.summonerLevel ?? 0);
-        if (Number.isFinite(profileIconId) && profileIconId > 0) {
-          patch.profileIconId = profileIconId;
+        const s = await api.getSettings();
+        const riotOpts = {
+          baseUrl: (s.urbanApiBaseUrl || "").trim(),
+          apiKey: (s.urbanApiKey || "").trim(),
+          region: s.region || "euw1",
+          routing: s.routing || "europe",
+        };
+        try {
+          const account = await urbanRiotAccountByPuuid(riotOpts, puuid);
+          if (cancelled) return;
+          const gameName = String(account.gameName ?? "").trim();
+          const tagLine = String(account.tagLine ?? "").trim();
+          if (gameName) patch.gameName = gameName;
+          if (tagLine) patch.tagLine = tagLine;
+          if (gameName && tagLine) patch.displayName = `${gameName}#${tagLine}`;
+        } catch {
+          /* Match-V5 harvest may still fill #tag */
         }
-        if (Number.isFinite(summonerLevel) && summonerLevel > 0) {
-          patch.summonerLevel = summonerLevel;
+        try {
+          const raw = await urbanRiotSummonerByPuuid(riotOpts, puuid);
+          if (cancelled) return;
+          const profileIconId = Number(raw.profileIconId ?? 0);
+          const summonerLevel = Number(raw.summonerLevel ?? 0);
+          if (Number.isFinite(profileIconId) && profileIconId > 0) {
+            patch.profileIconId = profileIconId;
+          }
+          if (Number.isFinite(summonerLevel) && summonerLevel > 0) {
+            patch.summonerLevel = summonerLevel;
+          }
+        } catch {
+          /* keep match icon */
         }
       } catch {
-        /* keep match icon */
+        /* Urban settings missing */
       }
       if (!cancelled) setProfileIdentity((prev) => mergeSummoner(prev, patch));
     }

@@ -10,7 +10,22 @@ import { formatCompact } from "../lib/championTier";
 import { api } from "../lib/tauri";
 import type { SummonerInfo } from "../lib/types";
 import { summonerRiotId } from "../lib/types";
+import {
+  urbanRiotChampionMasteries,
+  urbanRiotLookupAccount,
+  type UrbanRiotOpts,
+} from "../lib/urbanApi";
 import { GameTooltip } from "./GameTooltip";
+
+async function riotOptsFromSettings(): Promise<UrbanRiotOpts> {
+  const s = await api.getSettings();
+  return {
+    baseUrl: (s.urbanApiBaseUrl || "").trim(),
+    apiKey: (s.urbanApiKey || "").trim(),
+    region: s.region || "euw1",
+    routing: s.routing || "europe",
+  };
+}
 
 export type ChampionMastery = {
   championId: number;
@@ -33,11 +48,17 @@ type Props = {
 
 function friendlyRiotError(err: unknown): string {
   const raw = String(err);
+  if (/RIOT_API_KEY is not configured/i.test(raw)) {
+    return "Urban API has no Riot key configured (RIOT_API_KEY on the server).";
+  }
+  if (/Urban API base URL and API key/i.test(raw)) {
+    return "Set Urban API base URL and API key in Settings to load mastery.";
+  }
   if (/decrypt/i.test(raw)) {
     return "Could not resolve summoner for Riot API (check region in Settings and Riot ID). LCU puuids cannot be used directly.";
   }
   if (/invalid\/expired api key|403|not set/i.test(raw)) {
-    return "Riot API key invalid, expired, or missing. Update it in Settings - personal keys expire every 24h.";
+    return "Riot rejected the request (server RIOT_API_KEY invalid, or region/routing mismatch).";
   }
   return raw;
 }
@@ -49,6 +70,7 @@ function friendlyRiotError(err: unknown): string {
 async function resolveApiPuuid(
   identity: SummonerInfo | null | undefined,
   trustPuuid: boolean,
+  riotOpts: UrbanRiotOpts,
 ): Promise<string> {
   if (trustPuuid) {
     const preferred = identity?.puuid?.trim() ?? "";
@@ -57,7 +79,8 @@ async function resolveApiPuuid(
 
   const riotId = summonerRiotId(identity);
   if (riotId) {
-    const account = await api.riotLookupAccount(
+    const account = await urbanRiotLookupAccount(
+      riotOpts,
       riotId.gameName,
       riotId.tagLine,
     );
@@ -186,8 +209,9 @@ export function MasteryTab({ identity, trustPuuid = false }: Props) {
       setBusy(true);
       setError(null);
       try {
-        const id = await resolveApiPuuid(identity, trustPuuid);
-        const raw = await api.riotChampionMasteries(id);
+        const riotOpts = await riotOptsFromSettings();
+        const id = await resolveApiPuuid(identity, trustPuuid, riotOpts);
+        const raw = await urbanRiotChampionMasteries(riotOpts, id);
         if (cancelled) return;
         setRows(parseMasteries(raw));
       } catch (e) {

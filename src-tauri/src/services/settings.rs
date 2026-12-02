@@ -184,7 +184,6 @@ fn default_overlays() -> HashMap<String, OverlaySettings> {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
-    pub riot_api_key: String,
     pub region: String,
     pub routing: String,
     pub live_poll_ms: u64,
@@ -206,7 +205,6 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            riot_api_key: String::new(),
             region: "euw1".into(),
             routing: "europe".into(),
             live_poll_ms: 750,

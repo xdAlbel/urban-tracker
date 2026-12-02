@@ -91,11 +91,14 @@ export function TeamPlayerCell({
   mirror = false,
   reorderable = false,
   isPicking = false,
+  showSpells = true,
 }: {
   player: TeamPlayer;
   mirror?: boolean;
   reorderable?: boolean;
   isPicking?: boolean;
+  /** Champ select hides enemy spells; live game keeps them. */
+  showSpells?: boolean;
 }) {
   const canReorder = reorderable && player.champId > 0;
   const champClass = [
@@ -106,15 +109,9 @@ export function TeamPlayerCell({
   ]
     .filter(Boolean)
     .join(" ");
-  const roleTip = player.roleIcon
-    ? {
-        title: player.role,
-        body: player.roleGuessed ? "Guessed role" : undefined,
-      }
-    : null;
-  const cell = (
+  return (
     <div
-      className={`champ-select-player${mirror ? " is-mirror" : ""}${player.isHover ? " is-hover" : ""}${canReorder ? " is-reorderable" : ""}`}
+      className={`champ-select-player${mirror ? " is-mirror" : ""}${player.isHover ? " is-hover" : ""}${canReorder ? " is-reorderable" : ""}${!showSpells ? " no-spells" : ""}`}
     >
       <div className="match-row-champ-wrap">
         {player.icon ? (
@@ -129,21 +126,21 @@ export function TeamPlayerCell({
         ) : (
           <div className={champClass} />
         )}
-        {player.roleIcon && roleTip ? (
-          <GameTooltip content={roleTip}>
-            <img
-              className={`match-row-role${player.roleGuessed ? " is-guessed" : ""}`}
-              src={player.roleIcon}
-              alt={player.role}
-              draggable={false}
-            />
-          </GameTooltip>
+        {player.roleIcon ? (
+          <img
+            className={`match-row-role${player.roleGuessed ? " is-guessed" : ""}`}
+            src={player.roleIcon}
+            alt={player.role}
+            draggable={false}
+          />
         ) : null}
       </div>
-      <div className="match-row-stack">
-        <SpellIcon spellId={player.spell1Id} iconSrc={player.spell1Icon} />
-        <SpellIcon spellId={player.spell2Id} iconSrc={player.spell2Icon} />
-      </div>
+      {showSpells ? (
+        <div className="match-row-stack">
+          <SpellIcon spellId={player.spell1Id} iconSrc={player.spell1Icon} />
+          <SpellIcon spellId={player.spell2Id} iconSrc={player.spell2Icon} />
+        </div>
+      ) : null}
       <div className="champ-select-player-text">
         {player.gameName ? (
           <>
@@ -164,10 +161,5 @@ export function TeamPlayerCell({
         )}
       </div>
     </div>
-  );
-
-  if (!canReorder) return cell;
-  return (
-    <GameTooltip content={{ title: "Drag to another lane" }}>{cell}</GameTooltip>
   );
 }

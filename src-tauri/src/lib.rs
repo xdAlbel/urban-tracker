@@ -11,10 +11,6 @@ use commands::live::{live_fetch_once, live_snapshot, live_start, live_stop};
 use commands::overlay::{
     hide_overlay, list_overlays, overlay_compat, set_overlay_interaction, show_overlay,
 };
-use commands::riot::{
-    riot_account_by_puuid, riot_champion_masteries, riot_lookup_account, riot_match,
-    riot_match_ids, riot_match_timeline, riot_ranked_by_puuid, riot_summoner_by_puuid,
-};
 use commands::settings::{get_settings, load_settings_from_store, save_settings};
 use state::AppState;
 use tauri::Manager;
@@ -73,14 +69,6 @@ pub fn run() {
             ddragon_refresh,
             ddragon_version,
             ddragon_champions,
-            riot_lookup_account,
-            riot_account_by_puuid,
-            riot_summoner_by_puuid,
-            riot_ranked_by_puuid,
-            riot_match_ids,
-            riot_match,
-            riot_match_timeline,
-            riot_champion_masteries,
             list_overlays,
             overlay_compat,
             show_overlay,

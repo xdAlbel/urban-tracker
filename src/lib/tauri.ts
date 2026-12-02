@@ -30,34 +30,6 @@ export const api = {
     invoke<{ version: string; cdnBase: string }>("ddragon_refresh"),
   ddragonChampions: () => invoke<unknown>("ddragon_champions"),
 
-  riotLookupAccount: (
-    gameName: string,
-    tagLine: string,
-    opts?: { routing?: string },
-  ) =>
-    invoke<Record<string, unknown>>("riot_lookup_account", {
-      gameName,
-      tagLine,
-      routing: opts?.routing ?? null,
-    }),
-  riotAccountByPuuid: (puuid: string) =>
-    invoke<Record<string, unknown>>("riot_account_by_puuid", { puuid }),
-  riotSummonerByPuuid: (puuid: string, opts?: { region?: string }) =>
-    invoke("riot_summoner_by_puuid", {
-      puuid,
-      region: opts?.region ?? null,
-    }),
-  riotRankedByPuuid: (puuid: string) =>
-    invoke("riot_ranked_by_puuid", { puuid }),
-  riotMatchIds: (puuid: string, count = 20) =>
-    invoke<string[]>("riot_match_ids", { puuid, count }),
-  riotMatch: (matchId: string) =>
-    invoke<Record<string, unknown>>("riot_match", { matchId }),
-  riotMatchTimeline: (matchId: string) =>
-    invoke<Record<string, unknown>>("riot_match_timeline", { matchId }),
-  riotChampionMasteries: (puuid: string) =>
-    invoke<unknown[]>("riot_champion_masteries", { puuid }),
-
   listOverlays: () => invoke<unknown[]>("list_overlays"),
   overlayCompat: () =>
     invoke<{

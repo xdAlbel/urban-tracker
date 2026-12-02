@@ -49,6 +49,7 @@ import {
   type UrbanChampionRecommendations,
 } from "../lib/urbanApi";
 import { GameTooltip } from "./GameTooltip";
+import { TeamDamageBar } from "./ChampSelectPanel";
 import {
   emptyPlayer,
   LANE_ORDER,
@@ -432,13 +433,11 @@ function LaneEconomyBar({
   const total = allyGold + enemyGold;
   if (total <= 0 && allyCs === 0 && enemyCs === 0) {
     return (
-      <GameTooltip content={{ title: "Gold / CS", body: "No data yet" }}>
-        <div className="lane-matchup is-empty">
-          <span className="lane-matchup-label muted">-</span>
-          <div className="lane-matchup-line" />
-          <span className="lane-economy-cs muted">0 / 0</span>
-        </div>
-      </GameTooltip>
+      <div className="lane-matchup is-empty">
+        <span className="lane-matchup-label muted">-</span>
+        <div className="lane-matchup-line" />
+        <span className="lane-economy-cs muted">0 / 0</span>
+      </div>
     );
   }
 
@@ -454,39 +453,32 @@ function LaneEconomyBar({
     diff < 0 ? "/gold_icon_enemy.svg" : "/gold_icon_ally.svg";
 
   return (
-    <GameTooltip
-      content={{
-        title: "Gold / CS",
-        body: `Ally ${Math.round(allyGold)}g · Enemy ${Math.round(enemyGold)}g`,
-      }}
-    >
-      <div className="lane-matchup lane-economy">
-        <span className={`lane-matchup-label${favor ? ` ${favor}` : ""}`}>
-          {label}
-          <img
-            className="gold-diff-icon"
-            src={goldIcon}
-            alt=""
-            width={12}
-            height={12}
-            draggable={false}
-          />
-        </span>
-        <div className="lane-matchup-line">
-          <div
-            className="lane-matchup-fill is-ally"
-            style={{ width: `${allyShare}%` }}
-          />
-          <div
-            className="lane-matchup-fill is-enemy"
-            style={{ width: `${enemyShare}%` }}
-          />
-        </div>
-        <span className="lane-economy-cs muted">
-          {allyCs} / {enemyCs}
-        </span>
+    <div className="lane-matchup lane-economy">
+      <span className={`lane-matchup-label${favor ? ` ${favor}` : ""}`}>
+        {label}
+        <img
+          className="gold-diff-icon"
+          src={goldIcon}
+          alt=""
+          width={12}
+          height={12}
+          draggable={false}
+        />
+      </span>
+      <div className="lane-matchup-line">
+        <div
+          className="lane-matchup-fill is-ally"
+          style={{ width: `${allyShare}%` }}
+        />
+        <div
+          className="lane-matchup-fill is-enemy"
+          style={{ width: `${enemyShare}%` }}
+        />
       </div>
-    </GameTooltip>
+      <span className="lane-economy-cs muted">
+        {allyCs} / {enemyCs}
+      </span>
+    </div>
   );
 }
 
@@ -950,6 +942,15 @@ export function LiveGamePanel({ settings, patch }: Props) {
     [recs],
   );
 
+  const allyChampIds = useMemo(
+    () => lanes.map((l) => l.ally.champId).filter((id) => id > 0),
+    [lanes],
+  );
+  const enemyChampIds = useMemo(
+    () => lanes.map((l) => l.enemy.champId).filter((id) => id > 0),
+    [lanes],
+  );
+
   if (!inGame || !data) {
     return (
       <div className="champ-select">
@@ -964,15 +965,23 @@ export function LiveGamePanel({ settings, patch }: Props) {
     <div className="champ-select live-game">
       <div className="champ-select-topbar">
         <div className="champ-select-topbar-side">
-          <h3>My team</h3>
+          <div className="champ-select-topbar-col">
+            <div className="champ-select-topbar-heading">
+              <h3>My team</h3>
+            </div>
+            <TeamDamageBar championIds={allyChampIds} />
+          </div>
         </div>
-        <GameTooltip content={{ title: "Game time" }}>
-          <div className="champ-select-timer">
-            {formatTime(data.gameData?.gameTime)}
+        <div className="champ-select-timer">
+          {formatTime(data.gameData?.gameTime)}
         </div>
-        </GameTooltip>
         <div className="champ-select-topbar-side is-enemy">
-          <h3 className="is-enemy">Enemy team</h3>
+          <div className="champ-select-topbar-col is-enemy">
+            <div className="champ-select-topbar-heading is-enemy">
+              <h3 className="is-enemy">Enemy team</h3>
+            </div>
+            <TeamDamageBar championIds={enemyChampIds} mirror />
+          </div>
         </div>
       </div>
 

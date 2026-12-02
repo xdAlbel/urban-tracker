@@ -12,23 +12,38 @@ import {
   urbanGetMatchBadges,
   urbanPostMatchBadges,
   urbanRecomputeBadgeRanks,
+  urbanRiotAccountByPuuid,
+  urbanRiotLookupAccount,
+  urbanRiotMatchTimeline,
   urbanSeedBadges,
   urbanUpsertAccount,
   type UrbanBadgeAward,
+  type UrbanRiotOpts,
 } from "./urbanApi";
 
 export type MatchBadgeMap = Record<string, UrbanBadgeAward[]>;
 
+function riotOptsFromAppSettings(settings: AppSettings): UrbanRiotOpts {
+  return {
+    baseUrl: (settings.urbanApiBaseUrl || "").trim(),
+    apiKey: (settings.urbanApiKey || "").trim(),
+    region: settings.region || "euw1",
+    routing: settings.routing || "europe",
+  };
+}
+
 async function resolveApiPuuid(
   identity: SummonerInfo | null | undefined,
-  preferredPuuid?: string,
+  preferredPuuid: string | undefined,
+  riotOpts: UrbanRiotOpts,
 ): Promise<string> {
   const preferred = preferredPuuid?.trim() ?? "";
   if (preferred) return preferred;
 
   const riotId = summonerRiotId(identity);
   if (riotId) {
-    const account = await api.riotLookupAccount(
+    const account = await urbanRiotLookupAccount(
+      riotOpts,
       riotId.gameName,
       riotId.tagLine,
     );
@@ -45,6 +60,7 @@ async function resolveRiotIdForPuuid(
   identity: SummonerInfo | null | undefined,
   puuid: string,
   rawMatches: Array<{ raw: Record<string, unknown> }>,
+  riotOpts: UrbanRiotOpts,
 ): Promise<{ gameName: string; tagLine: string }> {
   const fromIdentity = summonerRiotId(identity);
   if (fromIdentity) return fromIdentity;
@@ -53,10 +69,7 @@ async function resolveRiotIdForPuuid(
   if (fromMatch) return fromMatch;
 
   try {
-    const account = (await api.riotAccountByPuuid(puuid)) as Record<
-      string,
-      unknown
-    >;
+    const account = await urbanRiotAccountByPuuid(riotOpts, puuid);
     const gameName = String(account.gameName ?? "").trim();
     const tagLine = String(account.tagLine ?? "").trim();
     if (gameName && tagLine) return { gameName, tagLine };
@@ -76,8 +89,9 @@ async function evaluateRawMatch(opts: {
   matchId: string;
   raw: Record<string, unknown>;
   account: { gameName: string; tagLine: string; region: string };
+  riotOpts: UrbanRiotOpts;
 }): Promise<UrbanBadgeAward[]> {
-  const { baseUrl, apiKey, puuid, matchId, raw, account } = opts;
+  const { baseUrl, apiKey, puuid, matchId, raw, account, riotOpts } = opts;
   const info = raw.info as Record<string, unknown> | undefined;
   const participants =
     (info?.participants as Array<Record<string, unknown>>) ?? [];
@@ -97,7 +111,7 @@ async function evaluateRawMatch(opts: {
   const need = needsTimeline(ctx);
   if (need.earlyCheckout || need.comeback) {
     try {
-      const timeline = await api.riotMatchTimeline(matchId);
+      const timeline = await urbanRiotMatchTimeline(riotOpts, matchId);
       const myPid = Number(me.participantId ?? 0);
       const myTeam = Number(me.teamId ?? 0);
       const extras = parseTimelineExtras(timeline, myPid, myTeam);
@@ -160,11 +174,13 @@ export async function evaluateAndPersistMatchBadges(opts: {
   }
   if (opts.rawMatches.length === 0) return {};
 
-  const puuid = await resolveApiPuuid(opts.identity, opts.apiPuuid);
+  const riotOpts = riotOptsFromAppSettings(settings);
+  const puuid = await resolveApiPuuid(opts.identity, opts.apiPuuid, riotOpts);
   const { gameName, tagLine } = await resolveRiotIdForPuuid(
     opts.identity,
     puuid,
     opts.rawMatches,
+    riotOpts,
   );
   const accountMeta = {
     gameName,
@@ -236,6 +252,7 @@ export async function evaluateAndPersistMatchBadges(opts: {
         matchId: row.matchId,
         raw: row.entry.raw,
         account: accountMeta,
+        riotOpts,
       });
       result[row.matchId] = badges;
       wroteNew = true;

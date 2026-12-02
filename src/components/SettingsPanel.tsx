@@ -73,24 +73,16 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
             </span>
             <div>
               <h3 id="settings-connections">APIs &amp; Client</h3>
-              <p className="muted">Riot, Urban, and League client connection</p>
+              <p className="muted">
+                Urban API, Riot region, and League client connection
+              </p>
             </div>
           </div>
 
           <div className="settings-groups">
             <div className="settings-group">
-              <h4 className="settings-group-title">Riot</h4>
+              <h4 className="settings-group-title">Riot region</h4>
               <div className="settings-fields">
-                <label className="settings-field">
-                  <span className="settings-field-label">API key</span>
-                  <input
-                    type="password"
-                    value={draft.riotApiKey}
-                    onChange={(e) => update("riotApiKey", e.target.value)}
-                    placeholder="RGAPI-…"
-                    autoComplete="off"
-                  />
-                </label>
                 <div className="form-row">
                   <label className="settings-field">
                     <span className="settings-field-label">Platform region</span>

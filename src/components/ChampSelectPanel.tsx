@@ -24,6 +24,11 @@ import {
   type EnemyPick,
 } from "../lib/roleGuess";
 import {
+  getDamageSplitsVersion,
+  subscribeDamageSplits,
+  teamAdApProfile,
+} from "../lib/damageSplits";
+import {
   getRolePriorsVersion,
   subscribeRolePriors,
 } from "../lib/rolePriors";
@@ -33,7 +38,9 @@ import {
   urbanChampionCounters,
   urbanChampionMatchup,
   urbanChampionRecommendations,
+  urbanChampionWinRates,
   type UrbanChampionRecommendations,
+  type UrbanChampionWinRate,
   type UrbanCounterEntry,
   type UrbanLaneMatchup,
   type UrbanRankedStat,
@@ -160,14 +167,10 @@ function BanIcons({
           const src = championIconUrl(ban.championId);
           const name =
             championNameFromId(ban.championId) ?? String(ban.championId);
-          const tip = {
-            title: name,
-            body: ban.isHover ? "Hover intent" : undefined,
-          };
           return src ? (
             <GameTooltip
               key={`${ban.championId}-${ban.isHover ? "h" : "l"}`}
-              content={tip}
+              content={{ title: name }}
             >
               <img
                 className={ban.isHover ? "is-hover" : undefined}
@@ -178,14 +181,10 @@ function BanIcons({
               />
             </GameTooltip>
           ) : (
-            <GameTooltip
+            <span
               key={`${ban.championId}-${ban.isHover ? "h" : "l"}`}
-              content={tip}
-            >
-              <span
-                className={`item-empty${ban.isHover ? " is-hover" : ""}`}
-              />
-            </GameTooltip>
+              className={`item-empty${ban.isHover ? " is-hover" : ""}`}
+            />
           );
         })
       )}
@@ -241,53 +240,142 @@ function ChampSelectTimer({
   }
 
   return (
-    <GameTooltip
-      content={{ title: timer.phase || "Champ select timer" }}
-    >
-      <div className="champ-select-timer">
-        {timer.isInfinite ? "∞" : formatCountdown(remainingMs)}
-      </div>
-    </GameTooltip>
+    <div className="champ-select-timer">
+      {timer.isInfinite ? "∞" : formatCountdown(remainingMs)}
+    </div>
   );
+}
+
+function fmtWrPct(winRate: number | null | undefined): string {
+  if (winRate == null || !Number.isFinite(winRate)) return "-";
+  return `${Math.round(winRate * 100)}%`;
 }
 
 function CounterStrip({
   counters,
   empty,
+  winRate,
+  mirror = false,
 }: {
   counters: UrbanCounterEntry[] | undefined;
   empty: boolean;
+  winRate?: number | null;
+  mirror?: boolean;
 }) {
   const shown = empty ? [] : (counters ?? []).slice(0, 3);
+  const wr = (
+    <span className={`lane-champ-wr${mirror ? " is-enemy" : " is-ally"}`}>
+      {empty ? "-" : fmtWrPct(winRate)}
+    </span>
+  );
+  const icons = (
+    <div className="lane-counters-icons">
+      {[0, 1, 2].map((i) => {
+        const entry = shown[i];
+        const src = entry ? championIconUrl(entry.enemyChampionId) : "";
+        const name = entry
+          ? (championNameFromId(entry.enemyChampionId) ??
+            String(entry.enemyChampionId))
+          : "";
+        return src ? (
+          <GameTooltip key={entry.enemyChampionId} content={{ title: name }}>
+            <img
+              className="lane-counter-icon"
+              src={src}
+              alt={name}
+              width={32}
+              height={32}
+            />
+          </GameTooltip>
+        ) : (
+          <span key={`empty-${i}`} className="lane-counter-empty" />
+        );
+      })}
+    </div>
+  );
   return (
-    <div className="lane-counters">
+    <div className={`lane-counters${mirror ? " is-mirror" : ""}`}>
       <span className="lane-counters-label">Counters</span>
-      <div className="lane-counters-icons">
-        {[0, 1, 2].map((i) => {
-          const entry = shown[i];
-          const src = entry ? championIconUrl(entry.enemyChampionId) : "";
-          const name = entry
-            ? (championNameFromId(entry.enemyChampionId) ??
-              String(entry.enemyChampionId))
-            : "";
-          return src ? (
-            <GameTooltip
-              key={entry.enemyChampionId}
-              content={{ title: name }}
-            >
-              <img
-                className="lane-counter-icon"
-                src={src}
-                alt={name}
-                width={32}
-                height={32}
-              />
-            </GameTooltip>
-          ) : (
-            <span key={`empty-${i}`} className="lane-counter-empty" />
-          );
-        })}
+      <div className="lane-counters-row">
+        {mirror ? (
+          <>
+            {icons}
+            {wr}
+          </>
+        ) : (
+          <>
+            {wr}
+            {icons}
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+export function TeamDamageBar({
+  championIds,
+  mirror = false,
+}: {
+  championIds: number[];
+  mirror?: boolean;
+}) {
+  const [splitsVer, setSplitsVer] = useState(getDamageSplitsVersion);
+  useEffect(
+    () => subscribeDamageSplits(() => setSplitsVer(getDamageSplitsVersion())),
+    [],
+  );
+  const idKey = championIds.filter((id) => id > 0).join(",");
+  const profile = useMemo(
+    () => teamAdApProfile(championIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- idKey tracks champ set
+    [idKey, splitsVer],
+  );
+
+  if (!profile) {
+    return (
+      <div className={`team-damage-bar is-empty${mirror ? " is-enemy" : ""}`}>
+        <span className="muted">-</span>
+      </div>
+    );
+  }
+
+  const adPct = Math.round(profile.ad * 100);
+  const apPct = Math.max(0, 100 - adPct);
+  return (
+    <div className={`team-damage-bar${mirror ? " is-enemy" : ""}`}>
+      <span className="team-damage-ad">
+        <img
+          className="team-damage-icon"
+          src="/attack_damage.svg"
+          alt="AD"
+          width={16}
+          height={16}
+          draggable={false}
+        />
+        {adPct}%
+      </span>
+      <div className="team-damage-line">
+        <div
+          className="team-damage-fill is-ad"
+          style={{ width: `${adPct}%` }}
+        />
+        <div
+          className="team-damage-fill is-ap"
+          style={{ width: `${apPct}%` }}
+        />
+      </div>
+      <span className="team-damage-ap">
+        <img
+          className="team-damage-icon"
+          src="/magic_damage.svg"
+          alt="AP"
+          width={16}
+          height={16}
+          draggable={false}
+        />
+        {apPct}%
+      </span>
     </div>
   );
 }
@@ -295,41 +383,32 @@ function CounterStrip({
 function MatchupBar({ matchup }: { matchup: UrbanLaneMatchup | null }) {
   if (!matchup || matchup.winRate == null) {
     return (
-      <GameTooltip content={{ title: "No matchup data yet" }}>
-        <div className="lane-matchup is-empty">
-          <span className="lane-matchup-label muted">-</span>
-          <div className="lane-matchup-line" />
-        </div>
-      </GameTooltip>
+      <div className="lane-matchup is-empty">
+        <span className="lane-matchup-label muted">-</span>
+        <div className="lane-matchup-line" />
+      </div>
     );
   }
   const mine = Math.max(0, Math.min(100, Math.round(matchup.winRate * 100)));
   const theirs = 100 - mine;
-  const delta = matchup.laneDelta;
   const favor =
     mine > theirs ? "is-ally-favor" : theirs > mine ? "is-enemy-favor" : "";
-  const tipBody =
-    delta == null
-      ? undefined
-      : `Lane Delta ${delta >= 0 ? "+" : ""}${(delta * 100).toFixed(1)}`;
   return (
-    <GameTooltip content={{ title: "Lane matchup", body: tipBody }}>
-      <div className="lane-matchup">
-        <span className={`lane-matchup-label${favor ? ` ${favor}` : ""}`}>
-          {mine}/{theirs}
-        </span>
-        <div className="lane-matchup-line">
-          <div
-            className="lane-matchup-fill is-ally"
-            style={{ width: `${mine}%` }}
-          />
-          <div
-            className="lane-matchup-fill is-enemy"
-            style={{ width: `${theirs}%` }}
-          />
-        </div>
+    <div className="lane-matchup">
+      <span className={`lane-matchup-label${favor ? ` ${favor}` : ""}`}>
+        {mine}/{theirs}
+      </span>
+      <div className="lane-matchup-line">
+        <div
+          className="lane-matchup-fill is-ally"
+          style={{ width: `${mine}%` }}
+        />
+        <div
+          className="lane-matchup-fill is-enemy"
+          style={{ width: `${theirs}%` }}
+        />
       </div>
-    </GameTooltip>
+    </div>
   );
 }
 
@@ -646,10 +725,15 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
   const [matchupByKey, setMatchupByKey] = useState<
     Record<string, UrbanLaneMatchup>
   >({});
+  const [wrByChampKey, setWrByChampKey] = useState<
+    Record<string, UrbanChampionWinRate>
+  >({});
   const countersCacheRef = useRef(countersByKey);
   countersCacheRef.current = countersByKey;
   const matchupCacheRef = useRef(matchupByKey);
   matchupCacheRef.current = matchupByKey;
+  const wrCacheRef = useRef(wrByChampKey);
+  wrCacheRef.current = wrByChampKey;
 
   const local = useMemo(
     () => resolveLocalPlayerPick(session, normalizeRole),
@@ -714,6 +798,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
     if (!baseUrl || !apiPatch) return;
 
     const needed = new Map<string, { championId: number; role: string }>();
+    const champIds = new Set<number>();
     const matchupJobs: Array<{
       key: string;
       championId: number;
@@ -723,12 +808,14 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
 
     for (const lane of lanes) {
       if (lane.ally.champId > 0) {
+        champIds.add(lane.ally.champId);
         needed.set(`${apiPatch}:${lane.ally.champId}:${lane.apiRole}`, {
           championId: lane.ally.champId,
           role: lane.apiRole,
         });
       }
       if (lane.enemy.champId > 0) {
+        champIds.add(lane.enemy.champId);
         needed.set(`${apiPatch}:${lane.enemy.champId}:${lane.apiRole}`, {
           championId: lane.enemy.champId,
           role: lane.apiRole,
@@ -753,10 +840,20 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
         const pendingMatchups = matchupJobs.filter(
           (job) => !(job.key in matchupCacheRef.current),
         );
-        if (counterJobs.length === 0 && pendingMatchups.length === 0) return;
+        const pendingWrIds = [...champIds].filter(
+          (id) => !( `${apiPatch}:${id}` in wrCacheRef.current),
+        );
+        if (
+          counterJobs.length === 0 &&
+          pendingMatchups.length === 0 &&
+          pendingWrIds.length === 0
+        ) {
+          return;
+        }
 
         const nextCounters: Record<string, UrbanCounterEntry[]> = {};
         const nextMatchups: Record<string, UrbanLaneMatchup> = {};
+        const nextWr: Record<string, UrbanChampionWinRate> = {};
         await Promise.all([
           ...counterJobs.map(async ([key, job]) => {
             try {
@@ -783,6 +880,20 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
               /* leave missing */
             }
           }),
+          (async () => {
+            if (pendingWrIds.length === 0) return;
+            try {
+              const rows = await urbanChampionWinRates(baseUrl, {
+                championIds: pendingWrIds,
+                patch: apiPatch,
+              });
+              for (const row of rows) {
+                nextWr[`${apiPatch}:${row.championId}`] = row;
+              }
+            } catch {
+              /* leave missing */
+            }
+          })(),
         ]);
         if (cancelled) return;
         if (Object.keys(nextCounters).length > 0) {
@@ -790,6 +901,9 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
         }
         if (Object.keys(nextMatchups).length > 0) {
           setMatchupByKey((prev) => ({ ...prev, ...nextMatchups }));
+        }
+        if (Object.keys(nextWr).length > 0) {
+          setWrByChampKey((prev) => ({ ...prev, ...nextWr }));
         }
       })();
     }, 180);
@@ -869,6 +983,15 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
   const recRuneKey = recs ? mostUsedStat(recs.runes)?.key : undefined;
   const recSpellKey = recs ? mostUsedStat(recs.summoners)?.key : undefined;
 
+  const allyChampIds = useMemo(
+    () => lanes.map((l) => l.ally.champId).filter((id) => id > 0),
+    [lanes],
+  );
+  const enemyChampIds = useMemo(
+    () => lanes.map((l) => l.enemy.champId).filter((id) => id > 0),
+    [lanes],
+  );
+
   return (
     <div className={`champ-select${draggingEnemyKey ? " is-reordering" : ""}`}>
       {!session ? (
@@ -877,13 +1000,23 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
         <>
           <div className="champ-select-topbar">
             <div className="champ-select-topbar-side">
-              <h3>My team</h3>
-              <BanIcons bans={bans.ally} />
+              <div className="champ-select-topbar-col">
+                <div className="champ-select-topbar-heading">
+                  <h3>My team</h3>
+                  <BanIcons bans={bans.ally} />
+                </div>
+                <TeamDamageBar championIds={allyChampIds} />
+              </div>
             </div>
             <ChampSelectTimer session={session} />
             <div className="champ-select-topbar-side is-enemy">
-              <BanIcons bans={bans.enemy} mirror />
-              <h3 className="is-enemy">Enemy team</h3>
+              <div className="champ-select-topbar-col is-enemy">
+                <div className="champ-select-topbar-heading is-enemy">
+                  <BanIcons bans={bans.enemy} mirror />
+                  <h3 className="is-enemy">Enemy team</h3>
+                </div>
+                <TeamDamageBar championIds={enemyChampIds} mirror />
+              </div>
             </div>
           </div>
 
@@ -914,6 +1047,12 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
                   <CounterStrip
                     counters={allyKey ? countersByKey[allyKey] : undefined}
                     empty={lane.ally.champId <= 0}
+                    winRate={
+                      lane.ally.champId > 0 && apiPatch
+                        ? wrByChampKey[`${apiPatch}:${lane.ally.champId}`]
+                            ?.winRate
+                        : null
+                    }
                   />
                   <MatchupBar
                     matchup={matchKey ? matchupByKey[matchKey] ?? null : null}
@@ -921,6 +1060,13 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
                   <CounterStrip
                     counters={enemyKey ? countersByKey[enemyKey] : undefined}
                     empty={lane.enemy.champId <= 0}
+                    mirror
+                    winRate={
+                      lane.enemy.champId > 0 && apiPatch
+                        ? wrByChampKey[`${apiPatch}:${lane.enemy.champId}`]
+                            ?.winRate
+                        : null
+                    }
                   />
                   <div
                     className={`champ-select-enemy-slot${isDropTarget ? " is-drop-target" : ""}`}
@@ -938,6 +1084,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
                       player={lane.enemy}
                       mirror
                       reorderable
+                      showSpells={false}
                       isPicking={pickingCellIds.has(lane.enemy.cellId)}
                     />
                   </div>
