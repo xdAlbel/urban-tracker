@@ -422,6 +422,18 @@ label {
   gap: 0.35rem;
 }
 
+.match-history-sentinel {
+  height: 1px;
+  width: 100%;
+  pointer-events: none;
+}
+
+.match-history-loading-more {
+  margin: 0.35rem 0 0.15rem;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
 .match-stats {
   display: flex;
   flex-wrap: wrap;
@@ -1021,12 +1033,40 @@ button.match-row-team-name.is-link:hover {
 }
 
 
+.profile-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
 .profile-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
   border-bottom: none;
   padding-bottom: 0;
+  min-width: 0;
+  flex: 1;
+}
+
+.profile-history-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.is-spinning {
+  animation: icon-spin 0.85s linear infinite;
 }
 
 .profile-tabs button {
@@ -2325,6 +2365,7 @@ button.linkish:hover {
   align-items: center;
   gap: 0.65rem 1rem;
   min-height: 40px;
+  margin-bottom: 0.85rem;
 }
 
 .champ-select-topbar-side {
@@ -2487,7 +2528,7 @@ button.linkish:hover {
   flex-direction: column;
   gap: 0.85rem;
   min-width: 0;
-  margin-top: -0.15rem;
+  margin-top: 0;
   padding-bottom: 0.95rem;
   margin-bottom: 0.15rem;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
@@ -2501,6 +2542,11 @@ button.linkish:hover {
   min-height: 64px;
 }
 
+.champ-select-lane.is-headers {
+  min-height: 0;
+  margin-bottom: -0.25rem;
+}
+
 .lane-counters {
   display: flex;
   flex-direction: column;
@@ -2508,14 +2554,35 @@ button.linkish:hover {
   gap: 0.2rem;
 }
 
+.lane-counters-headers {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.85rem;
+}
+
 .lane-counters-label {
   margin: 0;
-  padding-bottom: 0.2rem;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.lane-counters-label.is-wr {
+  flex-shrink: 0;
+  min-width: 3.25em;
+  text-align: right;
+}
+
+.lane-counters-headers.is-mirror .lane-counters-label.is-wr {
+  text-align: left;
+}
+
+.lane-counters-label.is-icons {
+  width: calc(32px * 3 + 0.28rem * 2);
+  text-align: center;
 }
 
 .lane-counters-row {
@@ -2527,6 +2594,7 @@ button.linkish:hover {
 .lane-counters-icons {
   display: flex;
   gap: 0.28rem;
+  width: calc(32px * 3 + 0.28rem * 2);
 }
 
 .lane-counter-icon {
@@ -2566,7 +2634,8 @@ button.linkish:hover {
   letter-spacing: 0.02em;
   line-height: 1;
   color: var(--muted);
-  min-width: 3em;
+  min-width: 3.25em;
+  white-space: nowrap;
 }
 
 .lane-champ-wr.is-ally {
@@ -2682,9 +2751,11 @@ button.linkish:hover {
 }
 
 .champ-select-enemy-slot > .champ-select-player {
-  width: 100%;
+  /* max-content + slot flex-end keeps mirror row pinned to the right edge.
+     width:100% + justify flex-end on row-reverse packs toward the left. */
+  width: max-content;
   max-width: 100%;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .champ-select-lane.is-live > .champ-select-player.is-mirror {

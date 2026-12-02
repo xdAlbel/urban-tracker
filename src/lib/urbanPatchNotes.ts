@@ -8,6 +8,23 @@ export type UrbanPatchNote = {
 /** Hardcoded Urban Alpha release notes (newest first). */
 export const URBAN_PATCH_NOTES: UrbanPatchNote[] = [
   {
+    tag: "v0.1.4",
+    title: "Urban Alpha v0.1.4",
+    date: "2026-12-02",
+    body: [
+      "Overlay uses less CPU",
+      "Overlay is now more responsive, build overlay can recalculate builds without a refresh",
+      "Added a new overlay to track stacks",
+      "Fixed a bug where the overlay would not update when the game was minimized",
+      "Match history now loads more efficiently",
+      "Infinite scroll in match history",
+      "Added AP and AD team compositions to the live game",
+      "Removed windows titlebar and added a custom transparent titlebar with overlay splash support",
+      "Refactored the settings UI to be more intuitive and user-friendly"
+
+    ].join("\n"),
+  },
+  {
     tag: "v0.1.3",
     title: "Urban Alpha v0.1.3",
     date: "2026-12-02",

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { RefreshCw } from "lucide-react";
 import { evaluateAndPersistMatchBadges } from "../lib/evaluateBadges";
 import { roleFromParticipant } from "../lib/matchRoles";
@@ -79,6 +86,10 @@ export type MatchSummary = {
   badges?: UrbanBadgeAward[];
 };
 
+export type MatchHistoryHandle = {
+  refresh: () => void;
+};
+
 type Props = {
   /** When set, auto-loads this player's history (profile view). */
   identity?: SummonerInfo | null;
@@ -89,7 +100,10 @@ type Props = {
   trustPuuid?: boolean;
   title?: string;
   hideLookupForm?: boolean;
+  /** Hide the built-in header Refresh (e.g. when Profile owns the button). */
+  hideRefreshButton?: boolean;
   onMatchesLoaded?: (matches: MatchSummary[]) => void;
+  onBusyChange?: (busy: boolean) => void;
   /** Riot ID harvested from Match-V5 participants (fills missing #tag). */
   onIdentityResolved?: (partial: SummonerInfo) => void;
   /** Open another player's profile from a roster name (no prefetch). */
@@ -191,6 +205,94 @@ function isRoleQuestComplete(
   return true;
 }
 
+const MATCH_PAGE_SIZE = 20;
+
+function summarizeMatch(
+  matchId: string,
+  raw: Record<string, unknown>,
+  puuid: string,
+): MatchSummary {
+  const info = raw.info as Record<string, unknown> | undefined;
+  const participants =
+    (info?.participants as Array<Record<string, unknown>>) ?? [];
+  const me = participants.find((p) => p.puuid === puuid) ?? participants[0];
+  const kills = Number(me?.kills ?? 0);
+  const deaths = Number(me?.deaths ?? 0);
+  const assists = Number(me?.assists ?? 0);
+  const { keystoneId, secondaryStyleId } = parsePerks(me);
+  const items = [0, 1, 2, 3, 4, 5, 6].map((i) =>
+    Number(me?.[`item${i}`] ?? 0),
+  );
+  const role = roleFromParticipant(me);
+  const cs =
+    Number(me?.totalMinionsKilled ?? 0) +
+    Number(me?.neutralMinionsKilled ?? 0);
+  const visionScore = Number(me?.visionScore ?? 0);
+  const ccScore = Number(me?.timeCCingOthers ?? 0);
+  const roleBoundItem = Number(me?.roleBoundItem ?? 0) || undefined;
+  const roster: MatchParticipant[] = participants
+    .slice()
+    .sort(
+      (a, b) => Number(a.participantId ?? 0) - Number(b.participantId ?? 0),
+    )
+    .map((p) => mapParticipant(p, puuid));
+
+  return {
+    matchId,
+    champion: String(me?.championName ?? "-"),
+    win: Boolean(me?.win),
+    kills,
+    deaths,
+    assists,
+    kda: `${kills}/${deaths}/${assists}`,
+    role,
+    queue: Number(info?.queueId ?? 0),
+    gameDuration: Number(info?.gameDuration ?? 0),
+    playedAt:
+      Number(info?.gameStartTimestamp ?? 0) ||
+      Number(info?.gameCreation ?? 0) ||
+      undefined,
+    spell1Id: Number(me?.summoner1Id ?? 0) || undefined,
+    spell2Id: Number(me?.summoner2Id ?? 0) || undefined,
+    keystoneId,
+    secondaryStyleId,
+    items,
+    teamId: Number(me?.teamId ?? 0) || undefined,
+    participants: roster,
+    cs,
+    visionScore,
+    ccScore,
+    roleBoundItem,
+    roleQuestComplete: isRoleQuestComplete(me, role),
+    champLevel: Number(me?.champLevel ?? 0) || undefined,
+    damageDealt: Number(me?.totalDamageDealtToChampions ?? 0),
+    damageTaken:
+      Number(me?.totalDamageTaken ?? 0) ||
+      Number(me?.physicalDamageTaken ?? 0) +
+        Number(me?.magicDamageTaken ?? 0) +
+        Number(me?.trueDamageTaken ?? 0),
+    healsOnTeammates: Number(me?.totalHealsOnTeammates ?? 0),
+    mostDamageOnTeam: (() => {
+      const myTeam = Number(me?.teamId ?? 0);
+      const myDmg = Number(me?.totalDamageDealtToChampions ?? 0);
+      if (!myTeam || myDmg <= 0) return false;
+      const teamMax = participants
+        .filter((p) => Number(p.teamId ?? 0) === myTeam)
+        .reduce(
+          (max, p) =>
+            Math.max(max, Number(p.totalDamageDealtToChampions ?? 0)),
+          0,
+        );
+      return myDmg >= teamMax;
+    })(),
+    goldEarned: Number(me?.goldEarned ?? 0),
+    doubleKills: Number(me?.doubleKills ?? 0),
+    tripleKills: Number(me?.tripleKills ?? 0),
+    quadraKills: Number(me?.quadraKills ?? 0),
+    pentaKills: Number(me?.pentaKills ?? 0),
+  };
+}
+
 function localDayKey(ms: number): string {
   const d = new Date(ms);
   const y = d.getFullYear();
@@ -256,28 +358,54 @@ function groupMatchesByDay(matches: MatchSummary[]): DayGroup[] {
   return groups;
 }
 
-export function MatchHistoryPanel({
-  identity = null,
-  trustPuuid = false,
-  title = "Match History",
-  hideLookupForm = false,
-  onMatchesLoaded,
-  onIdentityResolved,
-  onSelectPlayer,
-}: Props) {
+export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
+  function MatchHistoryPanel(
+    {
+      identity = null,
+      trustPuuid = false,
+      title = "Match History",
+      hideLookupForm = false,
+      hideRefreshButton = false,
+      onMatchesLoaded,
+      onBusyChange,
+      onIdentityResolved,
+      onSelectPlayer,
+    },
+    ref,
+  ) {
   const riotId = summonerRiotId(identity);
   const [gameName, setGameName] = useState(riotId?.gameName ?? "");
   const [tagLine, setTagLine] = useState(riotId?.tagLine ?? "");
   const [busy, setBusy] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [badgeError, setBadgeError] = useState<string | null>(null);
   const [puuid, setPuuid] = useState<string | null>(null);
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const lastAutoKey = useRef<string>("");
+  const loadGen = useRef(0);
+  const matchesRef = useRef<MatchSummary[]>([]);
+  matchesRef.current = matches;
+  const hasMoreRef = useRef(true);
+  hasMoreRef.current = hasMore;
+  const loadingMoreRef = useRef(false);
+  const busyRef = useRef(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
   const onMatchesLoadedRef = useRef(onMatchesLoaded);
   onMatchesLoadedRef.current = onMatchesLoaded;
   const onIdentityResolvedRef = useRef(onIdentityResolved);
   onIdentityResolvedRef.current = onIdentityResolved;
+  const onBusyChangeRef = useRef(onBusyChange);
+  onBusyChangeRef.current = onBusyChange;
+  const identityRef = useRef(identity);
+  identityRef.current = identity;
+
+  function setBusyState(next: boolean) {
+    busyRef.current = next;
+    setBusy(next);
+    onBusyChangeRef.current?.(next);
+  }
 
   async function resolvePuuid(opts: {
     puuid?: string;
@@ -299,6 +427,63 @@ export function MatchHistoryPanel({
     throw new Error("Need Riot ID (name#tag) or puuid to load matches");
   }
 
+  async function fetchMatchPage(
+    riotOpts: UrbanRiotOpts,
+    id: string,
+    matchIds: string[],
+  ): Promise<{
+    details: MatchSummary[];
+    rawMatches: Array<{ matchId: string; raw: Record<string, unknown> }>;
+  }> {
+    const details: MatchSummary[] = [];
+    const rawMatches: Array<{
+      matchId: string;
+      raw: Record<string, unknown>;
+    }> = [];
+    for (const matchId of matchIds) {
+      try {
+        const m = await urbanRiotMatch(riotOpts, matchId);
+        rawMatches.push({ matchId, raw: m });
+        details.push(summarizeMatch(matchId, m, id));
+      } catch {
+        details.push({ matchId });
+      }
+    }
+    return { details, rawMatches };
+  }
+
+  async function applyBadges(
+    id: string,
+    pageDetails: MatchSummary[],
+    rawMatches: Array<{ matchId: string; raw: Record<string, unknown> }>,
+    append: boolean,
+  ): Promise<MatchSummary[]> {
+    const currentIdentity = identityRef.current;
+    try {
+      const badgeMap = await evaluateAndPersistMatchBadges({
+        identity: {
+          ...(currentIdentity ?? {}),
+          puuid: id,
+          gameName: gameName || currentIdentity?.gameName,
+          tagLine: tagLine || currentIdentity?.tagLine,
+        },
+        apiPuuid: id,
+        rawMatches,
+      });
+      return pageDetails.map((m) => ({
+        ...m,
+        badges: badgeMap[String(m.matchId).trim()] ?? m.badges ?? [],
+      }));
+    } catch (e) {
+      console.warn("Badge evaluation skipped", e);
+      if (!append) setBadgeError(String(e));
+      return pageDetails.map((m) => ({
+        ...m,
+        badges: m.badges ?? ([] as UrbanBadgeAward[]),
+      }));
+    }
+  }
+
   async function loadFor(opts: {
     puuid?: string;
     gameName?: string;
@@ -306,127 +491,50 @@ export function MatchHistoryPanel({
     /** Bypass 60m match-id cache and pull fresh IDs from Riot. */
     force?: boolean;
   }) {
-    setBusy(true);
+    const gen = ++loadGen.current;
+    setBusyState(true);
+    setLoadingMore(false);
+    loadingMoreRef.current = false;
     setError(null);
     setBadgeError(null);
     setMatches([]);
+    matchesRef.current = [];
+    setHasMore(true);
+    hasMoreRef.current = true;
+    onMatchesLoadedRef.current?.([]);
     try {
       const id = await resolvePuuid(opts);
+      if (gen !== loadGen.current) return;
       setPuuid(id);
 
       const riotOpts = await riotOptsFromSettings();
       const ids = await urbanRiotMatchIds(
         riotOpts,
         id,
-        20,
+        MATCH_PAGE_SIZE,
         Boolean(opts.force),
+        0,
       );
-      const details: MatchSummary[] = [];
-      const rawMatches: Array<{
-        matchId: string;
-        raw: Record<string, unknown>;
-      }> = [];
-      for (const matchId of ids) {
-        try {
-          const m = await urbanRiotMatch(riotOpts, matchId);
-          rawMatches.push({ matchId, raw: m });
-          const info = m.info as Record<string, unknown> | undefined;
-          const participants =
-            (info?.participants as Array<Record<string, unknown>>) ?? [];
-          const me =
-            participants.find((p) => p.puuid === id) ?? participants[0];
-          const kills = Number(me?.kills ?? 0);
-          const deaths = Number(me?.deaths ?? 0);
-          const assists = Number(me?.assists ?? 0);
-          const { keystoneId, secondaryStyleId } = parsePerks(me);
-          const items = [0, 1, 2, 3, 4, 5, 6].map((i) =>
-            Number(me?.[`item${i}`] ?? 0),
-          );
-          const role = roleFromParticipant(me);
-          const cs =
-            Number(me?.totalMinionsKilled ?? 0) +
-            Number(me?.neutralMinionsKilled ?? 0);
-          const visionScore = Number(me?.visionScore ?? 0);
-          const ccScore = Number(me?.timeCCingOthers ?? 0);
-          const roleBoundItem = Number(me?.roleBoundItem ?? 0) || undefined;
-          const roster: MatchParticipant[] = participants
-            .slice()
-            .sort(
-              (a, b) =>
-                Number(a.participantId ?? 0) - Number(b.participantId ?? 0),
-            )
-            .map((p) => mapParticipant(p, id));
+      if (gen !== loadGen.current) return;
 
-          details.push({
-            matchId,
-            champion: String(me?.championName ?? "-"),
-            win: Boolean(me?.win),
-            kills,
-            deaths,
-            assists,
-            kda: `${kills}/${deaths}/${assists}`,
-            role,
-            queue: Number(info?.queueId ?? 0),
-            gameDuration: Number(info?.gameDuration ?? 0),
-            playedAt:
-              Number(info?.gameStartTimestamp ?? 0) ||
-              Number(info?.gameCreation ?? 0) ||
-              undefined,
-            spell1Id: Number(me?.summoner1Id ?? 0) || undefined,
-            spell2Id: Number(me?.summoner2Id ?? 0) || undefined,
-            keystoneId,
-            secondaryStyleId,
-            items,
-            teamId: Number(me?.teamId ?? 0) || undefined,
-            participants: roster,
-            cs,
-            visionScore,
-            ccScore,
-            roleBoundItem,
-            roleQuestComplete: isRoleQuestComplete(me, role),
-            champLevel: Number(me?.champLevel ?? 0) || undefined,
-            damageDealt: Number(me?.totalDamageDealtToChampions ?? 0),
-            damageTaken:
-              Number(me?.totalDamageTaken ?? 0) ||
-              Number(me?.physicalDamageTaken ?? 0) +
-                Number(me?.magicDamageTaken ?? 0) +
-                Number(me?.trueDamageTaken ?? 0),
-            healsOnTeammates: Number(me?.totalHealsOnTeammates ?? 0),
-            mostDamageOnTeam: (() => {
-              const myTeam = Number(me?.teamId ?? 0);
-              const myDmg = Number(me?.totalDamageDealtToChampions ?? 0);
-              if (!myTeam || myDmg <= 0) return false;
-              const teamMax = participants
-                .filter((p) => Number(p.teamId ?? 0) === myTeam)
-                .reduce(
-                  (max, p) =>
-                    Math.max(max, Number(p.totalDamageDealtToChampions ?? 0)),
-                  0,
-                );
-              return myDmg >= teamMax;
-            })(),
-            goldEarned: Number(me?.goldEarned ?? 0),
-            doubleKills: Number(me?.doubleKills ?? 0),
-            tripleKills: Number(me?.tripleKills ?? 0),
-            quadraKills: Number(me?.quadraKills ?? 0),
-            pentaKills: Number(me?.pentaKills ?? 0),
-          });
-        } catch {
-          details.push({ matchId });
-        }
-      }
+      const more = ids.length >= MATCH_PAGE_SIZE;
+      setHasMore(more);
+      hasMoreRef.current = more;
+
+      const { details, rawMatches } = await fetchMatchPage(riotOpts, id, ids);
+      if (gen !== loadGen.current) return;
 
       // Fill header #tag from Match-V5 when present (Account-V1 fallback lives in badge sync)
       const fromMatch = riotIdFromMatchParticipant(id, rawMatches);
       const resolvedGameName =
         fromMatch?.gameName ||
         opts.gameName?.trim() ||
-        identity?.gameName?.trim() ||
+        identityRef.current?.gameName?.trim() ||
         "";
       const resolvedTagLine =
         fromMatch?.tagLine ||
         opts.tagLine?.trim() ||
-        identity?.tagLine?.trim() ||
+        identityRef.current?.tagLine?.trim() ||
         "";
       if (resolvedGameName && resolvedTagLine) {
         setGameName(resolvedGameName);
@@ -440,45 +548,103 @@ export function MatchHistoryPanel({
       }
 
       // Show history immediately - badge sync must not block the list
+      matchesRef.current = details;
       setMatches(details);
       onMatchesLoadedRef.current?.(details);
-      setBusy(false);
+      setBusyState(false);
 
-      try {
-        const badgeMap = await evaluateAndPersistMatchBadges({
-          identity: {
-            ...(identity ?? {}),
-            puuid: id,
-            gameName: resolvedGameName || identity?.gameName,
-            tagLine: resolvedTagLine || identity?.tagLine,
-          },
-          apiPuuid: id,
-          rawMatches,
-        });
-        const withBadges = details.map((m) => ({
-          ...m,
-          badges: badgeMap[String(m.matchId).trim()] ?? [],
-        }));
-        setMatches(withBadges);
-        onMatchesLoadedRef.current?.(withBadges);
-      } catch (e) {
-        console.warn("Badge evaluation skipped", e);
-        setBadgeError(String(e));
-        const withEmpty = details.map((m) => ({
-          ...m,
-          badges: [] as UrbanBadgeAward[],
-        }));
-        setMatches(withEmpty);
-        onMatchesLoadedRef.current?.(withEmpty);
-      }
-      return;
+      const withBadges = await applyBadges(id, details, rawMatches, false);
+      if (gen !== loadGen.current) return;
+      matchesRef.current = withBadges;
+      setMatches(withBadges);
+      onMatchesLoadedRef.current?.(withBadges);
     } catch (e) {
+      if (gen !== loadGen.current) return;
       setError(friendlyRiotError(e));
+      matchesRef.current = [];
+      setMatches([]);
+      setHasMore(false);
+      hasMoreRef.current = false;
       onMatchesLoadedRef.current?.([]);
-    } finally {
-      setBusy(false);
+      setBusyState(false);
     }
   }
+
+  const loadMore = useCallback(async () => {
+    if (
+      busyRef.current ||
+      loadingMoreRef.current ||
+      !hasMoreRef.current ||
+      !puuid
+    ) {
+      return;
+    }
+    const id = puuid;
+    const start = matchesRef.current.length;
+    const gen = loadGen.current;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const riotOpts = await riotOptsFromSettings();
+      const ids = await urbanRiotMatchIds(
+        riotOpts,
+        id,
+        MATCH_PAGE_SIZE,
+        false,
+        start,
+      );
+      if (gen !== loadGen.current) return;
+
+      if (ids.length === 0) {
+        setHasMore(false);
+        hasMoreRef.current = false;
+        return;
+      }
+
+      const more = ids.length >= MATCH_PAGE_SIZE;
+      setHasMore(more);
+      hasMoreRef.current = more;
+
+      const { details, rawMatches } = await fetchMatchPage(riotOpts, id, ids);
+      if (gen !== loadGen.current) return;
+
+      const existingIds = new Set(matchesRef.current.map((m) => m.matchId));
+      const fresh = details.filter((m) => !existingIds.has(m.matchId));
+      if (fresh.length === 0) {
+        setHasMore(false);
+        hasMoreRef.current = false;
+        return;
+      }
+
+      const merged = [...matchesRef.current, ...fresh];
+      matchesRef.current = merged;
+      setMatches(merged);
+      onMatchesLoadedRef.current?.(merged);
+
+      const withBadges = await applyBadges(id, fresh, rawMatches, true);
+      if (gen !== loadGen.current) return;
+      const badgeById = new Map(
+        withBadges.map((m) => [m.matchId, m.badges] as const),
+      );
+      const patched = matchesRef.current.map((m) =>
+        badgeById.has(m.matchId)
+          ? { ...m, badges: badgeById.get(m.matchId) }
+          : m,
+      );
+      matchesRef.current = patched;
+      setMatches(patched);
+      onMatchesLoadedRef.current?.(patched);
+    } catch (e) {
+      if (gen !== loadGen.current) return;
+      setError(friendlyRiotError(e));
+    } finally {
+      if (gen === loadGen.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, [puuid, gameName, tagLine]);
 
   function lookup() {
     return loadFor({ gameName, tagLine });
@@ -496,6 +662,32 @@ export function MatchHistoryPanel({
       tagLine: id?.tagLine ?? tagLine,
     });
   }
+
+  useImperativeHandle(ref, () => ({ refresh }), [
+    identity,
+    trustPuuid,
+    puuid,
+    gameName,
+    tagLine,
+  ]);
+
+  // Infinite scroll: load next page when the sentinel enters the viewport.
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !hasMore || busy) return;
+    const root = node.closest(".content") as Element | null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          void loadMore();
+        }
+      },
+      // Prefetch a bit before the bottom (not at the last pixel, not a full screen early).
+      { root: root ?? null, rootMargin: "0px 0px 480px 0px", threshold: 0 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, busy, loadingMore, matches.length, loadMore]);
 
   useEffect(() => {
     if (!identity) return;
@@ -537,30 +729,40 @@ export function MatchHistoryPanel({
     trustPuuid,
   ]);
 
+  const showHeader =
+    Boolean(title) || (!hideRefreshButton && (busy || hideLookupForm));
+
   return (
     <section className="match-history">
-      {(title || busy || hideLookupForm) && (
+      {showHeader && (
         <div className="match-history-header">
           {title ? <h2>{title}</h2> : <span />}
-          <div className="match-history-header-actions">
-            {busy ? <span className="muted">Loading…</span> : null}
-            <button
-              type="button"
-              className="secondary match-history-refresh"
-              onClick={() => void refresh()}
-              disabled={
-                busy ||
-                (!puuid &&
-                  !gameName.trim() &&
-                  !(trustPuuid && identity?.puuid?.trim()) &&
-                  !summonerRiotId(identity))
-              }
-              title="Fetch latest matches from Riot (skips 60m cache)"
-            >
-              <RefreshCw size={15} strokeWidth={2} aria-hidden />
-              Refresh
-            </button>
-          </div>
+          {!hideRefreshButton && (
+            <div className="match-history-header-actions">
+              {busy ? <span className="muted">Loading…</span> : null}
+              <button
+                type="button"
+                className="secondary match-history-refresh"
+                onClick={() => void refresh()}
+                disabled={
+                  busy ||
+                  (!puuid &&
+                    !gameName.trim() &&
+                    !(trustPuuid && identity?.puuid?.trim()) &&
+                    !summonerRiotId(identity))
+                }
+                title="Fetch latest matches from Riot (skips 60m cache)"
+              >
+                <RefreshCw
+                  size={15}
+                  strokeWidth={2}
+                  aria-hidden
+                  className={busy ? "is-spinning" : undefined}
+                />
+                Refresh
+              </button>
+            </div>
+          )}
         </div>
       )}
       {!hideLookupForm && (
@@ -619,6 +821,21 @@ export function MatchHistoryPanel({
               ))}
             </section>
           ))}
+          <div
+            ref={sentinelRef}
+            className="match-history-sentinel"
+            aria-hidden
+          />
+          {loadingMore ? (
+            <p className="muted match-history-loading-more">
+              Loading older matches…
+            </p>
+          ) : null}
+          {!hasMore && matches.length > MATCH_PAGE_SIZE ? (
+            <p className="muted match-history-loading-more">
+              End of recent match history
+            </p>
+          ) : null}
         </div>
       )}
       {hideLookupForm && !busy && !error && matches.length === 0 && puuid && (
@@ -626,4 +843,5 @@ export function MatchHistoryPanel({
       )}
     </section>
   );
-}
+  },
+);

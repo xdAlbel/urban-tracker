@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import {
   championSplashUrl,
   pickMostPlayedChampion,
@@ -16,6 +17,7 @@ import { ChampionsTab } from "./ChampionsTab";
 import { MasteryTab } from "./MasteryTab";
 import {
   MatchHistoryPanel,
+  type MatchHistoryHandle,
   type MatchSummary,
 } from "./MatchHistoryPanel";
 
@@ -65,6 +67,8 @@ export function ProfilePage({
   const [matchesLoading, setMatchesLoading] = useState(true);
   const [masteryVisited, setMasteryVisited] = useState(false);
   const [historyEpoch, setHistoryEpoch] = useState(0);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const historyRef = useRef<MatchHistoryHandle>(null);
   const [profileIdentity, setProfileIdentity] = useState<SummonerInfo | null>(
     summoner,
   );
@@ -78,6 +82,7 @@ export function ProfilePage({
     setSplashUrl(null);
     setMasteryVisited(false);
     setHistoryEpoch(0);
+    setHistoryBusy(false);
     setTab("history");
   }
 
@@ -91,6 +96,7 @@ export function ProfilePage({
     setMatchesLoading(false);
     const champ = pickMostPlayedChampion(next.map((m) => m.champion));
     setSplashUrl(champ ? championSplashUrl(champ) : null);
+    // Refresh Badges after history sync (or empty history).
     if (next.some((m) => Array.isArray(m.badges)) || next.length === 0) {
       setHistoryEpoch((n) => n + 1);
     }
@@ -212,26 +218,48 @@ export function ProfilePage({
         </div>
       </section>
 
-      <nav className="profile-tabs" aria-label="Profile sections">
-        {TABS.map((t) => (
+      <div className="profile-tabs-row">
+        <nav className="profile-tabs" aria-label="Profile sections">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={tab === t.id ? "active" : ""}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        {tab === "history" && (
           <button
-            key={t.id}
             type="button"
-            className={tab === t.id ? "active" : ""}
-            onClick={() => setTab(t.id)}
+            className="secondary profile-history-refresh"
+            onClick={() => historyRef.current?.refresh()}
+            disabled={historyBusy}
+            title="Fetch latest matches from Riot (skips 60m cache)"
           >
-            {t.label}
+            <RefreshCw
+              size={15}
+              strokeWidth={2}
+              aria-hidden
+              className={historyBusy ? "is-spinning" : undefined}
+            />
+            Refresh
           </button>
-        ))}
-      </nav>
+        )}
+      </div>
 
       <div className="profile-tab-body">
         <div className={tab === "history" ? undefined : "profile-tab-hidden"}>
           <MatchHistoryPanel
+            ref={historyRef}
             identity={profileIdentity}
             trustPuuid={trustPuuid}
             title=""
             hideLookupForm
+            hideRefreshButton
+            onBusyChange={setHistoryBusy}
             onMatchesLoaded={onMatchesLoaded}
             onIdentityResolved={onIdentityResolved}
             onSelectPlayer={onSelectPlayer}

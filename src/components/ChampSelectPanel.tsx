@@ -251,6 +251,31 @@ function fmtWrPct(winRate: number | null | undefined): string {
   return `${Math.round(winRate * 100)}%`;
 }
 
+function CounterColumnHeaders({ mirror = false }: { mirror?: boolean }) {
+  const wr = <span className="lane-counters-label is-wr">WR</span>;
+  const counters = (
+    <span className="lane-counters-label is-icons">Counters</span>
+  );
+  return (
+    <div
+      className={`lane-counters-headers${mirror ? " is-mirror" : ""}`}
+      aria-hidden
+    >
+      {mirror ? (
+        <>
+          {counters}
+          {wr}
+        </>
+      ) : (
+        <>
+          {wr}
+          {counters}
+        </>
+      )}
+    </div>
+  );
+}
+
 function CounterStrip({
   counters,
   empty,
@@ -295,7 +320,6 @@ function CounterStrip({
   );
   return (
     <div className={`lane-counters${mirror ? " is-mirror" : ""}`}>
-      <span className="lane-counters-label">Counters</span>
       <div className="lane-counters-row">
         {mirror ? (
           <>
@@ -1021,6 +1045,13 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
           </div>
 
           <div className="champ-select-lanes">
+            <div className="champ-select-lane is-headers" aria-hidden>
+              <span />
+              <CounterColumnHeaders />
+              <span />
+              <CounterColumnHeaders mirror />
+              <span />
+            </div>
             {lanes.map((lane) => {
               const allyKey =
                 lane.ally.champId > 0 && apiPatch

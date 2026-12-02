@@ -181,6 +181,22 @@ fn default_overlays() -> HashMap<String, OverlaySettings> {
     overlays
 }
 
+/// Persisted player identity for offline Profile / match history (no LCU puuid).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkedSummoner {
+    #[serde(default)]
+    pub game_name: String,
+    #[serde(default)]
+    pub tag_line: String,
+    #[serde(default)]
+    pub display_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_icon_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summoner_level: Option<i64>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -200,6 +216,9 @@ pub struct AppSettings {
     /// Auto-apply top recommended summoner pair on hover/pick change.
     #[serde(default)]
     pub auto_import_summoners: bool,
+    /// Last LCU-linked Riot ID so Profile works with League closed.
+    #[serde(default)]
+    pub linked_summoner: Option<LinkedSummoner>,
 }
 
 impl Default for AppSettings {
@@ -214,6 +233,7 @@ impl Default for AppSettings {
             urban_api_key: String::new(),
             auto_import_runes: false,
             auto_import_summoners: false,
+            linked_summoner: None,
         }
     }
 }

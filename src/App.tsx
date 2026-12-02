@@ -21,6 +21,9 @@ import { setRolePriors } from "./lib/rolePriors";
 import { api } from "./lib/tauri";
 import {
   defaultLiveHudOverlay,
+  linkedSummonerKey,
+  linkedSummonerSnapshot,
+  mergeSummoner,
   normalizeLiveHudOverlay,
   type AppSettings,
   type NavId,
@@ -48,6 +51,7 @@ const defaultSettings: AppSettings = {
   urbanApiKey: "",
   autoImportRunes: false,
   autoImportSummoners: false,
+  linkedSummoner: null,
 };
 
 function useOverlayParam() {
@@ -77,11 +81,32 @@ function MainApp() {
     status: "idle",
   });
   const session = useLcuSession();
+  /** Live LCU identity preferred; fall back to last linked Riot ID when offline. */
+  const ownSummoner =
+    mergeSummoner(settings.linkedSummoner, session.summoner) ??
+    settings.linkedSummoner;
 
   // Launch-only update check - no intervals, no later polls.
   useEffect(() => {
     void checkForUpdateOnLaunch(setUpdatePhase);
   }, []);
+
+  // Persist core identity after first successful LCU connect (Riot ID + icon/level).
+  useEffect(() => {
+    const snap = linkedSummonerSnapshot(session.summoner);
+    if (!snap) return;
+    setSettings((prev) => {
+      if (linkedSummonerKey(snap) === linkedSummonerKey(prev.linkedSummoner)) {
+        return prev;
+      }
+      const next: AppSettings = {
+        ...prev,
+        linkedSummoner: mergeSummoner(prev.linkedSummoner, snap),
+      };
+      void api.saveSettings(next).catch(() => undefined);
+      return next;
+    });
+  }, [session.summoner]);
 
   function openOwnProfile() {
     setViewedSummoner(null);
@@ -137,6 +162,7 @@ function MainApp() {
           urbanApiKey: s.urbanApiKey ?? "",
           autoImportRunes: Boolean(s.autoImportRunes),
           autoImportSummoners: Boolean(s.autoImportSummoners),
+          linkedSummoner: s.linkedSummoner ?? null,
         }),
       )
       .catch(() => undefined);
@@ -243,7 +269,7 @@ function MainApp() {
           phase={session.phase}
           inGame={session.inGame}
           lobbyMemberCount={session.lobbyMemberCount}
-          summoner={session.summoner}
+          summoner={ownSummoner}
           onOpenProfile={openOwnProfile}
         />
         <main className="content">
@@ -252,8 +278,8 @@ function MainApp() {
           )}
           {nav === "profile" && (
             <ProfilePage
-              summoner={viewedSummoner ?? session.summoner}
-              // Match-V5 puuid is Riot API-safe; LCU session puuid is not.
+              summoner={viewedSummoner ?? ownSummoner}
+              // Match-V5 / search puuid is Riot API-safe; LCU / linked own profile is not.
               trustPuuid={Boolean(viewedSummoner?.puuid)}
               onSelectPlayer={openPlayerProfile}
             />

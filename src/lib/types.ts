@@ -209,6 +209,11 @@ export type AppSettings = {
   autoImportRunes: boolean;
   /** Auto-apply top recommended summoner pair in champ select. */
   autoImportSummoners: boolean;
+  /**
+   * Last known signed-in player from LCU (Riot ID + icon/level).
+   * Used so Profile / history work when League is closed. No LCU puuid.
+   */
+  linkedSummoner: SummonerInfo | null;
 };
 
 export type NavId = "session" | "settings" | "profile";
@@ -287,6 +292,37 @@ export function hasSummonerIdentity(s: SummonerInfo | null | undefined): boolean
       s.displayName?.trim() ||
       summonerRiotId(s),
   );
+}
+
+/**
+ * Snapshot safe to persist for offline Profile / match history.
+ * Prefer Riot ID (name#tag); omit LCU puuid (not Match-V5 / Account-V1 safe).
+ */
+export function linkedSummonerSnapshot(
+  summoner: SummonerInfo | null | undefined,
+): SummonerInfo | null {
+  const id = summonerRiotId(summoner);
+  if (!id) return null;
+  const out: SummonerInfo = {
+    gameName: id.gameName,
+    tagLine: id.tagLine,
+    displayName: `${id.gameName}#${id.tagLine}`,
+  };
+  if (summoner?.profileIconId != null && summoner.profileIconId > 0) {
+    out.profileIconId = summoner.profileIconId;
+  }
+  if (summoner?.summonerLevel != null && summoner.summonerLevel > 0) {
+    out.summonerLevel = summoner.summonerLevel;
+  }
+  return out;
+}
+
+export function linkedSummonerKey(
+  s: SummonerInfo | null | undefined,
+): string {
+  const id = summonerRiotId(s);
+  if (!id) return "";
+  return `${id.gameName}#${id.tagLine}|${s?.profileIconId ?? ""}|${s?.summonerLevel ?? ""}`;
 }
 
 /** Merge LCU summoner updates so partial/empty payloads cannot wipe identity. */

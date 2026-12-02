@@ -970,7 +970,7 @@ export function LiveGamePanel({ settings, patch }: Props) {
               <h3>My team</h3>
             </div>
             <TeamDamageBar championIds={allyChampIds} />
-          </div>
+      </div>
         </div>
         <div className="champ-select-timer">
           {formatTime(data.gameData?.gameTime)}
@@ -979,9 +979,9 @@ export function LiveGamePanel({ settings, patch }: Props) {
           <div className="champ-select-topbar-col is-enemy">
             <div className="champ-select-topbar-heading is-enemy">
               <h3 className="is-enemy">Enemy team</h3>
-            </div>
+        </div>
             <TeamDamageBar championIds={enemyChampIds} mirror />
-          </div>
+        </div>
         </div>
       </div>
 

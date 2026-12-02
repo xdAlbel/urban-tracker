@@ -35,6 +35,14 @@ export type BadgeMatchContext = {
   earlyDeathsBefore10?: number;
   /** From timeline: max (enemyGold - allyGold) during the game. */
   maxGoldDeficit?: number;
+  /**
+   * Estimated seconds this player spent under enemy CC.
+   * Match-V5 has no direct "CC received"; we attribute enemy timeCCingOthers
+   * by this player's share of team damage taken.
+   */
+  estimatedCcReceived: number;
+  /** Challenges: fights survived after being immobilized 3+ times. */
+  survivedThreeImmobilizesInFight: number;
 };
 
 export function minutesPlayed(gameDuration: number): number {
@@ -85,6 +93,14 @@ export function evaluateMatchBadges(ctx: BadgeMatchContext): string[] {
     ctx.totalTimeSpentDead / ctx.gameDuration >= 0.25
   ) {
     keys.push("gray_screen");
+  }
+  // All roles — player was under a lot of CC (not their own CC score).
+  if (
+    ctx.gameDuration > 25 * 60 &&
+    (ctx.estimatedCcReceived >= 50 ||
+      ctx.survivedThreeImmobilizesInFight >= 5)
+  ) {
+    keys.push("not_going_anywhere");
   }
   if (
     ctx.teamPosition !== "UTILITY" &&
@@ -208,6 +224,7 @@ export function buildBadgeContextFromMatch(
   ).toUpperCase();
 
   const allies = participants.filter((p) => Number(p.teamId ?? 0) === myTeam);
+  const enemies = participants.filter((p) => Number(p.teamId ?? 0) !== myTeam);
   const support = allies.find((p) => {
     const pos = String(p.teamPosition ?? p.individualPosition ?? "").toUpperCase();
     return pos === "UTILITY";
@@ -216,6 +233,19 @@ export function buildBadgeContextFromMatch(
     support && String(support.puuid ?? "") !== String(me.puuid ?? "")
       ? Number(support.totalDamageDealtToChampions ?? 0)
       : 0;
+
+  const enemyCcDealt = enemies.reduce(
+    (sum, p) => sum + Number(p.timeCCingOthers ?? 0),
+    0,
+  );
+  const damageTakenShare = Number(
+    challenges.damageTakenOnTeamPercentage ?? 0,
+  );
+  // Attribute enemy CC by how much of the team's damage this player soaked.
+  const estimatedCcReceived = enemyCcDealt * Math.max(0, damageTakenShare);
+  const survivedThreeImmobilizesInFight = Number(
+    challenges.survivedThreeImmobilizesInFight ?? 0,
+  );
 
   const allGpm = participants.map((p) => {
     const ch = (p.challenges as Record<string, unknown> | undefined) ?? {};
@@ -275,5 +305,7 @@ export function buildBadgeContextFromMatch(
     allySupportDamage,
     lowestGoldPerMinuteInLobby,
     lowestKillParticipationOnTeam,
+    estimatedCcReceived,
+    survivedThreeImmobilizesInFight,
   };
 }

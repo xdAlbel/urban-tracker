@@ -97,28 +97,23 @@ export function BadgesTab({ identity, refreshKey = 0 }: Props) {
     String(refreshKey);
 
   useEffect(() => {
-    // Wait for history badge sync (refreshKey >= 1) so we don't load then reload.
-    if (refreshKey < 1) {
-      setCatalog([]);
-      setRanks([]);
-      setAwards([]);
-      setHasAccount(false);
-      setError(null);
-      setBusy(false);
-      return;
-    }
-
     let cancelled = false;
 
     async function load() {
+      if (!riotId && !identity?.puuid?.trim()) {
+        setCatalog([]);
+        setRanks([]);
+        setAwards([]);
+        setHasAccount(false);
+        setError(null);
+        setBusy(false);
+        return;
+      }
+
       setBusy(true);
       setError(null);
 
       try {
-        if (!riotId && !identity?.puuid?.trim()) {
-          throw new Error("Connect to League or set a Riot ID.");
-        }
-
         const settings: AppSettings = await api.getSettings();
         const baseUrl = (settings.urbanApiBaseUrl || "").trim();
         if (!baseUrl) {
@@ -132,6 +127,7 @@ export function BadgesTab({ identity, refreshKey = 0 }: Props) {
           list = [];
         }
 
+        // Urban only — works with linked Riot ID while League is closed.
         const data = await loadUrbanAccount(baseUrl, identity);
         if (!cancelled) {
           if (data) {
@@ -167,7 +163,7 @@ export function BadgesTab({ identity, refreshKey = 0 }: Props) {
       }
     }
 
-    load();
+    void load();
     return () => {
       cancelled = true;
     };

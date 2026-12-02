@@ -569,6 +569,7 @@ export async function urbanRiotMatchIds(
   puuid: string,
   count = 20,
   force = false,
+  start = 0,
 ): Promise<string[]> {
   const ctx = requireUrbanRiot(opts);
   const data = await urbanRiotGet(
@@ -577,6 +578,7 @@ export async function urbanRiotMatchIds(
     {
       routing: ctx.routing,
       count,
+      start: start > 0 ? start : undefined,
       force: force ? "true" : undefined,
     },
   );
