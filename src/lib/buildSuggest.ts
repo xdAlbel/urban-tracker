@@ -684,6 +684,9 @@ function allRecommendedItemIds(
   for (const s of recs.corePaths ?? []) {
     for (const id of parseItemIds(s.key)) push(id);
   }
+  for (const s of recs.fullPaths ?? []) {
+    for (const id of parseItemIds(s.key)) push(id);
+  }
   for (const s of recs.situational ?? []) {
     const parsed = parseSituational(s);
     if (parsed) push(parsed.itemId);

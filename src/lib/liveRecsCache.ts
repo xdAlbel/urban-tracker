@@ -15,8 +15,9 @@ export function liveRecsCacheKey(
   role: string,
   patch: string,
   baseUrl: string,
+  archetype = "",
 ): string {
-  return `${championId}|${role}|${patch}|${baseUrl}`;
+  return `${championId}|${role}|${patch}|${baseUrl}|${archetype}`;
 }
 
 export function getLiveRecsCache(): LiveRecsCacheEntry {

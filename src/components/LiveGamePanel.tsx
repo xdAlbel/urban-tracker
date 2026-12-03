@@ -49,6 +49,10 @@ import {
   type UrbanChampionRecommendations,
 } from "../lib/urbanApi";
 import { GameTooltip } from "./GameTooltip";
+import {
+  ArchetypeTabs,
+  shouldShowArchetypeTabs,
+} from "./ArchetypeTabs";
 import { TeamDamageBar } from "./ChampSelectPanel";
 import {
   emptyPlayer,
@@ -665,6 +669,7 @@ export function LiveGamePanel({ settings, patch }: Props) {
   const [data, setData] = useState<LiveData | null>(null);
   const [inGame, setInGame] = useState(false);
   const [recs, setRecs] = useState<UrbanChampionRecommendations | null>(null);
+  const [archetype, setArchetype] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [priorsVersion, setPriorsVersion] = useState(getRolePriorsVersion);
   const fetchGen = useRef(0);
@@ -744,6 +749,14 @@ export function LiveGamePanel({ settings, patch }: Props) {
   const apiRole = useMemo(() => liveApiRole(me), [me]);
   const apiPatch =
     patchMajorMinor(patch) ?? patchMajorMinor(getDdragonVersion());
+  const lastLiveChampRef = useRef<number>(0);
+  useEffect(() => {
+    const id = championId ?? 0;
+    if (id !== lastLiveChampRef.current) {
+      lastLiveChampRef.current = id;
+      setArchetype(null);
+    }
+  }, [championId]);
 
   const lanes = useMemo((): LiveLane[] => {
     const players = data?.allPlayers ?? [];
@@ -876,6 +889,7 @@ export function LiveGamePanel({ settings, patch }: Props) {
   useEffect(() => {
     if (!championId || championId <= 0 || !apiRole || !apiPatch) {
       setRecs(null);
+      setArchetype(null);
       setLoadError(null);
       clearLiveRecsCache();
       return;
@@ -887,7 +901,13 @@ export function LiveGamePanel({ settings, patch }: Props) {
       return;
     }
 
-    const cacheKey = liveRecsCacheKey(championId, apiRole, apiPatch, baseUrl);
+    const cacheKey = liveRecsCacheKey(
+      championId,
+      apiRole,
+      apiPatch,
+      baseUrl,
+      archetype ?? "",
+    );
     const gen = ++fetchGen.current;
     const handle = window.setTimeout(() => {
       urbanChampionRecommendations(baseUrl, {
@@ -896,6 +916,7 @@ export function LiveGamePanel({ settings, patch }: Props) {
         role: apiRole,
         tier: "EMERALD_PLUS",
         limit: 3,
+        ...(archetype ? { archetype } : {}),
       })
         .then((payload) => {
           if (fetchGen.current !== gen) return;
@@ -912,7 +933,7 @@ export function LiveGamePanel({ settings, patch }: Props) {
     }, 180);
 
     return () => window.clearTimeout(handle);
-  }, [championId, apiRole, apiPatch, settings.urbanApiBaseUrl]);
+  }, [championId, apiRole, apiPatch, settings.urbanApiBaseUrl, archetype]);
 
   const buildBag = useMemo(() => {
     if (!me) return [];
@@ -964,24 +985,20 @@ export function LiveGamePanel({ settings, patch }: Props) {
   return (
     <div className="champ-select live-game">
       <div className="champ-select-topbar">
-        <div className="champ-select-topbar-side">
-          <div className="champ-select-topbar-col">
-            <div className="champ-select-topbar-heading">
-              <h3>My team</h3>
-            </div>
-            <TeamDamageBar championIds={allyChampIds} />
-      </div>
+        <div className="champ-select-topbar-heading">
+          <h3>My team</h3>
         </div>
         <div className="champ-select-timer">
           {formatTime(data.gameData?.gameTime)}
         </div>
-        <div className="champ-select-topbar-side is-enemy">
-          <div className="champ-select-topbar-col is-enemy">
-            <div className="champ-select-topbar-heading is-enemy">
-              <h3 className="is-enemy">Enemy team</h3>
+        <div className="champ-select-topbar-heading is-enemy">
+          <h3 className="is-enemy">Enemy team</h3>
         </div>
-            <TeamDamageBar championIds={enemyChampIds} mirror />
+        <div className="champ-select-topbar-damage">
+          <TeamDamageBar championIds={allyChampIds} />
         </div>
+        <div className="champ-select-topbar-damage is-enemy">
+          <TeamDamageBar championIds={enemyChampIds} mirror />
         </div>
       </div>
 
@@ -1010,25 +1027,43 @@ export function LiveGamePanel({ settings, patch }: Props) {
         ) : !recs ? (
           <p className="muted">Loading recommendations…</p>
         ) : (
-          <div className="build-suggest-stack">
-            <div className="build-suggest-col">
-              {buildSteps.length === 0 ? (
-                <p className="muted">No build data yet.</p>
-              ) : (
-                <BuildStepsView steps={buildSteps} />
-              )}
-            </div>
-            <div className="build-suggest-col is-skill-order">
-              {!skillPath ||
-              (skillPath.slots.length === 0 && !skillPath.priority) ? (
-                <p className="muted">No skill order data yet.</p>
-              ) : (
-                <SkillOrderView
-                  path={skillPath}
-                  championId={championId}
-                  level={Number(data.activePlayer?.level) || 0}
+          <div
+            className={`loadout-groups${
+              shouldShowArchetypeTabs(recs.archetypes) ? " has-build" : ""
+            }`}
+          >
+            {shouldShowArchetypeTabs(recs.archetypes) ? (
+              <div className="loadout-group is-build">
+                <p className="loadout-group-label">Build</p>
+                <ArchetypeTabs
+                  archetypes={recs.archetypes!}
+                  activeKey={recs.archetype}
+                  onSelect={setArchetype}
                 />
-              )}
+              </div>
+            ) : null}
+            <div className="loadout-stack">
+              <div className="loadout-group is-items">
+                <p className="loadout-group-label">Items</p>
+                {buildSteps.length === 0 ? (
+                  <p className="muted">No build data yet.</p>
+                ) : (
+                  <BuildStepsView steps={buildSteps} />
+                )}
+              </div>
+              <div className="loadout-group is-skills">
+                <p className="loadout-group-label">Skills</p>
+                {!skillPath ||
+                (skillPath.slots.length === 0 && !skillPath.priority) ? (
+                  <p className="muted">No skill order data yet.</p>
+                ) : (
+                  <SkillOrderView
+                    path={skillPath}
+                    championId={championId}
+                    level={Number(data.activePlayer?.level) || 0}
+                  />
+                )}
+              </div>
             </div>
           </div>
         )}

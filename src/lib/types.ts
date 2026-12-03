@@ -209,6 +209,8 @@ export type AppSettings = {
   autoImportRunes: boolean;
   /** Auto-apply top recommended summoner pair in champ select. */
   autoImportSummoners: boolean;
+  /** Preferred Flash keybind slot (D = spell1, F = spell2). */
+  preferredFlashSlot: "D" | "F";
   /**
    * Last known signed-in player from LCU (Riot ID + icon/level).
    * Used so Profile / history work when League is closed. No LCU puuid.
@@ -216,7 +218,7 @@ export type AppSettings = {
   linkedSummoner: SummonerInfo | null;
 };
 
-export type NavId = "session" | "settings" | "profile";
+export type NavId = "session" | "settings" | "profile" | "champion";
 
 export type SummonerInfo = {
   displayName?: string;

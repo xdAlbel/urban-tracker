@@ -35,6 +35,11 @@ import {
 import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
 import {
+  dedupeSummonerStats,
+  orderSpellsForFlashSlot,
+  type FlashSlot,
+} from "../lib/summonerSpells";
+import {
   urbanChampionCounters,
   urbanChampionMatchup,
   urbanChampionRecommendations,
@@ -47,6 +52,10 @@ import {
 } from "../lib/urbanApi";
 import { GameTooltip } from "./GameTooltip";
 import { patchMajorMinor } from "../lib/patch";
+import {
+  ArchetypeTabs,
+  shouldShowArchetypeTabs,
+} from "./ArchetypeTabs";
 import {
   emptyPlayer,
   LANE_ORDER,
@@ -72,23 +81,6 @@ function RuneIcon({ perkId, size = 22 }: { perkId: number; size?: number }) {
   const img = <img src={src} alt={tip?.title || ""} width={size} height={size} />;
   if (!tip) return img;
   return <GameTooltip content={tip}>{img}</GameTooltip>;
-}
-
-function orderSpellsForApply(
-  spells: number[],
-  currentSpell1: number,
-  currentSpell2: number,
-): [number, number] {
-  const [a, b] = spells;
-  if (spells.includes(4)) {
-    if (currentSpell1 === 4) {
-      return [4, spells.find((s) => s !== 4) ?? b];
-    }
-    if (currentSpell2 === 4) {
-      return [spells.find((s) => s !== 4) ?? a, 4];
-    }
-  }
-  return [a, b];
 }
 
 function runePagePayload(stat: UrbanRankedStat, championName: string) {
@@ -151,6 +143,8 @@ function parseTeam(
   });
 }
 
+const BAN_SLOT_COUNT = 5;
+
 function BanIcons({
   bans,
   mirror = false,
@@ -158,36 +152,47 @@ function BanIcons({
   bans: BanEntry[];
   mirror?: boolean;
 }) {
+  const slots: Array<BanEntry | null> = Array.from(
+    { length: BAN_SLOT_COUNT },
+    (_, i) => bans[i] ?? null,
+  );
   return (
     <div className={`champ-select-ban-icons${mirror ? " is-mirror" : ""}`}>
-      {bans.length === 0 ? (
-        <span className="muted champ-select-ban-empty">-</span>
-      ) : (
-        bans.map((ban) => {
-          const src = championIconUrl(ban.championId);
-          const name =
-            championNameFromId(ban.championId) ?? String(ban.championId);
-          return src ? (
-            <GameTooltip
-              key={`${ban.championId}-${ban.isHover ? "h" : "l"}`}
-              content={{ title: name }}
-            >
-              <img
-                className={ban.isHover ? "is-hover" : undefined}
-                src={src}
-                alt={name}
-                width={36}
-                height={36}
-              />
-            </GameTooltip>
-          ) : (
+      {slots.map((ban, i) => {
+        if (!ban || ban.championId <= 0) {
+          return (
             <span
-              key={`${ban.championId}-${ban.isHover ? "h" : "l"}`}
-              className={`item-empty${ban.isHover ? " is-hover" : ""}`}
+              key={`empty-${i}`}
+              className="champ-select-ban-slot is-empty"
+              aria-hidden
             />
           );
-        })
-      )}
+        }
+        const src = championIconUrl(ban.championId);
+        const name =
+          championNameFromId(ban.championId) ?? String(ban.championId);
+        return src ? (
+          <GameTooltip
+            key={`${ban.championId}-${ban.isHover ? "h" : "l"}-${i}`}
+            content={{ title: name }}
+          >
+            <img
+              className={`champ-select-ban-slot${ban.isHover ? " is-hover" : ""}`}
+              src={src}
+              alt={name}
+              width={36}
+              height={36}
+            />
+          </GameTooltip>
+        ) : (
+          <span
+            key={`${ban.championId}-${ban.isHover ? "h" : "l"}-${i}`}
+            className={`champ-select-ban-slot is-empty${
+              ban.isHover ? " is-hover" : ""
+            }`}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -506,17 +511,16 @@ function RuneSuggestionRow({
 }
 
 function SpellSuggestionRow({
-  stat,
+  spells,
   busy,
   recommended,
   onImport,
 }: {
-  stat: UrbanRankedStat;
+  spells: number[];
   busy: boolean;
   recommended?: boolean;
   onImport: () => void;
 }) {
-  const spells = stat.meta?.spells ?? [];
   return (
     <div className="build-suggest-item">
       <span className={`build-suggest-rec${recommended ? "" : " is-spacer"}`}>
@@ -529,8 +533,8 @@ function SpellSuggestionRow({
         onClick={onImport}
       >
         <div className="build-suggest-spells">
-          {spells.slice(0, 2).map((id) => (
-            <SpellIcon key={id} spellId={id} size={32} />
+          {spells.slice(0, 2).map((id, i) => (
+            <SpellIcon key={`${id}-${i}`} spellId={id} size={32} />
           ))}
         </div>
       </button>
@@ -767,6 +771,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
   const apiPatch = patchMajorMinor(patch) ?? patchMajorMinor(getDdragonVersion());
 
   const [recs, setRecs] = useState<UrbanChampionRecommendations | null>(null);
+  const [archetype, setArchetype] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -774,10 +779,20 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
   const lastAutoRune = useRef<string>("");
   const lastAutoSpell = useRef<string>("");
   const fetchGen = useRef(0);
+  const lastChampRef = useRef<number>(0);
+
+  useEffect(() => {
+    const id = local?.championId ?? 0;
+    if (id !== lastChampRef.current) {
+      lastChampRef.current = id;
+      setArchetype(null);
+    }
+  }, [local?.championId]);
 
   useEffect(() => {
     if (!local || local.championId <= 0 || !local.apiRole || !apiPatch) {
       setRecs(null);
+      setArchetype(null);
       setLoadError(null);
       return;
     }
@@ -796,6 +811,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
         role: local.apiRole,
         tier: "EMERALD_PLUS",
         limit: 3,
+        ...(archetype ? { archetype } : {}),
       })
         .then((data) => {
           if (fetchGen.current !== gen) return;
@@ -815,6 +831,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
     local?.apiRole,
     apiPatch,
     settings.urbanApiBaseUrl,
+    archetype,
   ]);
 
   useEffect(() => {
@@ -955,14 +972,18 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
     }
   }
 
+  const flashSlot: FlashSlot =
+    settings.preferredFlashSlot === "D" ? "D" : "F";
+
+  const summonerStats = useMemo(
+    () => (recs ? dedupeSummonerStats(recs.summoners) : []),
+    [recs],
+  );
+
   async function importSpells(stat: UrbanRankedStat) {
-    const spells = stat.meta?.spells ?? [];
-    if (spells.length < 2) return;
-    const [s1, s2] = orderSpellsForApply(
-      spells,
-      local?.spell1Id ?? 0,
-      local?.spell2Id ?? 0,
-    );
+    const raw = stat.meta?.spells ?? [];
+    if (raw.length < 2) return;
+    const [s1, s2] = orderSpellsForFlashSlot(raw, flashSlot);
     setBusyKey(`spell:${stat.key}`);
     setStatusMsg(null);
     try {
@@ -988,9 +1009,9 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
       }
     }
 
-    const topSpell = mostUsedStat(recs.summoners);
+    const topSpell = mostUsedStat(summonerStats);
     if (settings.autoImportSummoners && topSpell) {
-      const autoKey = `${local.championId}:${topSpell.key}`;
+      const autoKey = `${local.championId}:${topSpell.key}:${flashSlot}`;
       if (lastAutoSpell.current !== autoKey) {
         lastAutoSpell.current = autoKey;
         void importSpells(topSpell);
@@ -999,13 +1020,16 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-run on new recs / settings / champ
   }, [
     recs,
+    summonerStats,
     local?.championId,
     settings.autoImportRunes,
     settings.autoImportSummoners,
+    flashSlot,
   ]);
 
   const recRuneKey = recs ? mostUsedStat(recs.runes)?.key : undefined;
-  const recSpellKey = recs ? mostUsedStat(recs.summoners)?.key : undefined;
+  const recSpellKey = mostUsedStat(summonerStats)?.key;
+  const showBuildTabs = shouldShowArchetypeTabs(recs?.archetypes);
 
   const allyChampIds = useMemo(
     () => lanes.map((l) => l.ally.champId).filter((id) => id > 0),
@@ -1023,24 +1047,20 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
       ) : (
         <>
           <div className="champ-select-topbar">
-            <div className="champ-select-topbar-side">
-              <div className="champ-select-topbar-col">
-                <div className="champ-select-topbar-heading">
-                  <h3>My team</h3>
-                  <BanIcons bans={bans.ally} />
-                </div>
-                <TeamDamageBar championIds={allyChampIds} />
-              </div>
+            <div className="champ-select-topbar-heading">
+              <h3>My team</h3>
+              <BanIcons bans={bans.ally} />
             </div>
             <ChampSelectTimer session={session} />
-            <div className="champ-select-topbar-side is-enemy">
-              <div className="champ-select-topbar-col is-enemy">
-                <div className="champ-select-topbar-heading is-enemy">
-                  <BanIcons bans={bans.enemy} mirror />
-                  <h3 className="is-enemy">Enemy team</h3>
-                </div>
-                <TeamDamageBar championIds={enemyChampIds} mirror />
-              </div>
+            <div className="champ-select-topbar-heading is-enemy">
+              <BanIcons bans={bans.enemy} mirror />
+              <h3 className="is-enemy">Enemy team</h3>
+            </div>
+            <div className="champ-select-topbar-damage">
+              <TeamDamageBar championIds={allyChampIds} />
+            </div>
+            <div className="champ-select-topbar-damage is-enemy">
+              <TeamDamageBar championIds={enemyChampIds} mirror />
             </div>
           </div>
 
@@ -1136,8 +1156,21 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
         ) : !recs ? (
           <p className="muted">Loading recommendations…</p>
         ) : (
-          <div className="build-suggest-row">
-            <div className="build-suggest-col">
+          <div
+            className={`loadout-groups${showBuildTabs ? " has-build" : ""}`}
+          >
+            {showBuildTabs ? (
+              <div className="loadout-group is-build">
+                <p className="loadout-group-label">Build</p>
+                <ArchetypeTabs
+                  archetypes={recs.archetypes!}
+                  activeKey={recs.archetype}
+                  onSelect={setArchetype}
+                />
+              </div>
+            ) : null}
+            <div className="loadout-group is-runes">
+              <p className="loadout-group-label">Runes</p>
               {recs.runes.length === 0 ? (
                 <p className="muted">No rune data yet.</p>
               ) : (
@@ -1154,20 +1187,27 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
                 </div>
               )}
             </div>
-            <div className="build-suggest-col">
-              {recs.summoners.length === 0 ? (
+            <div className="loadout-group is-spells">
+              <p className="loadout-group-label">Spells</p>
+              {summonerStats.length === 0 ? (
                 <p className="muted">No summoner data yet.</p>
               ) : (
                 <div className="build-suggest-chips">
-                  {recs.summoners.map((s) => (
-                    <SpellSuggestionRow
-                      key={s.key}
-                      stat={s}
-                      recommended={s.key === recSpellKey}
-                      busy={busyKey === `spell:${s.key}`}
-                      onImport={() => void importSpells(s)}
-                    />
-                  ))}
+                  {summonerStats.map((s) => {
+                    const ordered = orderSpellsForFlashSlot(
+                      s.meta?.spells ?? [],
+                      flashSlot,
+                    );
+                    return (
+                      <SpellSuggestionRow
+                        key={s.key}
+                        spells={ordered}
+                        recommended={s.key === recSpellKey}
+                        busy={busyKey === `spell:${s.key}`}
+                        onImport={() => void importSpells(s)}
+                      />
+                    );
+                  })}
                 </div>
               )}
             </div>

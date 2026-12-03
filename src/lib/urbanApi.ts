@@ -267,11 +267,21 @@ export type UrbanChampionRecommendations = {
   starters?: UrbanRankedStat[];
   boots?: UrbanRankedStat[];
   corePaths?: UrbanRankedStat[];
+  /** Joint 2–6 legendary sequences (API prefers these for primaryBuild). */
+  fullPaths?: UrbanRankedStat[];
   situational?: UrbanRankedStat[];
   skillPriorities?: UrbanRankedStat[];
   skillOrders?: UrbanRankedStat[];
   /** Prefer this over mixing top-of-each-slot independently. */
   primaryBuild?: UrbanPrimaryBuild | null;
+  archetype?: string;
+  archetypes?: Array<{
+    key: string;
+    label: string;
+    games: number;
+    wins: number;
+    winRate: number;
+  }>;
 };
 
 export type UrbanDamageSplit = {
@@ -361,6 +371,26 @@ export async function urbanChampionWinRates(
   return data.champions ?? [];
 }
 
+/** Singular winrate + per-role breakdown from champion_totals. */
+export async function urbanChampionWinRate(
+  baseUrl: string,
+  opts: {
+    championId: number;
+    patch: string;
+    tier?: string;
+  },
+): Promise<UrbanChampionWinRate> {
+  const params = new URLSearchParams({
+    patch: opts.patch,
+    tier: opts.tier ?? "EMERALD_PLUS",
+  });
+  const res = await fetch(
+    `${normalizeBase(baseUrl)}/champions/${encodeURIComponent(String(opts.championId))}/winrate?${params}`,
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as UrbanChampionWinRate;
+}
+
 export type UrbanCounterEntry = {
   enemyChampionId: number;
   games: number;
@@ -432,6 +462,7 @@ export async function urbanChampionRecommendations(
     role: string;
     tier?: string;
     limit?: number;
+    archetype?: string;
   },
 ): Promise<UrbanChampionRecommendations> {
   const params = new URLSearchParams({
@@ -440,6 +471,7 @@ export async function urbanChampionRecommendations(
     tier: opts.tier ?? "EMERALD_PLUS",
     limit: String(opts.limit ?? 3),
   });
+  if (opts.archetype) params.set("archetype", opts.archetype);
   const res = await fetch(
     `${normalizeBase(baseUrl)}/champions/${encodeURIComponent(String(opts.championId))}/recommendations?${params}`,
   );

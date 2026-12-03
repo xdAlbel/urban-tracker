@@ -273,6 +273,34 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
                 aria-label="Auto-import summoner spells"
               />
             </div>
+            <div className="settings-toggle-row">
+              <div className="settings-toggle-copy">
+                <span className="settings-field-label">Flash slot</span>
+                <span className="muted">
+                  Show and import Flash on D or F
+                </span>
+              </div>
+              <div className="settings-segment" role="group" aria-label="Flash slot">
+                <button
+                  type="button"
+                  className={`settings-segment-btn${
+                    draft.preferredFlashSlot === "D" ? " is-active" : ""
+                  }`}
+                  onClick={() => patchLive("preferredFlashSlot", "D")}
+                >
+                  D
+                </button>
+                <button
+                  type="button"
+                  className={`settings-segment-btn${
+                    (draft.preferredFlashSlot ?? "D") === "F" ? " is-active" : ""
+                  }`}
+                  onClick={() => patchLive("preferredFlashSlot", "F")}
+                >
+                  F
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 

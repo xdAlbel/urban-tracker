@@ -2,11 +2,17 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
 } from "react";
-import { profileIconUrl } from "../lib/ddragon";
+import {
+  championIconUrl,
+  profileIconUrl,
+  searchChampions,
+  type ChampionSearchHit,
+} from "../lib/ddragon";
 import { PLATFORM_REGIONS, routingForRegion } from "../lib/regions";
 import { api } from "../lib/tauri";
 import type { NavId, SummonerInfo } from "../lib/types";
@@ -18,6 +24,7 @@ import {
 type Props = {
   settingsRegion: string;
   onOpenPlayer: (player: SummonerInfo) => void;
+  onOpenChampion: (championId: number) => void;
   onNavigate: (nav: NavId) => void;
   /** Imperative focus from Ctrl/Cmd+K */
   focusRequest?: number;
@@ -34,6 +41,7 @@ type PlayerHit = {
 
 type ResultItem =
   | { kind: "player"; player: PlayerHit }
+  | { kind: "champion"; champ: ChampionSearchHit }
   | { kind: "nav"; nav: NavHit };
 
 const NAV_ITEMS: NavHit[] = [
@@ -61,6 +69,7 @@ function filterNav(query: string): NavHit[] {
 export function GlobalSearch({
   settingsRegion,
   onOpenPlayer,
+  onOpenChampion,
   onNavigate,
   focusRequest = 0,
 }: Props) {
@@ -89,14 +98,16 @@ export function GlobalSearch({
   }, [focusRequest]);
 
   const navHits = filterNav(query);
+  const champHits = useMemo(() => searchChampions(query, 8), [query]);
   const results: ResultItem[] = [
     ...(playerHit ? [{ kind: "player" as const, player: playerHit }] : []),
+    ...champHits.map((champ) => ({ kind: "champion" as const, champ })),
     ...navHits.map((nav) => ({ kind: "nav" as const, nav })),
   ];
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [playerHit, query, region]);
+  }, [playerHit, query, region, champHits.length]);
 
   const runLookup = useCallback(async (raw: string, platform: string) => {
     const parsed = parseRiotQuery(raw);
@@ -195,6 +206,8 @@ export function GlobalSearch({
         profileIconId: p.profileIconId,
         summonerLevel: p.summonerLevel,
       });
+    } else if (item.kind === "champion") {
+      onOpenChampion(item.champ.championId);
     } else {
       onNavigate(item.nav.id);
     }
@@ -267,7 +280,7 @@ export function GlobalSearch({
             ref={inputRef}
             className="global-search-input"
             type="search"
-            placeholder="Search Name#Tag or jump to… (Ctrl+K)"
+            placeholder="Search champion, Name#Tag, or jump… (Ctrl+K)"
             value={query}
             aria-autocomplete="list"
             aria-controls={listId}
@@ -290,7 +303,7 @@ export function GlobalSearch({
             )}
             {results.length === 0 && !busy && !parseRiotQuery(query) && (
               <p className="global-search-status muted">
-                Type Name#Tag to find a player, or filter pages.
+                Type a champion name, Name#Tag, or filter pages.
               </p>
             )}
             <ul className="global-search-results">
@@ -332,6 +345,42 @@ export function GlobalSearch({
                             {p.summonerLevel
                               ? ` · Lv ${p.summonerLevel}`
                               : ""}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                }
+                if (item.kind === "champion") {
+                  const c = item.champ;
+                  const icon = championIconUrl(c.championId);
+                  return (
+                    <li key={`champ-${c.championId}`}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        className={`global-search-result${active ? " is-active" : ""}`}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onClick={() => activate(item)}
+                      >
+                        {icon ? (
+                          <img
+                            className="global-search-avatar"
+                            src={icon}
+                            alt=""
+                            width={28}
+                            height={28}
+                          />
+                        ) : (
+                          <span className="global-search-avatar placeholder" />
+                        )}
+                        <span className="global-search-result-main">
+                          <span className="global-search-result-title">
+                            {c.name}
+                          </span>
+                          <span className="muted global-search-result-meta">
+                            Champion
                           </span>
                         </span>
                       </button>

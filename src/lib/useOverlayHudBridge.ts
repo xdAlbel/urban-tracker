@@ -192,8 +192,15 @@ export function useOverlayHudBridge(
       const baseUrl = (settings.urbanApiBaseUrl || "").trim();
       if (!championId || !apiRole || !apiPatch || !baseUrl) return;
 
-      const key = liveRecsCacheKey(championId, apiRole, apiPatch, baseUrl);
       const cached = getLiveRecsCache();
+      const arch = cached.recs?.archetype ?? "";
+      const key = liveRecsCacheKey(
+        championId,
+        apiRole,
+        apiPatch,
+        baseUrl,
+        arch,
+      );
       if (cached.key === key && cached.recs) {
         recsRef.current = cached.recs;
         recKeyRef.current = key;
@@ -208,6 +215,7 @@ export function useOverlayHudBridge(
         role: apiRole,
         tier: "EMERALD_PLUS",
         limit: 3,
+        ...(arch ? { archetype: arch } : {}),
       })
         .then((payload) => {
           if (fetchGen.current !== gen) return;
@@ -306,8 +314,8 @@ export function useOverlayHudBridge(
         patchMajorMinor(patch) ?? patchMajorMinor(getDdragonVersion());
       const baseUrl = (settings.urbanApiBaseUrl || "").trim();
       if (!championId || !apiRole || !apiPatch || !baseUrl) return;
-      const want = liveRecsCacheKey(championId, apiRole, apiPatch, baseUrl);
-      if (entry.key !== want) return;
+      const prefix = `${championId}|${apiRole}|${apiPatch}|${baseUrl}`;
+      if (!entry.key.startsWith(prefix)) return;
       recsRef.current = entry.recs;
       recKeyRef.current = entry.key;
       recompute();

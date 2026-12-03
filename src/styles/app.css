@@ -769,7 +769,8 @@ label {
 }
 
 .match-row-champ.empty {
-  background: var(--bg-soft);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--bg-soft) 55%, transparent);
 }
 
 @keyframes champ-picking-pulse {
@@ -2045,6 +2046,44 @@ button.linkish:hover {
   font-size: var(--text-sm);
 }
 
+.settings-segment {
+  display: inline-flex;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.settings-segment-btn {
+  appearance: none;
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border: none;
+  border-radius: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.settings-segment-btn:last-child {
+  border-right: none;
+}
+
+.settings-segment-btn:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.settings-segment-btn.is-active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
 .settings-inline-field {
   display: flex;
   align-items: center;
@@ -2362,58 +2401,65 @@ button.linkish:hover {
 .champ-select-topbar {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    "allyHead timer enemyHead"
+    "allyDmg . enemyDmg";
   align-items: center;
-  gap: 0.65rem 1rem;
-  min-height: 40px;
+  column-gap: 1rem;
+  row-gap: 1.25rem;
   margin-bottom: 0.85rem;
 }
 
-.champ-select-topbar-side {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.champ-select-topbar-side.is-enemy {
-  justify-content: flex-end;
-}
-
-.champ-select-topbar-col {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  min-width: 0;
-}
-
-.champ-select-topbar-col .team-damage-bar {
-  margin-top: 0.45rem;
-}
-
-.champ-select-topbar-col.is-enemy {
-  align-items: flex-end;
-}
-
 .champ-select-topbar-heading {
+  grid-area: allyHead;
   display: flex;
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
+  min-height: 36px;
 }
 
 .champ-select-topbar-heading.is-enemy {
+  grid-area: enemyHead;
   justify-content: flex-end;
 }
 
-.champ-select-topbar-side h3 {
+.champ-select-timer {
+  grid-area: timer;
+  justify-self: center;
+  align-self: center;
+  min-width: 4.5rem;
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.champ-select-topbar-damage {
+  grid-area: allyDmg;
+  min-width: 0;
+}
+
+.champ-select-topbar-damage.is-enemy {
+  grid-area: enemyDmg;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.champ-select-topbar-heading h3 {
   margin: 0;
   font-size: 1.45rem;
   font-weight: 700;
   color: var(--accent);
   white-space: nowrap;
+  line-height: 1;
 }
 
-.champ-select-topbar-side h3.is-enemy {
+.champ-select-topbar-heading h3.is-enemy {
   color: var(--ring-red);
 }
 
@@ -2488,39 +2534,39 @@ button.linkish:hover {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  flex-wrap: wrap;
-  min-width: 0;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  height: 36px;
+  min-height: 36px;
 }
 
 .champ-select-ban-icons.is-mirror {
   justify-content: flex-start;
 }
 
-.champ-select-ban-icons img {
+.champ-select-ban-slot {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
   border-radius: 4px;
-  background: #000;
   display: block;
-  filter: grayscale(1);
-  opacity: 0.55;
+  box-sizing: border-box;
 }
 
-.champ-select-ban-icons img.is-hover {
+.champ-select-ban-icons img.champ-select-ban-slot {
+  background: #000;
+  filter: grayscale(1);
+  opacity: 0.55;
+  object-fit: cover;
+}
+
+.champ-select-ban-icons img.champ-select-ban-slot.is-hover {
   opacity: 0.4;
 }
 
-.champ-select-ban-empty {
-  font-size: var(--text-sm);
-}
-
-.champ-select-timer {
-  justify-self: center;
-  min-width: 4.5rem;
-  text-align: center;
-  font-size: 1.45rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
+.champ-select-ban-slot.is-empty {
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--bg-soft) 55%, transparent);
 }
 
 .champ-select-lanes {
@@ -2560,7 +2606,8 @@ button.linkish:hover {
   gap: 0.85rem;
 }
 
-.lane-counters-label {
+.lane-counters-label,
+.loadout-group-label {
   margin: 0;
   font-size: 0.75rem;
   font-weight: 600;
@@ -2611,8 +2658,8 @@ button.linkish:hover {
   height: 32px;
   border-radius: 6px;
   box-sizing: border-box;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg-soft) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--bg-soft) 55%, transparent);
   display: block;
 }
 
@@ -2725,7 +2772,7 @@ button.linkish:hover {
 
 .champ-select-player {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 0.55rem;
   min-width: 0;
 }
@@ -2824,7 +2871,104 @@ button.linkish:hover {
 
 
 .champ-select-runes {
-  margin-top: 1.15rem;
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+}
+
+.loadout-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 1.25rem;
+  row-gap: 0.85rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.loadout-groups.has-build {
+  grid-template-columns: minmax(7.5rem, max-content) minmax(0, 1fr) auto;
+}
+
+.loadout-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.7rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.loadout-group.is-build {
+  overflow: visible;
+}
+
+.loadout-group.is-spells {
+  flex-shrink: 0;
+}
+
+.loadout-group + .loadout-group {
+  padding-left: 1.25rem;
+  border-left: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.loadout-group .build-suggest-chips {
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+}
+
+.archetype-seg {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  width: 100%;
+  min-width: 7.5rem;
+}
+
+.archetype-seg-btn {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.22rem;
+  margin: 0;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.archetype-seg-btn:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent, #6cf) 50%, transparent);
+  background: var(--bg);
+}
+
+.archetype-seg-btn.is-active {
+  color: var(--text);
+  background: var(--bg);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.archetype-seg-btn .build-suggest-rec {
+  text-align: left;
+}
+
+.archetype-seg-btn:not(.is-recommended) .build-suggest-rec {
+  display: none;
 }
 
 .champ-select-builds-empty {
@@ -3090,6 +3234,34 @@ button.linkish:hover {
   user-select: none;
   flex-shrink: 0;
   text-align: center;
+}
+
+.live-build-suggest .loadout-groups {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.live-build-suggest .loadout-groups.has-build {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.live-build-suggest .loadout-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.live-build-suggest .loadout-stack .loadout-group {
+  width: 100%;
+  padding-left: 0;
+  border-left: none;
+}
+
+.live-build-suggest .loadout-stack .loadout-group + .loadout-group {
+  padding-top: 0.85rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
 }
 
 .live-build-suggest .build-suggest-stack {
@@ -3373,6 +3545,18 @@ button.linkish:hover {
   .build-suggest-row {
     flex-wrap: wrap;
   }
+
+  .loadout-groups,
+  .loadout-groups.has-build {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .loadout-group + .loadout-group {
+    padding-left: 0;
+    border-left: none;
+    padding-top: 0.75rem;
+    border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  }
 }
 
 @media (max-width: 900px) {
@@ -3391,13 +3575,18 @@ button.linkish:hover {
 
   .champ-select-topbar {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "allyHead"
+      "timer"
+      "enemyHead"
+      "allyDmg"
+      "enemyDmg";
     justify-items: center;
   }
 
-  .champ-select-topbar-side,
-  .champ-select-topbar-side.is-enemy {
+  .champ-select-topbar-heading.is-enemy,
+  .champ-select-topbar-damage.is-enemy {
     justify-content: center;
-    flex-wrap: wrap;
   }
 }
 
@@ -4294,4 +4483,358 @@ html.is-overlay-window #root {
 
 .global-search-result-meta {
   font-size: 0.75rem;
+}
+
+/* —— Champion page —— */
+.champ-page {
+  width: 100%;
+  min-width: 0;
+}
+
+.champ-page-header-content {
+  align-items: flex-end;
+}
+
+.champ-page-header-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.champ-page-abilities {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.champ-page-ability {
+  position: relative;
+  display: inline-flex;
+  line-height: 0;
+}
+
+.champ-page-ability img {
+  display: block;
+  border-radius: 6px;
+  background: #000;
+}
+
+.champ-page-ability-key {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  z-index: 1;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--text);
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1.05rem;
+  text-align: center;
+}
+
+.champ-page-ability-sep {
+  width: 1px;
+  height: 28px;
+  margin: 0 0.2rem;
+  background: color-mix(in srgb, var(--border) 85%, transparent);
+}
+
+.champ-page-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.85rem 0 1.5rem;
+}
+
+.champ-page-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+}
+
+.champ-page-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.champ-page-role-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.champ-page-role-btn img {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.champ-page-role-btn:hover {
+  opacity: 0.9;
+  background: color-mix(in srgb, var(--bg-soft) 70%, transparent);
+  border-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.champ-page-role-btn.is-active {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.champ-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.45rem;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+}
+
+.champ-page-meta strong {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.champ-page-meta-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.champ-page-builds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.champ-page-build-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.champ-page-build-tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.champ-page-build-tab:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg-soft) 65%, transparent);
+}
+
+.champ-page-build-tab.is-active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.champ-page-build-tab-rec {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.champ-page-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.champ-page-panel-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.25rem 1.75rem;
+}
+
+.champ-page-panel-status {
+  margin: 0.35rem 0;
+}
+
+.champ-page-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.champ-page-block.is-skills {
+  width: 100%;
+  padding-top: 0.85rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.champ-page-section-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.champ-page-skills-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem 1.25rem;
+  width: 100%;
+}
+
+.champ-page-skill-order {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.champ-page-skill-order .skill-priority-block,
+.champ-page-skill-order .skill-path-block {
+  gap: 0.5rem;
+}
+
+.champ-page-skill-order .skill-order-row-icon {
+  min-width: 8.25rem;
+}
+
+.champ-page-skill-order .skill-order-cell {
+  min-height: 1.75rem;
+  font-size: 0.78rem;
+}
+
+.champ-page-runes-full {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 1.15rem;
+  flex-wrap: nowrap;
+}
+
+.champ-page-rune-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.champ-page-rune-col.is-secondary,
+.champ-page-rune-col.is-shards {
+  padding-left: 1rem;
+  border-left: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.champ-page-rune-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+}
+
+.champ-page-rune-row.is-keystone {
+  gap: 0.35rem;
+  margin-bottom: 0.1rem;
+}
+
+.champ-page-rune-row.is-styles {
+  gap: 0.22rem;
+  margin-bottom: 0.15rem;
+}
+
+.champ-page-rune-icon {
+  display: block;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.champ-page-rune-icon.is-inactive {
+  opacity: 0.28;
+  filter: grayscale(0.35);
+}
+
+.champ-page-rune-icon.is-active {
+  opacity: 1;
+  filter: none;
+}
+
+.champ-page-spells {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.champ-page-spell-icon {
+  display: block;
+  border-radius: 8px;
+  background: #000;
+}
+
+.champ-page-build-step {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.champ-page-quest-icon {
+  display: block;
+  border-radius: 6px;
+}
+
+@media (max-width: 900px) {
+  .champ-page-panel-top {
+    flex-direction: column;
+  }
+
+  .champ-page-runes-full {
+    flex-wrap: wrap;
+  }
+
+  .champ-page-rune-col.is-secondary,
+  .champ-page-rune-col.is-shards {
+    padding-left: 0;
+    border-left: none;
+    padding-top: 0.55rem;
+    border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  }
 }

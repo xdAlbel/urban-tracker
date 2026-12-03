@@ -216,9 +216,16 @@ pub struct AppSettings {
     /// Auto-apply top recommended summoner pair on hover/pick change.
     #[serde(default)]
     pub auto_import_summoners: bool,
+    /// Preferred Flash keybind slot: "D" (spell1) or "F" (spell2).
+    #[serde(default = "default_preferred_flash_slot")]
+    pub preferred_flash_slot: String,
     /// Last LCU-linked Riot ID so Profile works with League closed.
     #[serde(default)]
     pub linked_summoner: Option<LinkedSummoner>,
+}
+
+fn default_preferred_flash_slot() -> String {
+    "D".into()
 }
 
 impl Default for AppSettings {
@@ -233,6 +240,7 @@ impl Default for AppSettings {
             urban_api_key: String::new(),
             auto_import_runes: false,
             auto_import_summoners: false,
+            preferred_flash_slot: default_preferred_flash_slot(),
             linked_summoner: None,
         }
     }

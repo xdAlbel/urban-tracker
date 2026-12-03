@@ -197,21 +197,41 @@ export function getDdragonVersion() {
   return cachedVersion;
 }
 
+export type ChampionSearchHit = {
+  championId: number;
+  /** DDragon id e.g. MonkeyKing */
+  ddragonId: string;
+  /** Display name e.g. Wukong */
+  name: string;
+};
+
+let championCatalog: ChampionSearchHit[] = [];
+const championIdToDisplayName = new Map<number, string>();
+
 export function setChampionIdMap(
   data: Record<string, { key?: string; id?: string; name?: string }>,
 ) {
   championIdToName.clear();
   championNameToId.clear();
+  championIdToDisplayName.clear();
+  championCatalog = [];
   for (const champ of Object.values(data)) {
     const key = Number(champ.key);
     if (!Number.isFinite(key) || !champ.id) continue;
     championIdToName.set(key, champ.id);
     championNameToId.set(champ.id.toLowerCase(), key);
+    const display = champ.name?.trim() || champ.id;
+    championIdToDisplayName.set(key, display);
     if (champ.name) {
       championNameToId.set(champ.name.toLowerCase(), key);
       championNameToId.set(champ.name.toLowerCase().replace(/['\s.]/g, ""), key);
     }
     championNameToId.set(champ.id.toLowerCase().replace(/['\s.]/g, ""), key);
+    championCatalog.push({
+      championId: key,
+      ddragonId: champ.id,
+      name: display,
+    });
   }
   for (const [alias, ddragonId] of Object.entries(CHAMPION_NAME_ALIASES)) {
     const id = championNameToId.get(ddragonId.toLowerCase());
@@ -219,10 +239,48 @@ export function setChampionIdMap(
   }
 }
 
+/** Local champion name search for global search (no network). */
+export function searchChampions(
+  query: string,
+  limit = 8,
+): ChampionSearchHit[] {
+  const raw = query.trim().toLowerCase();
+  if (!raw || raw.includes("#")) return [];
+  const compact = raw.replace(/['\s.]/g, "");
+  const hits: ChampionSearchHit[] = [];
+  for (const c of championCatalog) {
+    const name = c.name.toLowerCase();
+    const id = c.ddragonId.toLowerCase();
+    if (
+      name.startsWith(raw) ||
+      id.startsWith(raw) ||
+      name.replace(/['\s.]/g, "").startsWith(compact) ||
+      id.replace(/['\s.]/g, "").startsWith(compact) ||
+      name.includes(raw) ||
+      id.includes(raw)
+    ) {
+      hits.push(c);
+      if (hits.length >= limit) break;
+    }
+  }
+  return hits;
+}
+
 export function championNameFromId(championId: number | string): string | null {
   const id = Number(championId);
   if (!Number.isFinite(id) || id <= 0) return null;
   return championIdToName.get(id) ?? null;
+}
+
+/** Human-readable name (e.g. Wukong); falls back to DDragon id. */
+export function championDisplayNameFromId(
+  championId: number | string,
+): string | null {
+  const id = Number(championId);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  return (
+    championIdToDisplayName.get(id) ?? championIdToName.get(id) ?? null
+  );
 }
 
 /** Resolve Live Client / display champion name to numeric key. */
@@ -718,7 +776,17 @@ export function liveSpellIconOverride(spell?: {
   return LIVE_SPELL_ICON_OVERRIDES[name];
 }
 
-type RuneStyle = {
+export type RuneTreeSlot = {
+  runes: Array<{ id: number; name?: string }>;
+};
+
+export type RuneTreeStyle = {
+  id: number;
+  name: string;
+  slots: RuneTreeSlot[];
+};
+
+type RuneStyleJson = {
   id: number;
   name?: string;
   icon: string;
@@ -733,6 +801,27 @@ type RuneStyle = {
   }>;
 };
 
+let runeStyles: RuneTreeStyle[] = [];
+
+/** Precision / Domination / Sorcery / Resolve / Inspiration trees. */
+export function getRuneStyles(): RuneTreeStyle[] {
+  return runeStyles;
+}
+
+export function getRuneStyle(styleId: number): RuneTreeStyle | undefined {
+  return runeStyles.find((s) => s.id === styleId);
+}
+
+/**
+ * Stat shard rows (offense / flex / defense). Selected ids come from
+ * recommendation meta.statPerks; inactive options stay visible greyed out.
+ */
+export const STAT_SHARD_ROWS: number[][] = [
+  [5008, 5005, 5007],
+  [5008, 5010, 5001],
+  [5011, 5013, 5001],
+];
+
 async function loadRuneIconMap(version?: string): Promise<void> {
   const ver = version ?? cachedVersion;
   if (!ver) return;
@@ -740,18 +829,21 @@ async function loadRuneIconMap(version?: string): Promise<void> {
     `https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/runesReforged.json`,
   );
   if (!res.ok) throw new Error(`runesReforged.json HTTP ${res.status}`);
-  const styles = (await res.json()) as RuneStyle[];
+  const styles = (await res.json()) as RuneStyleJson[];
   runeIconPath.clear();
   runeTips.clear();
+  runeStyles = [];
   for (const style of styles) {
     if (style.id && style.icon) runeIconPath.set(style.id, style.icon);
     if (style.id && style.name) {
       runeTips.set(style.id, {
         title: style.name,
-        body: "Secondary rune path",
+        body: "Rune path",
       });
     }
+    const slots: RuneTreeSlot[] = [];
     for (const slot of style.slots ?? []) {
+      const runes: RuneTreeSlot["runes"] = [];
       for (const rune of slot.runes ?? []) {
         if (rune.id && rune.icon) runeIconPath.set(rune.id, rune.icon);
         if (rune.id && rune.name) {
@@ -760,7 +852,16 @@ async function loadRuneIconMap(version?: string): Promise<void> {
             body: stripRiotHtml(rune.longDesc || rune.shortDesc),
           });
         }
+        if (rune.id) runes.push({ id: rune.id, name: rune.name });
       }
+      slots.push({ runes });
+    }
+    if (style.id) {
+      runeStyles.push({
+        id: style.id,
+        name: style.name?.trim() || String(style.id),
+        slots,
+      });
     }
   }
   await loadCdragonPerkIcons();

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { ChampionPage } from "./components/ChampionPage";
 import { GlobalSearch } from "./components/GlobalSearch";
 import { LiveOverlay } from "./components/LiveOverlay";
 import { ProfilePage } from "./components/ProfilePage";
@@ -51,6 +52,7 @@ const defaultSettings: AppSettings = {
   urbanApiKey: "",
   autoImportRunes: false,
   autoImportSummoners: false,
+  preferredFlashSlot: "D",
   linkedSummoner: null,
 };
 
@@ -76,6 +78,7 @@ function MainApp() {
   const [viewedSummoner, setViewedSummoner] = useState<SummonerInfo | null>(
     null,
   );
+  const [viewedChampionId, setViewedChampionId] = useState<number | null>(null);
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
   const [updatePhase, setUpdatePhase] = useState<UpdatePhase>({
     status: "idle",
@@ -110,12 +113,20 @@ function MainApp() {
 
   function openOwnProfile() {
     setViewedSummoner(null);
+    setViewedChampionId(null);
     setNav("profile");
   }
 
   function openPlayerProfile(player: SummonerInfo) {
     setViewedSummoner(player);
+    setViewedChampionId(null);
     setNav("profile");
+  }
+
+  function openChampion(championId: number) {
+    if (!Number.isFinite(championId) || championId <= 0) return;
+    setViewedChampionId(championId);
+    setNav("champion");
   }
 
   function onSearchNavigate(id: NavId) {
@@ -123,6 +134,8 @@ function MainApp() {
       openOwnProfile();
       return;
     }
+    if (id === "champion") return;
+    setViewedChampionId(null);
     setNav(id);
   }
 
@@ -162,6 +175,10 @@ function MainApp() {
           urbanApiKey: s.urbanApiKey ?? "",
           autoImportRunes: Boolean(s.autoImportRunes),
           autoImportSummoners: Boolean(s.autoImportSummoners),
+          preferredFlashSlot:
+            s.preferredFlashSlot === "D" || s.preferredFlashSlot === "F"
+              ? s.preferredFlashSlot
+              : defaultSettings.preferredFlashSlot,
           linkedSummoner: s.linkedSummoner ?? null,
         }),
       )
@@ -284,6 +301,13 @@ function MainApp() {
               onSelectPlayer={openPlayerProfile}
             />
           )}
+          {nav === "champion" && viewedChampionId != null && (
+            <ChampionPage
+              championId={viewedChampionId}
+              settings={settings}
+              patch={patch}
+            />
+          )}
           {nav === "settings" && (
             <SettingsPanel
               settings={settings}
@@ -295,6 +319,7 @@ function MainApp() {
         <GlobalSearch
           settingsRegion={settings.region}
           onOpenPlayer={openPlayerProfile}
+          onOpenChampion={openChampion}
           onNavigate={onSearchNavigate}
           focusRequest={searchFocusRequest}
         />
