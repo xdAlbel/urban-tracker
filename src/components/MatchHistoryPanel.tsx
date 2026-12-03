@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { RefreshCw } from "lucide-react";
+import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import { evaluateAndPersistMatchBadges } from "../lib/evaluateBadges";
 import { roleFromParticipant } from "../lib/matchRoles";
 import { riotIdFromMatchParticipant } from "../lib/riotIdFromMatch";
@@ -27,8 +28,7 @@ import { MatchRow } from "./MatchRow";
 async function riotOptsFromSettings(): Promise<UrbanRiotOpts> {
   const s = await api.getSettings();
   return {
-    baseUrl: (s.urbanApiBaseUrl || "").trim(),
-    apiKey: (s.urbanApiKey || "").trim(),
+    baseUrl: URBAN_API_BASE_URL,
     region: s.region || "euw1",
     routing: s.routing || "europe",
   };
@@ -118,8 +118,8 @@ function friendlyRiotError(err: unknown): string {
   if (/RIOT_API_KEY is not configured/i.test(raw)) {
     return "Urban API has no Riot key configured (RIOT_API_KEY on the server).";
   }
-  if (/Urban API base URL and API key/i.test(raw)) {
-    return "Set Urban API base URL and API key in Settings to load match history.";
+  if (/Invalid or missing x-api-key|401/i.test(raw)) {
+    return "Urban API rejected this client request.";
   }
   if (/failed to decrypt|invalid\/expired api key|403/i.test(raw)) {
     return "Riot rejected the request (server RIOT_API_KEY invalid, or region/routing mismatch).";

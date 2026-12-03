@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import {
   compareRanksDesc,
   formatBadgeRank,
@@ -6,8 +7,7 @@ import {
   rankCrestUrl,
   rankLpPercent,
 } from "../lib/rankAssets";
-import { api } from "../lib/tauri";
-import type { AppSettings, SummonerInfo } from "../lib/types";
+import type { SummonerInfo } from "../lib/types";
 import { summonerRiotId } from "../lib/types";
 import {
   urbanGetAccount,
@@ -114,11 +114,7 @@ export function BadgesTab({ identity, refreshKey = 0 }: Props) {
       setError(null);
 
       try {
-        const settings: AppSettings = await api.getSettings();
-        const baseUrl = (settings.urbanApiBaseUrl || "").trim();
-        if (!baseUrl) {
-          throw new Error("Set Urban API base URL in Settings.");
-        }
+        const baseUrl = URBAN_API_BASE_URL;
 
         let list: UrbanBadge[] = [];
         try {

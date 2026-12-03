@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
+import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import {
   championIconUrl,
   championNameFromId,
@@ -20,8 +21,7 @@ import { GameTooltip } from "./GameTooltip";
 async function riotOptsFromSettings(): Promise<UrbanRiotOpts> {
   const s = await api.getSettings();
   return {
-    baseUrl: (s.urbanApiBaseUrl || "").trim(),
-    apiKey: (s.urbanApiKey || "").trim(),
+    baseUrl: URBAN_API_BASE_URL,
     region: s.region || "euw1",
     routing: s.routing || "europe",
   };
@@ -51,8 +51,8 @@ function friendlyRiotError(err: unknown): string {
   if (/RIOT_API_KEY is not configured/i.test(raw)) {
     return "Urban API has no Riot key configured (RIOT_API_KEY on the server).";
   }
-  if (/Urban API base URL and API key/i.test(raw)) {
-    return "Set Urban API base URL and API key in Settings to load mastery.";
+  if (/Invalid or missing x-api-key|401/i.test(raw)) {
+    return "Urban API rejected this client request.";
   }
   if (/decrypt/i.test(raw)) {
     return "Could not resolve summoner for Riot API (check region in Settings and Riot ID). LCU puuids cannot be used directly.";

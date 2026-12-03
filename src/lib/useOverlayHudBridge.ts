@@ -26,6 +26,7 @@ import {
   type OverlayHudPayload,
 } from "./overlayHud";
 import { patchMajorMinor } from "./patch";
+import { URBAN_API_BASE_URL } from "./apiConfig";
 import { api } from "./tauri";
 import {
   LIVE_HUD_OVERLAY_ID,
@@ -258,7 +259,7 @@ export function useOverlayHudBridge(
       const apiRole = liveApiRole(me);
       const apiPatch =
         patchMajorMinor(patch) ?? patchMajorMinor(getDdragonVersion());
-      const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+      const baseUrl = URBAN_API_BASE_URL;
       if (!championId || !apiRole || !apiPatch || !baseUrl) return;
 
       const cached = getLiveRecsCache();
@@ -384,7 +385,7 @@ export function useOverlayHudBridge(
       const apiRole = liveApiRole(me);
       const apiPatch =
         patchMajorMinor(patch) ?? patchMajorMinor(getDdragonVersion());
-      const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+      const baseUrl = URBAN_API_BASE_URL;
       if (!championId || !apiRole || !apiPatch || !baseUrl) return;
       const prefix = `${championId}|${apiRole}|${apiPatch}|${baseUrl}`;
       if (!entry.key.startsWith(prefix)) return;
@@ -398,7 +399,7 @@ export function useOverlayHudBridge(
       unsubCache();
       unsubs.forEach((p) => p.then((u) => u()));
     };
-  }, [settings.urbanApiBaseUrl, patch]);
+  }, [patch]);
 }
 
 export async function setOverlayPreview(preview: boolean): Promise<void> {

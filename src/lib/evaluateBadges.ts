@@ -1,3 +1,4 @@
+import { URBAN_API_BASE_URL } from "./apiConfig";
 import {
   buildBadgeContextFromMatch,
   evaluateMatchBadges,
@@ -15,7 +16,6 @@ import {
   urbanRiotAccountByPuuid,
   urbanRiotLookupAccount,
   urbanRiotMatchTimeline,
-  urbanSeedBadges,
   urbanUpsertAccount,
   type UrbanBadgeAward,
   type UrbanRiotOpts,
@@ -25,8 +25,7 @@ export type MatchBadgeMap = Record<string, UrbanBadgeAward[]>;
 
 function riotOptsFromAppSettings(settings: AppSettings): UrbanRiotOpts {
   return {
-    baseUrl: (settings.urbanApiBaseUrl || "").trim(),
-    apiKey: (settings.urbanApiKey || "").trim(),
+    baseUrl: URBAN_API_BASE_URL,
     region: settings.region || "euw1",
     routing: settings.routing || "europe",
   };
@@ -84,14 +83,13 @@ async function resolveRiotIdForPuuid(
 
 async function evaluateRawMatch(opts: {
   baseUrl: string;
-  apiKey: string;
   puuid: string;
   matchId: string;
   raw: Record<string, unknown>;
   account: { gameName: string; tagLine: string; region: string };
   riotOpts: UrbanRiotOpts;
 }): Promise<UrbanBadgeAward[]> {
-  const { baseUrl, apiKey, puuid, matchId, raw, account, riotOpts } = opts;
+  const { baseUrl, puuid, matchId, raw, account, riotOpts } = opts;
   const info = raw.info as Record<string, unknown> | undefined;
   const participants =
     (info?.participants as Array<Record<string, unknown>>) ?? [];
@@ -134,7 +132,7 @@ async function evaluateRawMatch(opts: {
 
   const posted = await urbanPostMatchBadges(
     baseUrl,
-    apiKey,
+    undefined,
     puuid,
     matchId,
     keys,
@@ -165,13 +163,7 @@ export async function evaluateAndPersistMatchBadges(opts: {
   settings?: AppSettings;
 }): Promise<MatchBadgeMap> {
   const settings = opts.settings ?? (await api.getSettings());
-  const baseUrl = (settings.urbanApiBaseUrl || "").trim();
-  const apiKey = (settings.urbanApiKey || "").trim();
-  if (!baseUrl || !apiKey) {
-    throw new Error(
-      "Set Urban API base URL and API key in Settings to sync badges.",
-    );
-  }
+  const baseUrl = URBAN_API_BASE_URL;
   if (opts.rawMatches.length === 0) return {};
 
   const riotOpts = riotOptsFromAppSettings(settings);
@@ -189,7 +181,7 @@ export async function evaluateAndPersistMatchBadges(opts: {
   };
 
   try {
-    await urbanUpsertAccount(baseUrl, apiKey, puuid, accountMeta);
+    await urbanUpsertAccount(baseUrl, undefined, puuid, accountMeta);
   } catch (e) {
     console.warn("Urban upsert failed (POST may auto-register)", e);
   }
@@ -224,12 +216,6 @@ export async function evaluateAndPersistMatchBadges(opts: {
 
   if (pending.length === 0) return result;
 
-  try {
-    await urbanSeedBadges(baseUrl, apiKey);
-  } catch {
-    /* ignore */
-  }
-
   pending.sort((a, b) => {
     const infoA = a.entry.raw.info as Record<string, unknown> | undefined;
     const infoB = b.entry.raw.info as Record<string, unknown> | undefined;
@@ -247,7 +233,6 @@ export async function evaluateAndPersistMatchBadges(opts: {
     try {
       const badges = await evaluateRawMatch({
         baseUrl,
-        apiKey,
         puuid,
         matchId: row.matchId,
         raw: row.entry.raw,
@@ -264,7 +249,7 @@ export async function evaluateAndPersistMatchBadges(opts: {
 
   if (wroteNew) {
     try {
-      await urbanRecomputeBadgeRanks(baseUrl, apiKey, puuid);
+      await urbanRecomputeBadgeRanks(baseUrl, undefined, puuid);
     } catch (e) {
       console.warn("Failed to recompute badge ranks", e);
     }

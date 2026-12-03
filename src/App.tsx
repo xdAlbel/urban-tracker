@@ -9,6 +9,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { URBAN_API_BASE_URL } from "./lib/apiConfig";
 import {
   setDamageSplits,
   setDdragonDamageFallback,
@@ -302,7 +303,7 @@ function MainApp() {
 
   // Download role priors + damage splits once per patch (enemy role guess + AD/AP ratio).
   useEffect(() => {
-    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+    const baseUrl = URBAN_API_BASE_URL;
     const majorMinor = patchMajorMinor(patch);
     if (!baseUrl || !majorMinor) return;
 
@@ -331,7 +332,7 @@ function MainApp() {
     return () => {
       cancelled = true;
     };
-  }, [settings.urbanApiBaseUrl, patch]);
+  }, [patch]);
 
   return (
     <div className="app-shell">

@@ -45,6 +45,7 @@ import {
   getRolePriorsVersion,
   subscribeRolePriors,
 } from "../lib/rolePriors";
+import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
 import {
@@ -586,7 +587,7 @@ function SkillOrderView({
   );
 }
 
-export function LiveGamePanel({ settings, patch }: Props) {
+export function LiveGamePanel({ settings: _settings, patch }: Props) {
   const [data, setData] = useState<LiveData | null>(null);
   const [inGame, setInGame] = useState(false);
   const [recs, setRecs] = useState<UrbanChampionRecommendations | null>(null);
@@ -816,11 +817,7 @@ export function LiveGamePanel({ settings, patch }: Props) {
       return;
     }
 
-    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
-    if (!baseUrl) {
-      setLoadError("Set Urban API base URL in Settings.");
-      return;
-    }
+    const baseUrl = URBAN_API_BASE_URL;
 
     const cacheKey = liveRecsCacheKey(
       championId,
@@ -854,7 +851,7 @@ export function LiveGamePanel({ settings, patch }: Props) {
     }, 180);
 
     return () => window.clearTimeout(handle);
-  }, [championId, apiRole, apiPatch, settings.urbanApiBaseUrl, archetype]);
+  }, [championId, apiRole, apiPatch, archetype]);
 
   const buildBag = useMemo(() => {
     if (!me) return [];

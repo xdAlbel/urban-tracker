@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import {
   championSplashUrl,
   pickMostPlayedChampion,
@@ -128,8 +129,7 @@ export function ProfilePage({
       try {
         const s = await api.getSettings();
         const riotOpts = {
-          baseUrl: (s.urbanApiBaseUrl || "").trim(),
-          apiKey: (s.urbanApiKey || "").trim(),
+          baseUrl: URBAN_API_BASE_URL,
           region: s.region || "euw1",
           routing: s.routing || "europe",
         };

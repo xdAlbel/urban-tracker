@@ -7,6 +7,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import {
   championIconUrl,
   profileIconUrl,
@@ -20,7 +21,6 @@ import {
   routingForRegion,
   searchRegionLabel,
 } from "../lib/regions";
-import { api } from "../lib/tauri";
 import type { NavId, SummonerInfo } from "../lib/types";
 import {
   urbanRiotLookupAccount,
@@ -165,11 +165,9 @@ export function GlobalSearch({
     setBusy(true);
     setError(null);
     try {
-      const s = await api.getSettings();
       const routing = routingForRegion(platform);
       const riotOpts = {
-        baseUrl: (s.urbanApiBaseUrl || "").trim(),
-        apiKey: (s.urbanApiKey || "").trim(),
+        baseUrl: URBAN_API_BASE_URL,
         region: platform,
         routing,
       };

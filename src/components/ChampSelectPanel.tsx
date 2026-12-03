@@ -31,6 +31,7 @@ import {
   getRolePriorsVersion,
   subscribeRolePriors,
 } from "../lib/rolePriors";
+import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
 import {
@@ -812,11 +813,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
       return;
     }
 
-    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
-    if (!baseUrl) {
-      setLoadError("Set Urban API base URL in Settings.");
-      return;
-    }
+    const baseUrl = URBAN_API_BASE_URL;
 
     const gen = ++fetchGen.current;
     const handle = window.setTimeout(() => {
@@ -845,12 +842,11 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
     local?.championId,
     local?.apiRole,
     apiPatch,
-    settings.urbanApiBaseUrl,
     archetype,
   ]);
 
   useEffect(() => {
-    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+    const baseUrl = URBAN_API_BASE_URL;
     if (!baseUrl || !apiPatch) return;
 
     const needed = new Map<string, { championId: number; role: string }>();
@@ -968,7 +964,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [lanes, apiPatch, settings.urbanApiBaseUrl]);
+  }, [lanes, apiPatch]);
 
   async function importRune(stat: UrbanRankedStat) {
     setBusyKey(`rune:${stat.key}`);

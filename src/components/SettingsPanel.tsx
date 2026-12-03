@@ -3,7 +3,6 @@ import { Cable, Swords, MonitorSmartphone } from "lucide-react";
 import { PLATFORM_REGIONS, ROUTINGS } from "../lib/regions";
 import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
-import { urbanClearAllAwards, urbanSeedBadges } from "../lib/urbanApi";
 import { OverlaySettingsPanel } from "./OverlaySettingsPanel";
 import { PatchNotesPanel } from "./PatchNotesPanel";
 import { Toggle } from "./Toggle";
@@ -72,9 +71,9 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
               <Cable size={18} strokeWidth={1.75} />
             </span>
             <div>
-              <h3 id="settings-connections">APIs &amp; Client</h3>
+              <h3 id="settings-connections">Region &amp; Client</h3>
               <p className="muted">
-                Urban API, Riot region, and League client connection
+                Riot region and League client connection
               </p>
             </div>
           </div>
@@ -110,85 +109,6 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
                       ))}
                     </select>
                   </label>
-                </div>
-              </div>
-            </div>
-
-            <div className="settings-group">
-              <h4 className="settings-group-title">Urban</h4>
-              <div className="settings-fields">
-                <label className="settings-field">
-                  <span className="settings-field-label">Base URL</span>
-                  <input
-                    type="url"
-                    value={draft.urbanApiBaseUrl}
-                    onChange={(e) => update("urbanApiBaseUrl", e.target.value)}
-                    placeholder="https://api.urbanstats.lol"
-                    autoComplete="off"
-                  />
-                </label>
-                <label className="settings-field">
-                  <span className="settings-field-label">API key</span>
-                  <input
-                    type="password"
-                    value={draft.urbanApiKey}
-                    onChange={(e) => update("urbanApiKey", e.target.value)}
-                    placeholder="x-api-key"
-                    autoComplete="off"
-                  />
-                </label>
-                <div className="form-row settings-actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={!draft.urbanApiBaseUrl || !draft.urbanApiKey}
-                    onClick={async () => {
-                      setError(null);
-                      try {
-                        await urbanSeedBadges(
-                          draft.urbanApiBaseUrl,
-                          draft.urbanApiKey,
-                        );
-                      } catch (e) {
-                        setError(String(e));
-                      }
-                    }}
-                  >
-                    Seed badge catalog
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={!draft.urbanApiBaseUrl || !draft.urbanApiKey}
-                    onClick={async () => {
-                      setError(null);
-                      if (
-                        !window.confirm(
-                          "Clear ALL earned badges for every player? Matches will be re-evaluated on next history load.",
-                        )
-                      ) {
-                        return;
-                      }
-                      try {
-                        const result = await urbanClearAllAwards(
-                          draft.urbanApiBaseUrl,
-                          draft.urbanApiKey,
-                        );
-                        const left =
-                          (result.remainingMatchBadges ?? 0) +
-                          (result.remainingBadgeRanks ?? 0);
-                        if (left > 0) {
-                          setError(
-                            `Clear incomplete - ${left} badge rows still remain. Restart Urban API and try again.`,
-                          );
-                        }
-                      } catch (e) {
-                        setError(String(e));
-                      }
-                    }}
-                  >
-                    Clear all badges
-                  </button>
                 </div>
               </div>
             </div>

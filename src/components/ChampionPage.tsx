@@ -1,5 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import {
   assembleSkillPath,
   resolveBuildPlan,
@@ -536,7 +537,7 @@ export function ChampionPage({ championId, settings, patch }: Props) {
   }, [championId]);
 
   useEffect(() => {
-    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+    const baseUrl = URBAN_API_BASE_URL;
     if (!baseUrl || !apiPatch || championId <= 0) return;
     let cancelled = false;
     setLoading(true);
@@ -565,11 +566,11 @@ export function ChampionPage({ championId, settings, patch }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [championId, apiPatch, settings.urbanApiBaseUrl]);
+  }, [championId, apiPatch]);
 
   // Only fetch the default archetype up front; other builds load on tab select.
   useEffect(() => {
-    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+    const baseUrl = URBAN_API_BASE_URL;
     if (!baseUrl || !apiPatch || !role || championId <= 0) {
       setLoadouts([]);
       setActiveBuildKey(null);
@@ -626,10 +627,10 @@ export function ChampionPage({ championId, settings, patch }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [championId, apiPatch, role, settings.urbanApiBaseUrl]);
+  }, [championId, apiPatch, role]);
 
   useEffect(() => {
-    const baseUrl = (settings.urbanApiBaseUrl || "").trim();
+    const baseUrl = URBAN_API_BASE_URL;
     if (!baseUrl || !apiPatch || !role || !activeBuildKey) return;
     const block = loadouts.find((l) => l.key === activeBuildKey);
     if (!block || block.recs) return;
@@ -663,7 +664,7 @@ export function ChampionPage({ championId, settings, patch }: Props) {
     };
     // Intentionally omit loadouts from deps — we only react to activeBuildKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeBuildKey, championId, apiPatch, role, settings.urbanApiBaseUrl]);
+  }, [activeBuildKey, championId, apiPatch, role]);
 
   const selectedRoleStats: UrbanRoleWinRate | null = useMemo(() => {
     if (!winRate || !role) return null;

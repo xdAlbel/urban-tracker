@@ -8,6 +8,14 @@ export type UrbanPatchNote = {
 /** Hardcoded Urban Alpha release notes (newest first). */
 export const URBAN_PATCH_NOTES: UrbanPatchNote[] = [
   {
+    tag: "v0.1.12",
+    title: "Urban Alpha v0.1.12",
+    date: "2026-12-03",
+    body: [
+      "Removed manual API URL and API key setup from Settings — works out of the box",
+    ].join("\n"),
+  },
+  {
     tag: "v0.1.11",
     title: "Urban Alpha v0.1.11",
     date: "2026-12-03",

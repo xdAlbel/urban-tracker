@@ -69,12 +69,28 @@ async function parseError(res: Response): Promise<string> {
   return `Urban API ${res.status}`;
 }
 
+const URBAN_CLIENT_ID = "desktop";
+
+function clientHeaders(
+  apiKey?: string,
+  json = false,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    "x-urban-client": URBAN_CLIENT_ID,
+  };
+  if (json) headers["Content-Type"] = "application/json";
+  const key = (apiKey || "").trim();
+  if (key) headers["x-api-key"] = key;
+  return headers;
+}
+
 export async function urbanGetAccount(
   baseUrl: string,
   puuid: string,
 ): Promise<UrbanAccountResponse> {
   const res = await fetch(
     `${normalizeBase(baseUrl)}/accounts/${encodeURIComponent(puuid)}`,
+    { headers: clientHeaders() },
   );
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as UrbanAccountResponse;
@@ -92,6 +108,7 @@ export async function urbanLookupAccount(
   });
   const res = await fetch(
     `${normalizeBase(baseUrl)}/accounts/lookup?${qs.toString()}`,
+    { headers: clientHeaders() },
   );
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as UrbanAccountResponse;
@@ -99,7 +116,7 @@ export async function urbanLookupAccount(
 
 export async function urbanUpsertAccount(
   baseUrl: string,
-  apiKey: string,
+  apiKey: string | undefined,
   puuid: string,
   body: { gameName: string; tagLine: string; region: string },
 ): Promise<UrbanAccount> {
@@ -107,10 +124,7 @@ export async function urbanUpsertAccount(
     `${normalizeBase(baseUrl)}/accounts/${encodeURIComponent(puuid)}`,
     {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-      },
+      headers: clientHeaders(apiKey, true),
       body: JSON.stringify(body),
     },
   );
@@ -122,7 +136,9 @@ export async function urbanUpsertAccount(
 export async function urbanListBadges(
   baseUrl: string,
 ): Promise<UrbanBadge[]> {
-  const res = await fetch(`${normalizeBase(baseUrl)}/badges`);
+  const res = await fetch(`${normalizeBase(baseUrl)}/badges`, {
+    headers: clientHeaders(),
+  });
   if (!res.ok) throw new Error(await parseError(res));
   const data = (await res.json()) as { badges: UrbanBadge[] };
   return data.badges ?? [];
@@ -170,6 +186,7 @@ export async function urbanGetMatchBadges(
 ): Promise<{ processed: boolean; badges: UrbanBadgeAward[] }> {
   const res = await fetch(
     `${normalizeBase(baseUrl)}/accounts/${encodeURIComponent(puuid)}/matches/${encodeURIComponent(matchId)}/badges`,
+    { headers: clientHeaders() },
   );
   if (!res.ok) throw new Error(await parseError(res));
   const data = (await res.json()) as {
@@ -184,7 +201,7 @@ export async function urbanGetMatchBadges(
 
 export async function urbanPostMatchBadges(
   baseUrl: string,
-  apiKey: string,
+  apiKey: string | undefined,
   puuid: string,
   matchId: string,
   badges: string[],
@@ -201,10 +218,7 @@ export async function urbanPostMatchBadges(
     `${normalizeBase(baseUrl)}/accounts/${encodeURIComponent(puuid)}/matches/${encodeURIComponent(matchId)}/badges`,
     {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-      },
+      headers: clientHeaders(apiKey, true),
       body: JSON.stringify({
         badges,
         teamPosition: opts?.teamPosition || undefined,
@@ -317,6 +331,7 @@ export async function urbanRolePriors(
   });
   const res = await fetch(
     `${normalizeBase(baseUrl)}/role-priors?${params}`,
+    { headers: clientHeaders() },
   );
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as UrbanRolePriorsResponse;
@@ -373,6 +388,7 @@ export async function urbanChampionWinRates(
   });
   const res = await fetch(
     `${normalizeBase(baseUrl)}/champions/winrates?${params}`,
+    { headers: clientHeaders() },
   );
   if (!res.ok) throw new Error(await parseError(res));
   const data = (await res.json()) as { champions?: UrbanChampionWinRate[] };
@@ -394,6 +410,7 @@ export async function urbanChampionWinRate(
   });
   const res = await fetch(
     `${normalizeBase(baseUrl)}/champions/${encodeURIComponent(String(opts.championId))}/winrate?${params}`,
+    { headers: clientHeaders() },
   );
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as UrbanChampionWinRate;
@@ -433,6 +450,7 @@ export async function urbanChampionMatchup(
   });
   const res = await fetch(
     `${normalizeBase(baseUrl)}/champions/${encodeURIComponent(String(opts.championId))}/matchup?${params}`,
+    { headers: clientHeaders() },
   );
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as UrbanLaneMatchup;
@@ -456,6 +474,7 @@ export async function urbanChampionCounters(
   });
   const res = await fetch(
     `${normalizeBase(baseUrl)}/champions/${encodeURIComponent(String(opts.championId))}/counters?${params}`,
+    { headers: clientHeaders() },
   );
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as UrbanCountersResponse;
@@ -482,6 +501,7 @@ export async function urbanChampionRecommendations(
   if (opts.archetype) params.set("archetype", opts.archetype);
   const res = await fetch(
     `${normalizeBase(baseUrl)}/champions/${encodeURIComponent(String(opts.championId))}/recommendations?${params}`,
+    { headers: clientHeaders() },
   );
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as UrbanChampionRecommendations;
@@ -490,14 +510,14 @@ export async function urbanChampionRecommendations(
 /** Rebuild badge ranks from stored match awards only (no Riot). */
 export async function urbanRecomputeBadgeRanks(
   baseUrl: string,
-  apiKey: string,
+  apiKey: string | undefined,
   puuid: string,
 ): Promise<UrbanBadgeRank[]> {
   const res = await fetch(
     `${normalizeBase(baseUrl)}/accounts/${encodeURIComponent(puuid)}/badge-ranks/recompute`,
     {
       method: "POST",
-      headers: { "x-api-key": apiKey },
+      headers: clientHeaders(apiKey),
     },
   );
   if (!res.ok) throw new Error(await parseError(res));
@@ -506,12 +526,12 @@ export async function urbanRecomputeBadgeRanks(
 }
 
 /* -------------------------------------------------------------------------- */
-/* Riot proxy (Urban API → Riot; requires x-api-key)                          */
+/* Riot proxy (Urban API → Riot; allowed via trusted app origin or x-api-key) */
 /* -------------------------------------------------------------------------- */
 
 export type UrbanRiotOpts = {
   baseUrl: string;
-  apiKey: string;
+  apiKey?: string;
   region?: string;
   routing?: string;
 };
@@ -523,15 +543,12 @@ function requireUrbanRiot(opts: UrbanRiotOpts): {
   routing: string;
 } {
   const base = normalizeBase(opts.baseUrl || "");
-  const apiKey = (opts.apiKey || "").trim();
-  if (!base || !apiKey) {
-    throw new Error(
-      "Set Urban API base URL and API key in Settings to use Riot data.",
-    );
+  if (!base) {
+    throw new Error("Urban API base URL is not configured.");
   }
   return {
     base,
-    apiKey,
+    apiKey: (opts.apiKey || "").trim(),
     region: (opts.region || "euw1").trim() || "euw1",
     routing: (opts.routing || "europe").trim() || "europe",
   };
@@ -550,7 +567,7 @@ async function urbanRiotGet(
   }
   const qs = params.toString();
   const res = await fetch(`${ctx.base}${path}${qs ? `?${qs}` : ""}`, {
-    headers: { "x-api-key": ctx.apiKey },
+    headers: clientHeaders(ctx.apiKey),
   });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
