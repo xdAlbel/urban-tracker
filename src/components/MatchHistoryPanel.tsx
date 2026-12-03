@@ -810,7 +810,12 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
           Badge sync failed: {badgeError}
         </p>
       )}
-      {matches.length > 0 && <MatchHistoryStats matches={matches} />}
+      {matches.length > 0 && (
+        <MatchHistoryStats
+          matches={matches}
+          onSelectPlayer={onSelectPlayer}
+        />
+      )}
       {matches.length > 0 && (
         <div className="match-row-list">
           {groupMatchesByDay(matches).map((group) => (

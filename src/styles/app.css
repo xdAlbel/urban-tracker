@@ -434,13 +434,19 @@ label {
   font-size: 0.9rem;
 }
 
+.match-stats-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.35rem 0 0.65rem;
+  margin-bottom: 0;
+}
+
 .match-stats {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 1.25rem 1.75rem;
-  padding: 0.35rem 0 0.25rem;
-  margin-bottom: 0;
 }
 
 .match-stats-block {
@@ -651,6 +657,97 @@ label {
   font-size: 0.7rem;
   font-weight: 700;
   color: var(--muted);
+}
+
+.match-stats-recent-block {
+  width: 100%;
+  min-width: 0;
+}
+
+.match-stats-recent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+}
+
+.match-stats-recent-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  max-width: 16rem;
+}
+
+button.match-stats-recent-btn:hover .match-stats-recent-name {
+  color: var(--accent);
+}
+
+.match-stats-recent-btn.is-static {
+  cursor: default;
+}
+
+.match-stats-recent-avatars {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.match-stats-recent-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #000;
+}
+
+.match-stats-recent-icon.placeholder {
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+}
+
+.match-stats-recent-champ {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #000;
+  box-shadow: 0 0 0 1px var(--bg);
+}
+
+.match-stats-recent-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
+.match-stats-recent-name {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match-stats-recent-stats {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .game-tooltip-anchor {

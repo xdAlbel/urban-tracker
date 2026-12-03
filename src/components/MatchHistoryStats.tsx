@@ -1,15 +1,18 @@
-import { championIconUrl } from "../lib/ddragon";
+import { championIconUrl, profileIconUrl } from "../lib/ddragon";
 import {
   computeChampionStats,
   computeOverallStats,
+  computeRecentlyPlayedWith,
   computeRoleStats,
-  type MatchStatRow,
   type RoleStats,
 } from "../lib/matchStats";
+import type { SummonerInfo } from "../lib/types";
+import type { MatchSummary } from "./MatchHistoryPanel";
 import { LANE_ORDER, ROLE_ICONS } from "./TeamPlayerCell";
 
 type Props = {
-  matches: MatchStatRow[];
+  matches: MatchSummary[];
+  onSelectPlayer?: (player: SummonerInfo) => void;
 };
 
 function WinLossDonut({
@@ -135,68 +138,159 @@ function RoleBars({ roles }: { roles: RoleStats[] }) {
   );
 }
 
-export function MatchHistoryStats({ matches }: Props) {
+export function MatchHistoryStats({ matches, onSelectPlayer }: Props) {
   const overall = computeOverallStats(matches);
   const champs = computeChampionStats(matches, 6);
   const roles = computeRoleStats(matches);
+  const recentWith = computeRecentlyPlayedWith(matches, 12);
 
   if (!overall) return null;
 
   return (
-    <div className="match-stats">
-      <div className="match-stats-block match-stats-donut-block">
-        <WinLossDonut
-          wins={overall.wins}
-          losses={overall.losses}
-          winRate={overall.winRate}
-        />
-      </div>
-
-      <div className="match-stats-block match-stats-kda-block">
-        <div className="match-stats-label">Average KDA</div>
-        <div className="match-stats-kda-line">
-          {overall.avgKills} / {overall.avgDeaths} / {overall.avgAssists}
+    <div className="match-stats-wrap">
+      <div className="match-stats">
+        <div className="match-stats-block match-stats-donut-block">
+          <WinLossDonut
+            wins={overall.wins}
+            losses={overall.losses}
+            winRate={overall.winRate}
+          />
         </div>
-        <div className="match-stats-kda-ratio">{overall.kdaRatio} KDA</div>
+
+        <div className="match-stats-block match-stats-kda-block">
+          <div className="match-stats-label">Average KDA</div>
+          <div className="match-stats-kda-line">
+            {overall.avgKills} / {overall.avgDeaths} / {overall.avgAssists}
+          </div>
+          <div className="match-stats-kda-ratio">{overall.kdaRatio} KDA</div>
+        </div>
+
+        <div className="match-stats-block match-stats-champs-block">
+          <div className="match-stats-label">Most played</div>
+          <ul className="match-stats-champ-list">
+            {champs.map((c) => {
+              const icon = championIconUrl(c.champion);
+              return (
+                <li key={c.champion}>
+                  {icon ? (
+                    <img src={icon} alt="" width={28} height={28} />
+                  ) : (
+                    <span className="item-empty" />
+                  )}
+                  <div className="match-stats-champ-meta">
+                    <div className="match-stats-champ-top">
+                      <span className="match-stats-champ-name">{c.champion}</span>
+                      <span className="muted">
+                        {c.wins}W-{c.losses}L
+                      </span>
+                    </div>
+                    <div className="match-stats-champ-bottom muted">
+                      {c.avgKills}/{c.avgDeaths}/{c.avgAssists} | {c.kdaRatio}{" "}
+                      KDA | {c.winRate}%
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+            {champs.length === 0 && (
+              <li className="muted">No champion data</li>
+            )}
+          </ul>
+        </div>
+
+        <div className="match-stats-block match-stats-roles-block">
+          <div className="match-stats-label">Roles</div>
+          <RoleBars roles={roles} />
+        </div>
       </div>
 
-      <div className="match-stats-block match-stats-champs-block">
-        <div className="match-stats-label">Most played</div>
-        <ul className="match-stats-champ-list">
-          {champs.map((c) => {
-            const icon = championIconUrl(c.champion);
-            return (
-              <li key={c.champion}>
-                {icon ? (
-                  <img src={icon} alt="" width={28} height={28} />
-                ) : (
-                  <span className="item-empty" />
-                )}
-                <div className="match-stats-champ-meta">
-                  <div className="match-stats-champ-top">
-                    <span className="match-stats-champ-name">{c.champion}</span>
-                    <span className="muted">
-                      {c.wins}W-{c.losses}L
+      {recentWith.length > 0 ? (
+        <div className="match-stats-block match-stats-recent-block">
+          <div className="match-stats-label">Recently played with</div>
+          <ul className="match-stats-recent-list">
+            {recentWith.map((p) => {
+              const icon = p.profileIconId
+                ? profileIconUrl(p.profileIconId)
+                : null;
+              const champIcon = p.champion
+                ? championIconUrl(p.champion)
+                : null;
+              const canOpen =
+                Boolean(onSelectPlayer) &&
+                ((p.gameName && p.tagLine) || p.puuid);
+              const decided = p.wins + p.losses;
+              const body = (
+                <>
+                  <span className="match-stats-recent-avatars">
+                    {icon ? (
+                      <img
+                        className="match-stats-recent-icon"
+                        src={icon}
+                        alt=""
+                        width={28}
+                        height={28}
+                      />
+                    ) : (
+                      <span className="match-stats-recent-icon placeholder" />
+                    )}
+                    {champIcon ? (
+                      <img
+                        className="match-stats-recent-champ"
+                        src={champIcon}
+                        alt=""
+                        width={18}
+                        height={18}
+                      />
+                    ) : null}
+                  </span>
+                  <span className="match-stats-recent-meta">
+                    <span className="match-stats-recent-name">
+                      {p.gameName && p.tagLine ? (
+                        <>
+                          {p.gameName}
+                          <span className="muted">#{p.tagLine}</span>
+                        </>
+                      ) : (
+                        p.name
+                      )}
                     </span>
-                  </div>
-                  <div className="match-stats-champ-bottom muted">
-                    {c.avgKills}/{c.avgDeaths}/{c.avgAssists} | {c.kdaRatio}{" "}
-                    KDA | {c.winRate}%
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-          {champs.length === 0 && (
-            <li className="muted">No champion data</li>
-          )}
-        </ul>
-      </div>
+                    <span className="match-stats-recent-stats muted">
+                      {p.games}G
+                      {decided > 0
+                        ? ` · ${p.wins}W-${p.losses}L · ${p.winRate}%`
+                        : ""}
+                    </span>
+                  </span>
+                </>
+              );
 
-      <div className="match-stats-block match-stats-roles-block">
-        <div className="match-stats-label">Roles</div>
-        <RoleBars roles={roles} />
-      </div>
+              return (
+                <li key={p.key}>
+                  {canOpen ? (
+                    <button
+                      type="button"
+                      className="match-stats-recent-btn"
+                      onClick={() =>
+                        onSelectPlayer?.({
+                          puuid: p.puuid || undefined,
+                          gameName: p.gameName || undefined,
+                          tagLine: p.tagLine || undefined,
+                          displayName: p.name,
+                          profileIconId: p.profileIconId,
+                        })
+                      }
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <div className="match-stats-recent-btn is-static">{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }
