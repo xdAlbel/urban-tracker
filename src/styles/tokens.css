@@ -49,6 +49,10 @@
   --leading-snug: 1.35;
   --leading-normal: 1.45;
 
+  /* —— Cursor (only these two are allowed in the app) —— */
+  --cursor-default: default;
+  --cursor-pointer: pointer;
+
   /* —— Space (shared gutters) —— */
   --space-1: 0.25rem;
   --space-2: 0.45rem;

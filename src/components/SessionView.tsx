@@ -1,7 +1,4 @@
-import {
-  phaseLabel,
-  sessionKindFromPhase,
-} from "../lib/lcuPhase";
+import { sessionKindFromPhase } from "../lib/lcuPhase";
 import type { AppSettings } from "../lib/types";
 import type { LcuSessionState } from "../lib/useLcuSession";
 import { ChampSelectPanel } from "./ChampSelectPanel";
@@ -55,29 +52,6 @@ export function SessionView({ session, settings, patch }: Props) {
     );
   }
 
-  return (
-    <section className="panel session-idle">
-      <h2>Session</h2>
-      {!session.connected ? (
-        <p className="muted">
-          Waiting for League Client…{" "}
-          {session.error ? (
-            <span className="error">{session.error}</span>
-          ) : (
-            "auto-connecting"
-          )}
-        </p>
-      ) : (
-        <p className="muted">
-          {phaseLabel(
-            session.connected,
-            session.phase,
-            session.inGame,
-            session.lobbyMemberCount,
-          )}
-          . Champ select and live game will appear here automatically.
-        </p>
-      )}
-    </section>
-  );
+  // Idle — Session nav is disabled; App routes away so this is unused.
+  return null;
 }

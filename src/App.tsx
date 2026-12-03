@@ -40,6 +40,7 @@ import {
   routingForRegion,
 } from "./lib/regions";
 import { urbanRolePriors } from "./lib/urbanApi";
+import { sessionKindFromPhase } from "./lib/lcuPhase";
 import { patchMajorMinor } from "./lib/patch";
 import { useLcuSession } from "./lib/useLcuSession";
 import { useOverlayHudBridge } from "./lib/useOverlayHudBridge";
@@ -76,7 +77,7 @@ export default function App() {
 }
 
 function MainApp() {
-  const [nav, setNav] = useState<NavId>("session");
+  const [nav, setNav] = useState<NavId>("profile");
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   /** Block LCU auto-persists until disk settings are loaded (avoids wiping API key). */
   const [settingsReady, setSettingsReady] = useState(false);
@@ -95,11 +96,26 @@ function MainApp() {
   const ownSummoner =
     mergeSummoner(settings.linkedSummoner, session.summoner) ??
     settings.linkedSummoner;
+  const sessionKind = sessionKindFromPhase(
+    session.phase,
+    session.inGame,
+    session.lobbyMemberCount,
+  );
+  const sessionAvailable = sessionKind !== "idle";
 
   // Launch-only update check - no intervals, no later polls.
   useEffect(() => {
     void checkForUpdateOnLaunch(setUpdatePhase);
   }, []);
+
+  // Session tab only when lobby / ready check / champ select / live is active.
+  useEffect(() => {
+    if (sessionAvailable) {
+      setNav((prev) => (prev === "settings" || prev === "champion" ? prev : "session"));
+      return;
+    }
+    setNav((prev) => (prev === "session" ? "profile" : prev));
+  }, [sessionAvailable]);
 
   // Persist core identity after first successful LCU connect (Riot ID + icon/level).
   useEffect(() => {
@@ -157,6 +173,7 @@ function MainApp() {
       return;
     }
     if (id === "champion") return;
+    if (id === "session" && !sessionAvailable) return;
     setViewedChampionId(null);
     setNav(id);
   }
@@ -317,6 +334,7 @@ function MainApp() {
         <Sidebar
           nav={nav}
           onNav={setNav}
+          sessionAvailable={sessionAvailable}
           connected={session.connected}
           phase={session.phase}
           inGame={session.inGame}
@@ -325,7 +343,7 @@ function MainApp() {
           onOpenProfile={openOwnProfile}
         />
         <main className="content">
-          {nav === "session" && (
+          {nav === "session" && sessionAvailable && (
             <SessionView session={session} settings={settings} patch={patch} />
           )}
           {nav === "profile" && (

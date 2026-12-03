@@ -4,6 +4,13 @@
   box-sizing: border-box;
 }
 
+/* Cursor policy: only default + pointer (no not-allowed / help / grab / wait). */
+button:disabled,
+[disabled],
+:disabled {
+  cursor: var(--cursor-default);
+}
+
 html,
 body,
 #root {
@@ -66,7 +73,7 @@ button:hover {
 
 button:disabled {
   opacity: 0.55;
-  cursor: not-allowed;
+  cursor: var(--cursor-default);
 }
 
 input,
@@ -303,6 +310,18 @@ label {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 16%, var(--bg-soft));
   border-color: transparent;
+}
+
+.sidebar-nav button:disabled {
+  opacity: 0.38;
+  cursor: var(--cursor-default);
+  color: var(--muted);
+  background: transparent;
+}
+
+.sidebar-nav button:disabled:hover {
+  color: var(--muted);
+  background: transparent;
 }
 
 .nav-icon {
@@ -726,7 +745,7 @@ button.match-stats-recent-btn:hover .match-stats-recent-name {
 .game-tooltip-anchor {
   display: inline-flex;
   line-height: 0;
-  cursor: help;
+  cursor: var(--cursor-default);
 }
 
 .game-tooltip {
@@ -2275,7 +2294,7 @@ button.linkish:hover {
 
 .toggle:disabled {
   opacity: 0.5;
-  cursor: not-allowed;
+  cursor: var(--cursor-default);
 }
 
 .toggle-thumb {
@@ -2348,7 +2367,7 @@ button.linkish:hover {
   gap: 0.7rem;
   min-width: 0;
   width: 100%;
-  cursor: help;
+  cursor: var(--cursor-default);
 }
 
 .badge-card-crest {
@@ -2423,7 +2442,7 @@ button.linkish:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: help;
+  cursor: var(--cursor-default);
 }
 
 .match-badge-chip.is-pos {
@@ -2931,14 +2950,14 @@ button.linkish:hover {
 }
 
 .champ-select-player.is-reorderable {
-  cursor: grab;
+  cursor: var(--cursor-pointer);
   user-select: none;
   -webkit-user-select: none;
 }
 
 .champ-select.is-reordering,
 .champ-select.is-reordering .champ-select-player.is-reorderable {
-  cursor: grabbing;
+  cursor: var(--cursor-pointer);
 }
 
 .champ-select-team.is-mirror .champ-select-player-name,
@@ -3147,7 +3166,7 @@ button.linkish:hover {
 
 .build-suggest-chip:disabled {
   opacity: 0.55;
-  cursor: wait;
+  cursor: var(--cursor-default);
 }
 
 .build-suggest-rec {
@@ -4043,11 +4062,11 @@ html.is-overlay-window #root {
 
 .live-overlay-root.is-interactive .live-ov-widget.is-interactive {
   pointer-events: auto;
-  cursor: grab;
+  cursor: var(--cursor-pointer);
 }
 
 .live-overlay-root.is-interactive .live-ov-widget.is-interactive:active {
-  cursor: grabbing;
+  cursor: var(--cursor-pointer);
 }
 
 .live-ov-skill {

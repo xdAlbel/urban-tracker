@@ -6,6 +6,8 @@ import { PlayerCard } from "./PlayerCard";
 type Props = {
   nav: NavId;
   onNav: (id: NavId) => void;
+  /** Lobby / ready check / champ select / live — Session nav is off when idle. */
+  sessionAvailable?: boolean;
   connected: boolean;
   phase: string;
   inGame: boolean;
@@ -22,6 +24,7 @@ const ITEMS: { id: NavId; label: string; icon: LucideIcon }[] = [
 export function Sidebar({
   nav,
   onNav,
+  sessionAvailable = false,
   connected,
   phase,
   inGame,
@@ -35,17 +38,24 @@ export function Sidebar({
         <nav className="sidebar-nav">
           {ITEMS.map((item) => {
             const Icon = item.icon;
+            const disabled = item.id === "session" && !sessionAvailable;
             return (
               <button
                 key={item.id}
                 type="button"
                 className={nav === item.id ? "active" : ""}
+                disabled={disabled}
                 onClick={(e) => {
+                  if (disabled) return;
                   onNav(item.id);
                   // Drop focus so the rail collapses on mouse leave (not stuck open)
                   (e.currentTarget as HTMLButtonElement).blur();
                 }}
-                title={item.label}
+                title={
+                  disabled
+                    ? "Session — available in lobby, champ select, or live game"
+                    : item.label
+                }
                 aria-label={item.label}
               >
                 <span className="nav-icon">
