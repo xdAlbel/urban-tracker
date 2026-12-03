@@ -8,6 +8,22 @@ export type UrbanPatchNote = {
 /** Hardcoded Urban Alpha release notes (newest first). */
 export const URBAN_PATCH_NOTES: UrbanPatchNote[] = [
   {
+    tag: "v0.1.9",
+    title: "Urban Alpha v0.1.9",
+    date: "2026-12-03",
+    body: [
+      "Champion page build stats now match live / overlay recommendations",
+      "Performance improvements",
+      "Shared type scale for readable UI text",
+      "Fixed Live HUD overlay missing or sticking after consecutive games",
+      "Rune pages import as Urban - <build> <Champ> with alternative numbering",
+      "Profile tabs stay sticky while scrolling",
+      "Match history shows recently played with",
+      "ADC 7th item slot support plus clearer role-quest tooltips",
+      "Search auto-detects region, emerald badge icon fixed",
+    ].join("\n"),
+  },
+  {
     tag: "v0.1.4",
     title: "Urban Alpha v0.1.4",
     date: "2026-12-02",

@@ -1,6 +1,6 @@
 [package]
 name = "urban-tracker"
-version = "0.1.8"
+version = "0.1.9"
 description = "Urban — League of Legends desktop tracker (LCU + Live Client + Riot API)"
 authors = ["you"]
 edition = "2021"
