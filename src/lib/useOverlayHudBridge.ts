@@ -66,6 +66,10 @@ export function useOverlayHudBridge(
   const previewRef = useRef(false);
   const shownRef = useRef(false);
   const trackingActiveRef = useRef(true);
+  /** Live Client game identity — reset trackers when this changes. */
+  const gameIdRef = useRef<string>("");
+  const lastGameTimeRef = useRef(0);
+  const champIdRef = useRef(0);
   const overlayCfgRef = useRef(
     normalizeLiveHudOverlay(settings.overlays?.liveHudOverlay),
   );
@@ -122,9 +126,11 @@ export function useOverlayHudBridge(
       }
     }
 
-    function publish(payload: OverlayHudPayload) {
-      // Skip IPC while the tracker has the overlay hidden (alt-tab / minimize).
+    function publish(payload: OverlayHudPayload, force = false) {
+      // Skip *repeat* in-game IPC while hidden; always publish leave / identity
+      // transitions so the overlay never stays on the previous match.
       if (
+        !force &&
         !trackingActiveRef.current &&
         !previewRef.current &&
         payload.inGame
@@ -132,14 +138,77 @@ export function useOverlayHudBridge(
         return;
       }
       const fp = payloadFingerprint(payload);
-      if (fp === lastFpRef.current) return;
+      if (!force && fp === lastFpRef.current) return;
       lastFpRef.current = fp;
       void emit(OVERLAY_HUD_EVENT, payload);
     }
 
-    function recompute() {
+    function resetMatchState() {
+      trackerRef.current.clear();
+      purchaseRef.current.clear();
+      recsRef.current = null;
+      recKeyRef.current = "";
+      lastFpRef.current = "";
+      champIdRef.current = 0;
+      lastGameTimeRef.current = 0;
+      clearLiveRecsCache();
+    }
+
+    /** Detect new match / remake via gameId or gameTime rewind. */
+    function noteLiveIdentity(data: LiveData | null): boolean {
+      if (!data) {
+        if (gameIdRef.current || lastGameTimeRef.current > 0) {
+          gameIdRef.current = "";
+          resetMatchState();
+          return true;
+        }
+        return false;
+      }
+      const rawId = data.gameData?.gameId;
+      const nextId =
+        rawId != null && String(rawId).trim() !== ""
+          ? String(rawId)
+          : "";
+      const gameTime = Number(data.gameData?.gameTime) || 0;
+      let changed = false;
+
+      if (nextId && gameIdRef.current && nextId !== gameIdRef.current) {
+        resetMatchState();
+        changed = true;
+      } else if (
+        gameTime < 45 &&
+        lastGameTimeRef.current > 90
+      ) {
+        // Live Client sometimes omits gameId between matches — treat remake
+        // / new game time rewind like a match boundary.
+        resetMatchState();
+        changed = true;
+      }
+      if (nextId) gameIdRef.current = nextId;
+      lastGameTimeRef.current = gameTime;
+
+      const me = findActivePlayer(data);
+      const champId =
+        championIdFromName(me?.championName) ??
+        championIdFromName(me?.rawChampionName) ??
+        0;
+      if (
+        champId > 0 &&
+        champIdRef.current > 0 &&
+        champId !== champIdRef.current
+      ) {
+        recsRef.current = null;
+        recKeyRef.current = "";
+        lastFpRef.current = "";
+        changed = true;
+      }
+      if (champId > 0) champIdRef.current = champId;
+      return changed;
+    }
+
+    function recompute(forcePublish = false) {
       if (previewRef.current && !inGameRef.current) {
-        publish(sampleOverlayHudPayload());
+        publish(sampleOverlayHudPayload(), true);
         return;
       }
       const data = dataRef.current;
@@ -160,7 +229,7 @@ export function useOverlayHudBridge(
             recsRef.current,
             purchaseRef.current,
           );
-          publish(payload);
+          publish(payload, forcePublish);
         });
       }
       const payload = buildOverlayHudPayload(
@@ -170,7 +239,7 @@ export function useOverlayHudBridge(
         recsRef.current,
         purchaseRef.current,
       );
-      publish(payload);
+      publish(payload, forcePublish);
       void syncWindow(inGameRef.current);
     }
 
@@ -233,37 +302,40 @@ export function useOverlayHudBridge(
 
     api.liveSnapshot().then((snap) => {
       if (cancelled) return;
+      const wasInGame = inGameRef.current;
       inGameRef.current = Boolean(snap.inGame);
       if (snap.data) dataRef.current = snap.data as LiveData;
+      const identityChanged = noteLiveIdentity(
+        inGameRef.current ? (snap.data as LiveData | null) : null,
+      );
       if (!inGameRef.current) {
-        trackerRef.current.clear();
-        purchaseRef.current.clear();
+        resetMatchState();
       }
       maybeFetchRecs();
-      recompute();
+      recompute(
+        identityChanged || wasInGame !== inGameRef.current,
+      );
     });
 
     const unsubs = [
       listen<LiveData>("live-update", (ev) => {
+        const wasInGame = inGameRef.current;
         dataRef.current = ev.payload;
         inGameRef.current = true;
+        const identityChanged = noteLiveIdentity(ev.payload);
         maybeFetchRecs();
-        recompute();
+        recompute(identityChanged || !wasInGame);
       }),
       listen<{ inGame?: boolean }>("live-status", (ev) => {
         if (ev.payload.inGame === false) {
           inGameRef.current = false;
           dataRef.current = null;
-          trackerRef.current.clear();
-          purchaseRef.current.clear();
-          recsRef.current = null;
-          recKeyRef.current = "";
-          lastFpRef.current = "";
+          gameIdRef.current = "";
+          resetMatchState();
           // Drop layout preview when the match ends so stubs don't linger.
           previewRef.current = false;
           void emit(OVERLAY_PREVIEW_EVENT, { preview: false });
-          clearLiveRecsCache();
-          publish(emptyPayload());
+          publish(emptyPayload(), true);
           void syncWindow(false);
         }
       }),
@@ -271,11 +343,11 @@ export function useOverlayHudBridge(
         previewRef.current = Boolean(ev.payload?.preview);
         if (previewRef.current) {
           trackingActiveRef.current = true;
-          publish(sampleOverlayHudPayload());
+          publish(sampleOverlayHudPayload(), true);
           shownRef.current = false; // force syncWindow to show
           void syncWindow(true);
         } else {
-          recompute();
+          recompute(true);
         }
       }),
       listen<{ active?: boolean }>(OVERLAY_TRACKING_EVENT, (ev) => {
@@ -284,7 +356,7 @@ export function useOverlayHudBridge(
         trackingActiveRef.current = active || previewRef.current;
         if (trackingActiveRef.current && !was) {
           lastFpRef.current = "";
-          recompute();
+          recompute(true);
         }
       }),
       listen<LiveHudOverlaySettings>(OVERLAY_LAYOUT_EVENT, (ev) => {

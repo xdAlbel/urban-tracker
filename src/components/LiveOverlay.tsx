@@ -26,7 +26,6 @@ import {
   OVERLAY_LAYOUT_EVENT,
   OVERLAY_PREVIEW_EVENT,
   OVERLAY_SETTINGS_EVENT,
-  OVERLAY_TRACKING_EVENT,
   setOverlayPreview,
 } from "../lib/useOverlayHudBridge";
 import { api } from "../lib/tauri";
@@ -726,11 +725,10 @@ export function LiveOverlay() {
   }, [ready, hud.championId]);
 
   useEffect(() => {
-    let trackingActive = true;
-    let previewOn = false;
+    // Always apply HUD payloads — Win32 hides the window when tracking is
+    // inactive. Dropping updates here left stale game-1 widgets after a gap.
     const unsubs = [
       listen<OverlayHudPayload>(OVERLAY_HUD_EVENT, (ev) => {
-        if (!trackingActive && !previewOn) return;
         setHud(ev.payload ?? emptyPayload());
       }),
       listen<LiveHudOverlaySettings>(OVERLAY_SETTINGS_EVENT, (ev) => {
@@ -738,11 +736,7 @@ export function LiveOverlay() {
         setCfg(normalizeLiveHudOverlay(ev.payload));
       }),
       listen<{ preview?: boolean }>(OVERLAY_PREVIEW_EVENT, (ev) => {
-        previewOn = Boolean(ev.payload?.preview);
-        setPreview(previewOn);
-      }),
-      listen<{ active?: boolean }>(OVERLAY_TRACKING_EVENT, (ev) => {
-        trackingActive = Boolean(ev.payload?.active);
+        setPreview(Boolean(ev.payload?.preview));
       }),
     ];
     return () => {

@@ -82,7 +82,11 @@ export type LiveData = {
     };
   };
   allPlayers?: LivePlayer[];
-  gameData?: { gameTime?: number };
+  gameData?: {
+    gameTime?: number;
+    /** Live Client game id — changes between matches. */
+    gameId?: number | string;
+  };
 };
 
 export type OverlayBuildStep = {

@@ -78,6 +78,8 @@ struct TrackerShared {
     last_emit: Mutex<Option<OverlayTrackingPayload>>,
     last_location_refresh: Mutex<Instant>,
     sticky_foreground: AtomicBool,
+    /// Last League hwnd we applied against — hwnd swap forces overlay re-place.
+    last_game_hwnd: AtomicIsize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,6 +111,7 @@ pub fn start(app: AppHandle) {
         last_emit: Mutex::new(None),
         last_location_refresh: Mutex::new(Instant::now() - Duration::from_secs(1)),
         sticky_foreground: AtomicBool::new(false),
+        last_game_hwnd: AtomicIsize::new(0),
     };
     let _ = TRACKER.set(shared);
 
@@ -382,6 +385,65 @@ fn read_game_state(hwnd_val: isize, sticky_fg: bool) -> Option<CachedGameState> 
 }
 
 #[cfg(windows)]
+fn event_needs_league_rebinding(event: u32) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND,
+        EVENT_SYSTEM_MINIMIZEEND,
+    };
+    event == EVENT_SYSTEM_FOREGROUND
+        || event == EVENT_OBJECT_SHOW
+        || event == EVENT_OBJECT_UNCLOAKED
+        || event == EVENT_SYSTEM_MINIMIZEEND
+}
+
+#[cfg(windows)]
+fn rebind_league_hwnd(t: &TrackerShared) {
+    let found = find_league_hwnd().unwrap_or(0);
+    let cached = t
+        .cache
+        .lock()
+        .ok()
+        .and_then(|g| g.map(|s| s.hwnd))
+        .unwrap_or(0);
+    if found == 0 {
+        if cached != 0 {
+            if let Ok(mut g) = t.cache.lock() {
+                *g = None;
+            }
+            t.sticky_foreground.store(false, Ordering::SeqCst);
+            t.dirty.store(true, Ordering::SeqCst);
+        }
+        return;
+    }
+    if found == cached {
+        t.dirty.store(true, Ordering::SeqCst);
+        return;
+    }
+    let sticky = t.sticky_foreground.load(Ordering::SeqCst);
+    if let Some(state) = read_game_state(found, sticky) {
+        if let Ok(mut g) = t.cache.lock() {
+            *g = Some(state);
+        }
+        t.dirty.store(true, Ordering::SeqCst);
+    }
+}
+
+#[cfg(windows)]
+fn overlay_hwnd_is_visible(hwnd_val: isize) -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{IsWindow, IsWindowVisible};
+
+    if hwnd_val == 0 {
+        return false;
+    }
+    let hwnd = HWND(hwnd_val as *mut _);
+    if hwnd.is_invalid() || !unsafe { IsWindow(hwnd).as_bool() } {
+        return false;
+    }
+    unsafe { IsWindowVisible(hwnd).as_bool() }
+}
+
+#[cfg(windows)]
 unsafe extern "system" fn win_event_proc(
     _hook: windows::Win32::UI::Accessibility::HWINEVENTHOOK,
     event: u32,
@@ -392,7 +454,10 @@ unsafe extern "system" fn win_event_proc(
     _dwms_event_time: u32,
 ) {
     use windows::Win32::UI::WindowsAndMessaging::{
-        EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, OBJID_WINDOW,
+        EVENT_OBJECT_CLOAKED, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
+        EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED,
+        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART,
+        OBJID_WINDOW,
     };
 
     if id_object != OBJID_WINDOW.0 || id_child != 0 {
@@ -400,7 +465,9 @@ unsafe extern "system" fn win_event_proc(
     }
     let Some(t) = TRACKER.get() else { return };
     if hwnd.is_invalid() {
-        if event == EVENT_SYSTEM_FOREGROUND {
+        if event_needs_league_rebinding(event) {
+            rebind_league_hwnd(t);
+        } else if event == EVENT_SYSTEM_FOREGROUND {
             t.dirty.store(true, Ordering::SeqCst);
         }
         return;
@@ -423,9 +490,23 @@ unsafe extern "system" fn win_event_proc(
                 t.sticky_foreground.store(false, Ordering::SeqCst);
                 t.dirty.store(true, Ordering::SeqCst);
             }
+            // New game window may already exist — rebind if possible.
+            rebind_league_hwnd(t);
         }
-        e if e == EVENT_SYSTEM_FOREGROUND => {
-            t.dirty.store(true, Ordering::SeqCst);
+        e if e == EVENT_SYSTEM_FOREGROUND
+            || e == EVENT_OBJECT_SHOW
+            || e == EVENT_OBJECT_UNCLOAKED
+            || e == EVENT_SYSTEM_MINIMIZEEND =>
+        {
+            rebind_league_hwnd(t);
+        }
+        e if e == EVENT_OBJECT_HIDE
+            || e == EVENT_OBJECT_CLOAKED
+            || e == EVENT_SYSTEM_MINIMIZESTART =>
+        {
+            if cached_hwnd == 0 || hwnd_val == cached_hwnd {
+                t.dirty.store(true, Ordering::SeqCst);
+            }
         }
         e if e == EVENT_OBJECT_LOCATIONCHANGE => {
             if cached_hwnd != 0 && hwnd_val == cached_hwnd {
@@ -445,11 +526,13 @@ unsafe extern "system" fn win_event_proc(
 
 #[cfg(windows)]
 fn tracker_thread_win32() {
-    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Foundation::{HANDLE, HWND};
     use windows::Win32::UI::Accessibility::SetWinEventHook;
     use windows::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, MsgWaitForMultipleObjects, PeekMessageW, TranslateMessage,
-        EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, MSG,
+        DispatchMessageW, IsWindow, MsgWaitForMultipleObjects, PeekMessageW, TranslateMessage,
+        EVENT_OBJECT_CLOAKED, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
+        EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED,
+        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, MSG,
         PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
     };
 
@@ -483,6 +566,35 @@ fn tracker_thread_win32() {
                 0,
                 flags,
             ),
+            // League load/uncloak after consecutive games often fires these
+            // instead of FOREGROUND — keep overlay show/hide event-driven.
+            SetWinEventHook(
+                EVENT_OBJECT_SHOW,
+                EVENT_OBJECT_HIDE,
+                None,
+                Some(win_event_proc),
+                0,
+                0,
+                flags,
+            ),
+            SetWinEventHook(
+                EVENT_OBJECT_CLOAKED,
+                EVENT_OBJECT_UNCLOAKED,
+                None,
+                Some(win_event_proc),
+                0,
+                0,
+                flags,
+            ),
+            SetWinEventHook(
+                EVENT_SYSTEM_MINIMIZESTART,
+                EVENT_SYSTEM_MINIMIZEEND,
+                None,
+                Some(win_event_proc),
+                0,
+                0,
+                flags,
+            ),
         ]
     };
 
@@ -504,7 +616,32 @@ fn tracker_thread_win32() {
 
         let Some(t) = TRACKER.get() else { continue };
 
-        if !game_known {
+        // Heartbeat on the existing wait timeout: rebind if cached hwnd died
+        // or a new RiotWindowClass replaced it between games.
+        let cached_hwnd = t
+            .cache
+            .lock()
+            .ok()
+            .and_then(|g| g.map(|s| s.hwnd))
+            .unwrap_or(0);
+        let found = find_league_hwnd().unwrap_or(0);
+        let cached_alive = if cached_hwnd == 0 {
+            false
+        } else {
+            let hwnd = HWND(cached_hwnd as *mut _);
+            !hwnd.is_invalid() && unsafe { IsWindow(hwnd).as_bool() }
+        };
+        if found != 0 && (found != cached_hwnd || !cached_alive) {
+            rebind_league_hwnd(t);
+        } else if found == 0 && cached_hwnd != 0 {
+            if !cached_alive {
+                if let Ok(mut g) = t.cache.lock() {
+                    *g = None;
+                }
+                t.sticky_foreground.store(false, Ordering::SeqCst);
+                t.dirty.store(true, Ordering::SeqCst);
+            }
+        } else if !game_known {
             if let Some(hwnd) = find_league_hwnd() {
                 let sticky = t.sticky_foreground.load(Ordering::SeqCst);
                 if let Some(state) = read_game_state(hwnd, sticky) {
@@ -585,10 +722,21 @@ fn refresh_and_apply(t: &TrackerShared) {
         shown: should_show,
     };
 
+    let game_hwnd = game.map(|g| g.hwnd).unwrap_or(0);
+    let prev_game_hwnd = t.last_game_hwnd.swap(game_hwnd, Ordering::SeqCst);
+    let game_hwnd_changed = game_hwnd != 0 && game_hwnd != prev_game_hwnd;
+
+    // Same monitor rect across consecutive games can leave the overlay SW_HIDE
+    // while last_applied still says shown — force re-show when actually hidden
+    // or when League's hwnd was replaced between matches.
+    let overlay_needs_show = should_show
+        && overlay_hwnd != 0
+        && (game_hwnd_changed || !overlay_hwnd_is_visible(overlay_hwnd));
+
     let geometry_changed = match t.last_applied.lock() {
         Ok(mut last) => {
             let diff = *last != Some(next_applied);
-            if diff {
+            if diff || overlay_needs_show {
                 *last = Some(next_applied);
             }
             diff
@@ -596,7 +744,7 @@ fn refresh_and_apply(t: &TrackerShared) {
         Err(_) => true,
     };
 
-    if geometry_changed && overlay_hwnd != 0 {
+    if (geometry_changed || overlay_needs_show) && overlay_hwnd != 0 {
         apply_overlay_hwnd(overlay_hwnd, should_show, target);
     }
 
