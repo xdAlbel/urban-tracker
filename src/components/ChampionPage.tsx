@@ -586,7 +586,8 @@ export function ChampionPage({ championId, settings, patch }: Props) {
       patch: apiPatch,
       role,
       tier: "EMERALD_PLUS",
-      limit: 1,
+      // Match live/overlay (limit affects primaryBuild spine composition).
+      limit: 3,
     })
       .then((first) => {
         if (cancelled) return;
@@ -640,7 +641,7 @@ export function ChampionPage({ championId, settings, patch }: Props) {
       patch: apiPatch,
       role,
       tier: "EMERALD_PLUS",
-      limit: 1,
+      limit: 3,
       archetype: activeBuildKey,
     })
       .then((recs) => {

@@ -437,6 +437,18 @@ export type AssembleBuildOptions = {
   lockedSitIds?: Partial<Record<4 | 5 | 6, number>>;
 };
 
+/**
+ * Inventory: boots + 5 legendaries = 6 slots.
+ * Only ADC (BOTTOM) gets a 6th legendary recommendation (sell-boots endgame).
+ */
+export function sitSlotsForRole(
+  role: string | null | undefined,
+): Array<4 | 5 | 6> {
+  const r = (role || "").toUpperCase();
+  if (r === "BOTTOM" || r === "ADC") return [4, 5, 6];
+  return [4, 5];
+}
+
 function withForcedPrimary(
   candidates: RawOption[],
   forcedId: number | null | undefined,
@@ -456,9 +468,10 @@ function withForcedPrimary(
 }
 
 /**
- * One build timeline: starter → flex → boots → core1 → core2 → core3 → sit4 → sit5 → sit6.
- * Core / sit / boots / starter primaries follow `recs.primaryBuild` when present
- * (atomic core_path spine). Alts may come from other lists if they don't conflict.
+ * One build timeline: starter → flex → boots → core1 → core2 → core3 → sit4 → sit5
+ * (→ sit6 for ADC only). Core / sit / boots / starter primaries follow
+ * `recs.primaryBuild` when present. Alts may come from other lists if they
+ * don't conflict.
  */
 export function assembleBuildSteps(
   recs: UrbanChampionRecommendations,
@@ -474,6 +487,7 @@ export function assembleBuildSteps(
   const boots = recs.boots ?? [];
   const cores = [...(recs.corePaths ?? [])].sort(byGamesDesc);
   const situational = recs.situational ?? [];
+  const sitSlots = sitSlotsForRole(recs.role);
   const usedPrimary = new Set<number>();
   const steps: BuildStep[] = [];
 
@@ -507,7 +521,7 @@ export function assembleBuildSteps(
   for (let i = 0; i < 3; i++) {
     pushReserved(lockedCores[i] ?? pathIdsRaw[i] ?? null);
   }
-  for (const slot of [4, 5, 6] as const) {
+  for (const slot of sitSlots) {
     pushReserved(
       opts.lockedSitIds?.[slot] ?? primaryBuild?.sitItemIds?.[slot - 4] ?? null,
     );
@@ -607,7 +621,7 @@ export function assembleBuildSteps(
     });
   }
 
-  for (const slot of [4, 5, 6] as const) {
+  for (const slot of sitSlots) {
     const lockedId = opts.lockedSitIds?.[slot] ?? null;
     const preferSitId =
       lockedId ??
@@ -890,6 +904,7 @@ export function resolveBuildPlan(
   // Place each bought item on the earliest timeline step that lists it
   // (spine or cross-path alt), so finishing the final item does not shove
   // an alternate into a new trailing recommended slot.
+  const sitSlots = sitSlotsForRole(recs.role);
   const lockedCoreIds: Array<number | null> = [null, null, null];
   const lockedSitIds: Partial<Record<4 | 5 | 6, number>> = {};
   const slotTaken = new Set<string>();
@@ -914,7 +929,7 @@ export function resolveBuildPlan(
       if (placed) break;
     }
     if (placed) continue;
-    for (const slot of [4, 5, 6] as const) {
+    for (const slot of sitSlots) {
       if (lockedSitIds[slot] != null) continue;
       if (
         !situationalSlotAccepts(
@@ -932,7 +947,7 @@ export function resolveBuildPlan(
     if (placed) continue;
     // Fallback: prefer empty sit over empty core so an early sit buy does not
     // rewrite an unfinished spine primary.
-    for (const slot of [4, 5, 6] as const) {
+    for (const slot of sitSlots) {
       if (placeLock(`sit-${slot}`, id)) {
         placed = true;
         break;

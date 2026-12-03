@@ -466,6 +466,9 @@ export function buildOverlayStepsFromPlan(
   const out: OverlayBuildStep[] = [];
   const usedPrimary = new Set<number>();
   for (const step of steps) {
+    // Flex (lone Dark Seal / Refillable) is optional — never gate overlay
+    // progression on buying it. Live/champion panels still show the Flex row.
+    if (step.id === "flex") continue;
     // Prefer the marked recommended option; never fall back onto a duplicate
     // of an earlier primary (that promoted "last alt" goals after completion).
     let primary =
@@ -551,13 +554,22 @@ function consumeAcceptMatch(pool: number[], accept: number[]): boolean {
   return true;
 }
 
+function stepSatisfiedInPool(step: OverlayBuildStep, pool: number[]): boolean {
+  const bag = [...pool];
+  return (
+    consumeAcceptMatch(bag, stepPrimaryIds(step)) ||
+    consumeAcceptMatch(bag, stepAcceptIds(step))
+  );
+}
+
 /**
  * Next incomplete step. Exact or upgrade matches count. Lifetime purchase
  * history still counts after sells (e.g. starter sold for inventory space).
  *
- * Soft-skip an earlier step only when that step's **primary** is already
- * satisfied (owned/history). Do NOT jump past an unfinished spine step just
- * because a later recommended item (or alt) appears in the bag.
+ * Soft-skip an earlier step when that step's primary/alt is already
+ * satisfied. Unfinished **boots** are also soft-skipped when a later
+ * recommended step is already owned — live games often rush a legendary
+ * before finishing boots, and the tracker should follow that.
  */
 export function nextBuildStepIndex(
   steps: OverlayBuildStep[],
@@ -587,6 +599,23 @@ export function nextBuildStepIndex(
     }
     if (consumeAcceptMatch(hist, accept)) {
       continue;
+    }
+
+    // Boots timing varies a lot — if the player already completed a later
+    // recommended step, don't block the tracker on unfinished boots.
+    if (step.id === "boots") {
+      let laterOwned = false;
+      for (let j = i + 1; j < steps.length; j++) {
+        const later = steps[j]!;
+        if (
+          stepSatisfiedInPool(later, inventory) ||
+          stepSatisfiedInPool(later, purchaseHistory)
+        ) {
+          laterOwned = true;
+          break;
+        }
+      }
+      if (laterOwned) continue;
     }
 
     // Incomplete primary and no match on this step — stay here even if a
