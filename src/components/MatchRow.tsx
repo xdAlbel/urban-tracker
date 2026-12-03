@@ -11,6 +11,7 @@ import {
   spellTip,
 } from "../lib/ddragon";
 import { formatCompact } from "../lib/championTier";
+import { ROLE_QUEST_IN_PROGRESS_IDS } from "../lib/overlayHud";
 import { queueLabel } from "../lib/queueNames";
 import type { SummonerInfo } from "../lib/types";
 import type { UrbanBadgeAward } from "../lib/urbanApi";
@@ -36,14 +37,6 @@ function padItems(raw: number[] | undefined): number[] {
   while (items.length < 7) items.push(0);
   return items;
 }
-
-/**
- * In-progress quest trackers in `roleBoundItem` — not inventory items.
- * Completed quests store boots / rewards here (client 7th slot).
- */
-const ROLE_QUEST_IN_PROGRESS_IDS = new Set([
-  1090, 1091, 1092, 1093, 1094, 1200, 1201, 1202, 1203, 1204, 1222,
-]);
 
 function roleSlotContent(match: MatchSummary): {
   itemId?: number;

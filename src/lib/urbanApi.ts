@@ -245,6 +245,14 @@ export type UrbanRankedStat = {
   };
 };
 
+/** Stat with the highest game count (top recommended option). */
+export function mostUsedStat(
+  stats: UrbanRankedStat[],
+): UrbanRankedStat | undefined {
+  if (stats.length === 0) return undefined;
+  return stats.reduce((best, s) => (s.games > best.games ? s : best));
+}
+
 /** Composed spine from the API (atomic core_path + uniqueness-filtered sit). */
 export type UrbanPrimaryBuild = {
   corePathKey: string;
@@ -583,16 +591,6 @@ export async function urbanRiotSummonerByPuuid(
     opts,
     { region: ctx.region },
   )) as Record<string, unknown>;
-}
-
-export async function urbanRiotRankedByPuuid(
-  opts: UrbanRiotOpts,
-  puuid: string,
-): Promise<unknown> {
-  const ctx = requireUrbanRiot(opts);
-  return urbanRiotGet(`/riot/ranked/${encodeURIComponent(puuid)}`, opts, {
-    region: ctx.region,
-  });
 }
 
 export async function urbanRiotChampionMasteries(

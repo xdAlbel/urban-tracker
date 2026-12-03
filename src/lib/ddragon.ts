@@ -579,40 +579,6 @@ export function itemIsBoots(itemId: number | undefined | null): boolean {
   return bootsItemIds.has(Number(itemId));
 }
 
-/** Direct component ids for an item (`from`). */
-export function itemComponents(itemId: number | undefined | null): number[] {
-  if (itemId == null || itemId === 0) return [];
-  return itemFromIds.get(Number(itemId)) ?? [];
-}
-
-/** Direct upgrade targets for an item (`into`). */
-export function itemUpgrades(itemId: number | undefined | null): number[] {
-  if (itemId == null || itemId === 0) return [];
-  return itemIntoIds.get(Number(itemId)) ?? [];
-}
-
-/** All ancestors + self + descendants via from/into (BFS). */
-export function relatedItemIds(itemId: number | undefined | null): number[] {
-  const root = Number(itemId);
-  if (!Number.isFinite(root) || root <= 0) return [];
-  const out: number[] = [];
-  const seen = new Set<number>();
-  const queue = [root];
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    out.push(id);
-    for (const next of itemFromIds.get(id) ?? []) {
-      if (!seen.has(next)) queue.push(next);
-    }
-    for (const next of itemIntoIds.get(id) ?? []) {
-      if (!seen.has(next)) queue.push(next);
-    }
-  }
-  return out;
-}
-
 /**
  * True when `owned` is the same as `target` or an upgrade of it
  * (reachable by following Data Dragon `into` from `target`).

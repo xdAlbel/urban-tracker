@@ -13,7 +13,6 @@ export type LcuSessionState = {
   lobbyMemberCount: number;
   summoner: SummonerInfo | null;
   champSelect: Record<string, unknown> | null;
-  currentRunes: Record<string, unknown> | null;
   /** Last known LCU shard (kept across disconnect). */
   platformRegion: string | null;
   inGame: boolean;
@@ -26,7 +25,6 @@ const initial: LcuSessionState = {
   lobbyMemberCount: 0,
   summoner: null,
   champSelect: null,
-  currentRunes: null,
   platformRegion: null,
   inGame: false,
   error: null,
@@ -57,11 +55,6 @@ function applyStatus(
         ? prev.champSelect
         : ((status.champSelect as Record<string, unknown> | null) ??
           prev.champSelect),
-    currentRunes:
-      status.currentRunes === undefined
-        ? prev.currentRunes
-        : ((status.currentRunes as Record<string, unknown> | null) ??
-          prev.currentRunes),
     platformRegion: nextRegion,
   };
 }
@@ -151,9 +144,6 @@ export function useLcuSession(): LcuSessionState {
               ? ev.payload
               : null,
         }));
-      }),
-      listen<Record<string, unknown>>("lcu-runes", (ev) => {
-        setState((prev) => ({ ...prev, currentRunes: ev.payload }));
       }),
       listen("live-update", () => {
         setState((prev) => ({ ...prev, inGame: true }));

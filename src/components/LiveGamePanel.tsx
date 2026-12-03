@@ -8,7 +8,6 @@ import {
   type AssembledSkillPath,
   type BuildStep,
 } from "../lib/buildSuggest";
-import { uiRoleToApiRole } from "../lib/champSelect";
 import {
   abilityIconUrl,
   abilityTip,
@@ -17,7 +16,6 @@ import {
   championNameFromId,
   getDdragonVersion,
   itemGold,
-  itemIconUrl,
   itemIsConsumable,
   itemTip,
   loadChampionAbilities,
@@ -37,7 +35,12 @@ import {
   liveRecsCacheKey,
   setLiveRecsCache,
 } from "../lib/liveRecsCache";
-import { buildInventoryItemIds } from "../lib/overlayHud";
+import {
+  buildInventoryItemIds,
+  liveApiRole,
+  type LiveData,
+  type LivePlayer,
+} from "../lib/overlayHud";
 import {
   getRolePriorsVersion,
   subscribeRolePriors,
@@ -53,6 +56,7 @@ import {
   ArchetypeTabs,
   shouldShowArchetypeTabs,
 } from "./ArchetypeTabs";
+import { ItemIcon } from "./ItemIcon";
 import { TeamDamageBar } from "./ChampSelectPanel";
 import {
   emptyPlayer,
@@ -62,51 +66,6 @@ import {
   TeamPlayerCell,
   type TeamPlayer,
 } from "./TeamPlayerCell";
-
-type LiveItem = {
-  itemID?: number;
-  price?: number;
-  count?: number;
-  slot?: number;
-};
-
-type LivePlayer = {
-  summonerName?: string;
-  riotIdGameName?: string;
-  riotIdTagLine?: string;
-  championName?: string;
-  rawChampionName?: string;
-  position?: string;
-  rawPosition?: string;
-  scores?: {
-    creepScore?: number;
-  };
-  items?: LiveItem[];
-  team?: string;
-  roleBoundItem?: number;
-  summonerSpells?: {
-    summonerSpellOne?: {
-      displayName?: string;
-      rawDisplayName?: string;
-      rawDescription?: string;
-    };
-    summonerSpellTwo?: {
-      displayName?: string;
-      rawDisplayName?: string;
-      rawDescription?: string;
-    };
-  };
-};
-
-type LiveData = {
-  activePlayer?: {
-    summonerName?: string;
-    level?: number;
-    roleBoundItem?: number;
-  };
-  allPlayers?: LivePlayer[];
-  gameData?: { gameTime?: number };
-};
 
 type LaneEconomy = {
   gold: number;
@@ -134,13 +93,6 @@ function formatTime(seconds?: number) {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${m}:${r.toString().padStart(2, "0")}`;
-}
-
-function liveApiRole(player: LivePlayer | null): string {
-  const raw = player?.position || player?.rawPosition || "";
-  const ui = normalizeRole(raw);
-  if (ui === "UNKNOWN" || !ui) return "MIDDLE";
-  return uiRoleToApiRole(ui);
 }
 
 function liveUiRole(player: LivePlayer): string {
@@ -277,37 +229,6 @@ function mapLivePlayer(
       cs: Number(p.scores?.creepScore) || 0,
     },
   };
-}
-
-function ItemIcon({
-  itemId,
-  size = 32,
-  count = 1,
-}: {
-  itemId: number;
-  size?: number;
-  count?: number;
-}) {
-  const src = itemIconUrl(itemId);
-  if (!src) {
-    return (
-      <span className="item-empty" style={{ width: size, height: size }} />
-    );
-  }
-  const tip = itemTip(itemId);
-  const mark = (
-    <span className="build-item-mark" style={{ width: size, height: size }}>
-      <img
-        src={src}
-        alt=""
-        width={size}
-        height={size}
-        className="build-suggest-item-icon"
-      />
-      {count > 1 ? <span className="build-item-count">x{count}</span> : null}
-    </span>
-  );
-  return tip ? <GameTooltip content={tip}>{mark}</GameTooltip> : mark;
 }
 
 const BUILD_ITEM_SIZE = 40;

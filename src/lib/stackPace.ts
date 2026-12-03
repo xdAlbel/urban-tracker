@@ -536,19 +536,3 @@ export function stacksFromLiveData(
   });
 }
 
-/** Compact fingerprint for memoized overlay publishes. */
-export function stacksFingerprint(s: OverlayStacksPayload): string {
-  if (!s.active) return "off";
-  return [
-    s.key,
-    s.mode,
-    s.currentStacks ?? "-",
-    s.goalNow,
-    s.targetGoal,
-    s.paceDelta ?? "-",
-    s.stacksPerMin ?? "-",
-    s.etaLabel,
-    s.goalAtLabel ?? "-",
-    Math.floor(s.gameTimeSec),
-  ].join("|");
-}

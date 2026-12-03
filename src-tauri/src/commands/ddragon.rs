@@ -4,19 +4,6 @@ use serde_json::{json, Value};
 use tauri::State;
 
 #[tauri::command]
-pub async fn ddragon_refresh(state: State<'_, AppState>) -> Result<Value, String> {
-    let version = ddragon::fetch_latest_version(&state.http).await?;
-    {
-        let mut v = state.ddragon_version.lock().await;
-        *v = Some(version.clone());
-    }
-    Ok(json!({
-        "version": version,
-        "cdnBase": ddragon::cdn_base(&version),
-    }))
-}
-
-#[tauri::command]
 pub async fn ddragon_version(state: State<'_, AppState>) -> Result<Value, String> {
     let version = state.ddragon_version.lock().await.clone();
     match version {

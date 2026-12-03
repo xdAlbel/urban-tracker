@@ -719,12 +719,6 @@ export function LiveOverlay() {
   }, []);
 
   useEffect(() => {
-    // Wait for boot (champion id map + CDN version) before fetching spell filenames.
-    if (!ready || !hud.championId) return;
-    void loadChampionAbilities(hud.championId);
-  }, [ready, hud.championId]);
-
-  useEffect(() => {
     // Always apply HUD payloads — Win32 hides the window when tracking is
     // inactive. Dropping updates here left stale game-1 widgets after a gap.
     const unsubs = [

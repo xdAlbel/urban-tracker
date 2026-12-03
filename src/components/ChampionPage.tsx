@@ -17,13 +17,9 @@ import {
   getDdragonVersion,
   getRuneStyle,
   getRuneStyles,
-  itemIconUrl,
-  itemTip,
   loadChampionAbilities,
   roleQuestIconUrl,
   roleQuestTip,
-  runeIconUrl,
-  runeTip,
   STAT_SHARD_ROWS,
 } from "../lib/ddragon";
 import { patchMajorMinor } from "../lib/patch";
@@ -35,6 +31,7 @@ import {
 } from "../lib/summonerSpells";
 import type { AppSettings } from "../lib/types";
 import {
+  mostUsedStat,
   urbanChampionRecommendations,
   urbanChampionWinRate,
   type UrbanChampionRecommendations,
@@ -43,6 +40,8 @@ import {
   type UrbanRoleWinRate,
 } from "../lib/urbanApi";
 import { GameTooltip } from "./GameTooltip";
+import { ItemIcon } from "./ItemIcon";
+import { RuneIcon } from "./RuneIcon";
 import { ROLE_ICONS, SpellIcon } from "./TeamPlayerCell";
 
 type Props = {
@@ -56,71 +55,6 @@ const ABILITY_SLOTS = ["P", "Q", "W", "E", "R"] as const;
 function pct(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "—";
   return `${Math.round(n * 1000) / 10}%`;
-}
-
-function mostUsedStat(stats: UrbanRankedStat[]): UrbanRankedStat | undefined {
-  if (stats.length === 0) return undefined;
-  return stats.reduce((best, s) => (s.games > best.games ? s : best));
-}
-
-function RuneIcon({
-  perkId,
-  size,
-  active = true,
-  tip: tipOverride,
-}: {
-  perkId: number;
-  size: number;
-  active?: boolean;
-  tip?: { title: string; body?: string } | null;
-}) {
-  if (!perkId) {
-    return (
-      <span className="match-row-slot" style={{ width: size, height: size }} />
-    );
-  }
-  const src = runeIconUrl(perkId);
-  const style = getRuneStyle(perkId);
-  const tip =
-    tipOverride ??
-    runeTip(perkId) ??
-    (style ? { title: style.name, body: "Rune path" } : null);
-  if (!src) {
-    return (
-      <span className="match-row-slot" style={{ width: size, height: size }} />
-    );
-  }
-  const img = (
-    <img
-      src={src}
-      alt={tip?.title || ""}
-      width={size}
-      height={size}
-      className={`champ-page-rune-icon${active ? " is-active" : " is-inactive"}`}
-    />
-  );
-  return tip ? <GameTooltip content={tip}>{img}</GameTooltip> : img;
-}
-
-function ItemIcon({ itemId, size = 40, count = 1 }: { itemId: number; size?: number; count?: number }) {
-  const src = itemIconUrl(itemId);
-  if (!src) {
-    return <span className="item-empty" style={{ width: size, height: size }} />;
-  }
-  const tip = itemTip(itemId);
-  const mark = (
-    <span className="build-item-mark" style={{ width: size, height: size }}>
-      <img
-        src={src}
-        alt=""
-        width={size}
-        height={size}
-        className="build-suggest-item-icon"
-      />
-      {count > 1 ? <span className="build-item-count">x{count}</span> : null}
-    </span>
-  );
-  return tip ? <GameTooltip content={tip}>{mark}</GameTooltip> : mark;
 }
 
 function AbilityIcon({

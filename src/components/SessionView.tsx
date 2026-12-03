@@ -40,18 +40,13 @@ export function SessionView({ session, settings, patch }: Props) {
     );
   }
 
-  if (kind === "lobby") {
-    return (
-      <section className="panel session-idle">
-        <h2>Lobby</h2>
-        <p className="muted">
-          In a party with {session.lobbyMemberCount} members. Waiting for champ
-          select or queue.
-        </p>
-      </section>
-    );
-  }
-
-  // Idle — Session nav is disabled; App routes away so this is unused.
-  return null;
+  return (
+    <section className="panel session-idle">
+      <h2>Lobby</h2>
+      <p className="muted">
+        In a party with {session.lobbyMemberCount} members. Waiting for champ
+        select or queue.
+      </p>
+    </section>
+  );
 }

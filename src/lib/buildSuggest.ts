@@ -721,6 +721,11 @@ export type ResolvedBuildPlan = {
   preferBootsId: number | null;
 };
 
+/** True when live clock jumped back to early game (remake / new match). */
+export function isMatchRewind(prev: number, next: number): boolean {
+  return next < 45 && prev > 90;
+}
+
 /**
  * Track build-item purchase order from Live Client inventory snapshots.
  * Live Client has no purchase timestamps, so first-seen order (with upgrade
@@ -736,7 +741,7 @@ export class BuildPurchaseTracker {
   }
 
   noteGameTime(t: number): void {
-    if (t < 45 && this.lastGameTime > 90) this.clear();
+    if (isMatchRewind(this.lastGameTime, t)) this.clear();
     this.lastGameTime = t;
   }
 

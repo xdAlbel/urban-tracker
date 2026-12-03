@@ -37,9 +37,6 @@ export type LiveHudOverlaySettings = {
   };
 };
 
-/** @deprecated Prefer LiveHudOverlaySettings; kept for Record typing. */
-export type OverlaySettings = LiveHudOverlaySettings;
-
 export const LIVE_HUD_OVERLAY_ID = "liveHudOverlay";
 
 export function defaultOverlayWidget(
@@ -235,7 +232,6 @@ export type LcuStatus = {
   wsRunning?: boolean;
   summoner?: SummonerInfo | null;
   champSelect?: Record<string, unknown> | null;
-  currentRunes?: Record<string, unknown> | null;
   phase?: string;
   lobby?: unknown;
   lobbyMemberCount?: number;

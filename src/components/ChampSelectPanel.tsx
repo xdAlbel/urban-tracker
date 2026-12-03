@@ -14,8 +14,6 @@ import {
   championIconUrl,
   championNameFromId,
   getDdragonVersion,
-  runeIconUrl,
-  runeTip,
 } from "../lib/ddragon";
 import { normalizeRole } from "../lib/matchStats";
 import {
@@ -41,6 +39,7 @@ import {
   type FlashSlot,
 } from "../lib/summonerSpells";
 import {
+  mostUsedStat,
   urbanChampionCounters,
   urbanChampionMatchup,
   urbanChampionRecommendations,
@@ -51,12 +50,13 @@ import {
   type UrbanLaneMatchup,
   type UrbanRankedStat,
 } from "../lib/urbanApi";
-import { GameTooltip } from "./GameTooltip";
 import { patchMajorMinor } from "../lib/patch";
 import {
   ArchetypeTabs,
   shouldShowArchetypeTabs,
 } from "./ArchetypeTabs";
+import { GameTooltip } from "./GameTooltip";
+import { RuneIcon } from "./RuneIcon";
 import {
   emptyPlayer,
   LANE_ORDER,
@@ -73,16 +73,6 @@ type Props = {
   /** Full DDragon version e.g. 16.23.1 - converted to major.minor for API. */
   patch: string | null;
 };
-
-function RuneIcon({ perkId, size = 22 }: { perkId: number; size?: number }) {
-  if (!perkId) return <span className="match-row-slot" />;
-  const src = runeIconUrl(perkId);
-  const tip = runeTip(perkId);
-  if (!src) return <span className="match-row-slot" />;
-  const img = <img src={src} alt={tip?.title || ""} width={size} height={size} />;
-  if (!tip) return img;
-  return <GameTooltip content={tip}>{img}</GameTooltip>;
-}
 
 /** Build label from active archetype (API labels; no renaming). */
 function activeBuildLabel(recs: UrbanChampionRecommendations | null): string {
@@ -471,13 +461,6 @@ function MatchupBar({ matchup }: { matchup: UrbanLaneMatchup | null }) {
       </div>
     </div>
   );
-}
-
-function mostUsedStat(
-  stats: UrbanRankedStat[],
-): UrbanRankedStat | undefined {
-  if (stats.length === 0) return undefined;
-  return stats.reduce((best, s) => (s.games > best.games ? s : best));
 }
 
 function RuneSuggestionRow({

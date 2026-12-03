@@ -272,15 +272,6 @@ pub async fn apply_rune_page(
     Err("No editable rune page slot available".into())
 }
 
-/// Stub: push a rune page via LCU (legacy). Prefer apply_rune_page.
-pub async fn push_rune_page_stub(
-    http: &reqwest::Client,
-    creds: &LcuCredentials,
-    page: &Value,
-) -> Result<Value, String> {
-    apply_rune_page(http, creds, page).await
-}
-
 /// Set summoner spells in active champ select.
 pub async fn apply_summoner_spells(
     http: &reqwest::Client,
@@ -296,15 +287,6 @@ pub async fn apply_summoner_spells(
         &body,
     )
     .await
-}
-
-/// Stub: push an item set via LCU. Full UX deferred.
-pub async fn push_item_set_stub(
-    http: &reqwest::Client,
-    creds: &LcuCredentials,
-    item_set: &Value,
-) -> Result<Value, String> {
-    put_json(http, creds, "/lol-item-sets/v1/item-sets/0/sets", item_set).await
 }
 
 fn parse_phase_value(value: &Value) -> String {

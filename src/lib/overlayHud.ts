@@ -2,6 +2,7 @@ import {
   assembleBuildSteps,
   assembleSkillPath,
   BuildPurchaseTracker,
+  isMatchRewind,
   resolveBuildPlan,
   starterDisplayStacks,
   type BuildStep,
@@ -31,7 +32,7 @@ import type { UrbanChampionRecommendations } from "./urbanApi";
 const LANE_ORDER = ["TOP", "JUNGLE", "MID", "ADC", "SUPPORT"] as const;
 
 /** In-progress role-quest trackers (not completed reward items). */
-const ROLE_QUEST_IN_PROGRESS_IDS = new Set([
+export const ROLE_QUEST_IN_PROGRESS_IDS = new Set([
   1090, 1091, 1092, 1093, 1094, 1200, 1201, 1202, 1203, 1204, 1222,
 ]);
 
@@ -56,6 +57,18 @@ export type LivePlayer = {
   team?: string;
   /** Season role-quest reward / boots slot when Live Client exposes it. */
   roleBoundItem?: number;
+  summonerSpells?: {
+    summonerSpellOne?: {
+      displayName?: string;
+      rawDisplayName?: string;
+      rawDescription?: string;
+    };
+    summonerSpellTwo?: {
+      displayName?: string;
+      rawDisplayName?: string;
+      rawDescription?: string;
+    };
+  };
 };
 
 export type LiveData = {
@@ -140,7 +153,7 @@ export class OverlayGoldTracker {
 
   /** Call on each live snapshot; resets on remake / leave. */
   noteGameTime(t: number): void {
-    if (t < 45 && this.lastGameTime > 90) this.tracks.clear();
+    if (isMatchRewind(this.lastGameTime, t)) this.tracks.clear();
     this.lastGameTime = t;
   }
 
@@ -500,14 +513,6 @@ export function buildOverlayStepsFromPlan(
     out.push({ id: step.id, primaryIds, altIds });
   }
   return out;
-}
-
-/** @deprecated Prefer resolveBuildPlan + buildOverlayStepsFromPlan. */
-export function buildOverlaySteps(
-  recs: UrbanChampionRecommendations | null,
-): OverlayBuildStep[] {
-  if (!recs) return [];
-  return buildOverlayStepsFromPlan(resolveBuildPlan(recs, []).steps);
 }
 
 /**

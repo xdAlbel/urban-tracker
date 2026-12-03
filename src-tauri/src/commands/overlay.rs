@@ -59,24 +59,6 @@ fn sync_overlay_styles(window: &tauri::WebviewWindow, mode: &InteractionMode) {
 }
 
 #[tauri::command]
-pub async fn list_overlays(state: State<'_, AppState>) -> Result<Value, String> {
-    let settings = state.settings.lock().await;
-    let list: Vec<Value> = OVERLAY_IDS
-        .iter()
-        .map(|id| {
-            let cfg = settings.overlays.get(*id);
-            json!({
-                "id": id,
-                "enabled": cfg.map(|c| c.enabled).unwrap_or(false),
-                "interactionMode": cfg.map(|c| &c.interaction_mode).unwrap_or(&InteractionMode::ClickThrough),
-                "open": false,
-            })
-        })
-        .collect();
-    Ok(json!(list))
-}
-
-#[tauri::command]
 pub async fn overlay_compat(state: State<'_, AppState>) -> Result<OverlayCompatStatus, String> {
     let install_path = {
         let settings = state.settings.lock().await;

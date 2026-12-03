@@ -2467,27 +2467,6 @@ button.linkish:hover {
   color: var(--danger);
 }
 
-.ok-msg {
-  color: var(--ok);
-}
-
-.pill {
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0.2rem 0.65rem;
-  font-size: 0.78rem;
-  background: var(--bg-soft);
-}
-
-.pill.ok {
-  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
-  color: var(--ok);
-}
-
-.pill.off {
-  color: var(--off);
-}
-
 .data-table {
   width: 100%;
   border-collapse: collapse;

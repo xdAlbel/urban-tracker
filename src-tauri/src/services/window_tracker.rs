@@ -161,7 +161,7 @@ pub fn overlay_compat_status(install_path: &str) -> OverlayCompatStatus {
     }
 }
 
-pub fn read_window_mode(install_path: &str) -> Option<LeagueWindowMode> {
+fn read_window_mode(install_path: &str) -> Option<LeagueWindowMode> {
     let path = find_game_cfg(install_path)?;
     let content = fs::read_to_string(path).ok()?;
     for line in content.lines() {
@@ -397,8 +397,8 @@ fn event_needs_league_rebinding(event: u32) -> bool {
 }
 
 #[cfg(windows)]
-fn rebind_league_hwnd(t: &TrackerShared) {
-    let found = find_league_hwnd().unwrap_or(0);
+fn rebind_league_hwnd(t: &TrackerShared, found_hwnd: Option<isize>) {
+    let found = found_hwnd.unwrap_or_else(|| find_league_hwnd().unwrap_or(0));
     let cached = t
         .cache
         .lock()
@@ -466,7 +466,7 @@ unsafe extern "system" fn win_event_proc(
     let Some(t) = TRACKER.get() else { return };
     if hwnd.is_invalid() {
         if event_needs_league_rebinding(event) {
-            rebind_league_hwnd(t);
+            rebind_league_hwnd(t, None);
         } else if event == EVENT_SYSTEM_FOREGROUND {
             t.dirty.store(true, Ordering::SeqCst);
         }
@@ -491,14 +491,14 @@ unsafe extern "system" fn win_event_proc(
                 t.dirty.store(true, Ordering::SeqCst);
             }
             // New game window may already exist — rebind if possible.
-            rebind_league_hwnd(t);
+            rebind_league_hwnd(t, None);
         }
         e if e == EVENT_SYSTEM_FOREGROUND
             || e == EVENT_OBJECT_SHOW
             || e == EVENT_OBJECT_UNCLOAKED
             || e == EVENT_SYSTEM_MINIMIZEEND =>
         {
-            rebind_league_hwnd(t);
+            rebind_league_hwnd(t, None);
         }
         e if e == EVENT_OBJECT_HIDE
             || e == EVENT_OBJECT_CLOAKED
@@ -632,7 +632,8 @@ fn tracker_thread_win32() {
             !hwnd.is_invalid() && unsafe { IsWindow(hwnd).as_bool() }
         };
         if found != 0 && (found != cached_hwnd || !cached_alive) {
-            rebind_league_hwnd(t);
+            // Pass found so rebind skips a second FindWindow.
+            rebind_league_hwnd(t, Some(found));
         } else if found == 0 && cached_hwnd != 0 {
             if !cached_alive {
                 if let Ok(mut g) = t.cache.lock() {
@@ -640,16 +641,6 @@ fn tracker_thread_win32() {
                 }
                 t.sticky_foreground.store(false, Ordering::SeqCst);
                 t.dirty.store(true, Ordering::SeqCst);
-            }
-        } else if !game_known {
-            if let Some(hwnd) = find_league_hwnd() {
-                let sticky = t.sticky_foreground.load(Ordering::SeqCst);
-                if let Some(state) = read_game_state(hwnd, sticky) {
-                    if let Ok(mut g) = t.cache.lock() {
-                        *g = Some(state);
-                    }
-                    t.dirty.store(true, Ordering::SeqCst);
-                }
             }
         }
 

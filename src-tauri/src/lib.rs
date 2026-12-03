@@ -2,14 +2,13 @@ mod commands;
 mod services;
 mod state;
 
-use commands::ddragon::{ddragon_champions, ddragon_refresh, ddragon_version};
+use commands::ddragon::{ddragon_champions, ddragon_version};
 use commands::lcu::{
-    lcu_apply_rune_page, lcu_apply_summoner_spells, lcu_champ_select, lcu_connect,
-    lcu_current_runes, lcu_push_item_set, lcu_push_rune_page, lcu_status,
+    lcu_apply_rune_page, lcu_apply_summoner_spells, lcu_connect, lcu_status,
 };
-use commands::live::{live_fetch_once, live_snapshot, live_start, live_stop};
+use commands::live::live_snapshot;
 use commands::overlay::{
-    hide_overlay, list_overlays, overlay_compat, set_overlay_interaction, show_overlay,
+    hide_overlay, overlay_compat, set_overlay_interaction, show_overlay,
 };
 use commands::settings::{get_settings, load_settings_from_store, save_settings};
 use state::AppState;
@@ -56,20 +55,11 @@ pub fn run() {
             save_settings,
             lcu_connect,
             lcu_status,
-            lcu_champ_select,
-            lcu_current_runes,
-            lcu_push_rune_page,
             lcu_apply_rune_page,
             lcu_apply_summoner_spells,
-            lcu_push_item_set,
-            live_start,
-            live_stop,
             live_snapshot,
-            live_fetch_once,
-            ddragon_refresh,
             ddragon_version,
             ddragon_champions,
-            list_overlays,
             overlay_compat,
             show_overlay,
             hide_overlay,

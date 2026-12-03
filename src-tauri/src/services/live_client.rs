@@ -73,8 +73,3 @@ pub fn spawn_poller(app: AppHandle, state: AppState) {
         live.polling = false;
     });
 }
-
-pub async fn stop_poller(state: &AppState) {
-    let mut live = state.live.lock().await;
-    live.polling = false;
-}
