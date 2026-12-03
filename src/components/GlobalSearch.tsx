@@ -13,7 +13,13 @@ import {
   searchChampions,
   type ChampionSearchHit,
 } from "../lib/ddragon";
-import { PLATFORM_REGIONS, routingForRegion } from "../lib/regions";
+import {
+  SEARCH_REGIONS,
+  normalizeSearchRegion,
+  platformFromLcuRegion,
+  routingForRegion,
+  searchRegionLabel,
+} from "../lib/regions";
 import { api } from "../lib/tauri";
 import type { NavId, SummonerInfo } from "../lib/types";
 import {
@@ -23,12 +29,22 @@ import {
 
 type Props = {
   settingsRegion: string;
+  /** LCU region-locale shard for the signed-in player (e.g. "EUW"). */
+  playerRegion?: string | null;
   onOpenPlayer: (player: SummonerInfo) => void;
   onOpenChampion: (championId: number) => void;
   onNavigate: (nav: NavId) => void;
   /** Imperative focus from Ctrl/Cmd+K */
   focusRequest?: number;
 };
+
+function defaultSearchRegion(
+  playerRegion: string | null | undefined,
+  settingsRegion: string | null | undefined,
+) {
+  const fromPlayer = platformFromLcuRegion(playerRegion);
+  return normalizeSearchRegion(fromPlayer || settingsRegion || "euw1");
+}
 
 type NavHit = { id: NavId; label: string };
 type PlayerHit = {
@@ -68,15 +84,22 @@ function filterNav(query: string): NavHit[] {
 
 export function GlobalSearch({
   settingsRegion,
+  playerRegion = null,
   onOpenPlayer,
   onOpenChampion,
   onNavigate,
   focusRequest = 0,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const regionMenuRef = useRef<HTMLDivElement>(null);
   const listId = useId();
+  const regionMenuId = useId();
   const [query, setQuery] = useState("");
-  const [region, setRegion] = useState(settingsRegion || "euw1");
+  const [region, setRegion] = useState(() =>
+    defaultSearchRegion(playerRegion, settingsRegion),
+  );
+  const [regionTouched, setRegionTouched] = useState(false);
+  const [regionOpen, setRegionOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,8 +109,28 @@ export function GlobalSearch({
   const lookupGen = useRef(0);
 
   useEffect(() => {
-    if (settingsRegion?.trim()) setRegion(settingsRegion.trim());
-  }, [settingsRegion]);
+    if (regionTouched) return;
+    setRegion(defaultSearchRegion(playerRegion, settingsRegion));
+  }, [playerRegion, settingsRegion, regionTouched]);
+
+  useEffect(() => {
+    if (!regionOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const root = regionMenuRef.current;
+      if (root && !root.contains(e.target as Node)) {
+        setRegionOpen(false);
+      }
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setRegionOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [regionOpen]);
 
   useEffect(() => {
     if (focusRequest > 0) {
@@ -192,6 +235,7 @@ export function GlobalSearch({
 
   function close() {
     setFocused(false);
+    setRegionOpen(false);
     inputRef.current?.blur();
   }
 
@@ -263,19 +307,57 @@ export function GlobalSearch({
         role="search"
       >
         <div className="global-search-bar">
-          <select
-            className="global-search-region"
-            value={region}
-            aria-label="Platform region"
-            onChange={(e) => setRegion(e.target.value)}
-            onFocus={() => setFocused(true)}
+          <div
+            className={`global-search-region${regionOpen ? " is-open" : ""}`}
+            ref={regionMenuRef}
           >
-            {PLATFORM_REGIONS.map((r) => (
-              <option key={r} value={r}>
-                {r.toUpperCase()}
-              </option>
-            ))}
-          </select>
+            <button
+              type="button"
+              className="global-search-region-badge"
+              aria-label="Region"
+              aria-haspopup="listbox"
+              aria-expanded={regionOpen}
+              aria-controls={regionMenuId}
+              onClick={(e) => {
+                e.stopPropagation();
+                setRegionOpen((open) => !open);
+              }}
+            >
+              {searchRegionLabel(region)}
+            </button>
+            {regionOpen ? (
+              <ul
+                id={regionMenuId}
+                className="global-search-region-menu"
+                role="listbox"
+                aria-label="Regions"
+              >
+                {SEARCH_REGIONS.map((r) => {
+                  const active = r.platform === region;
+                  return (
+                    <li key={r.platform} role="none">
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        className={`global-search-region-option${
+                          active ? " is-active" : ""
+                        }`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRegionTouched(true);
+                          setRegion(r.platform);
+                          setRegionOpen(false);
+                        }}
+                      >
+                        {r.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
           <input
             ref={inputRef}
             className="global-search-input"
@@ -286,7 +368,10 @@ export function GlobalSearch({
             aria-controls={listId}
             aria-expanded={showPanel}
             onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              setFocused(true);
+              setRegionOpen(false);
+            }}
             onKeyDown={onKeyDown}
           />
           <kbd className="global-search-hint">Ctrl K</kbd>
@@ -341,7 +426,7 @@ export function GlobalSearch({
                             <span className="muted">#{p.tagLine}</span>
                           </span>
                           <span className="muted global-search-result-meta">
-                            Player · {region.toUpperCase()}
+                            Player · {searchRegionLabel(region)}
                             {p.summonerLevel
                               ? ` · Lv ${p.summonerLevel}`
                               : ""}

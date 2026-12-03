@@ -23,6 +23,8 @@ pub struct LcuRuntime {
     pub gameflow_phase: String,
     pub lobby: Option<Value>,
     pub lobby_member_count: u32,
+    /// Riot platform shard from `/riotclient/region-locale` (e.g. "EUW", "euw").
+    pub platform_region: Option<String>,
     pub ws_running: bool,
 }
 

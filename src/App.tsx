@@ -34,6 +34,11 @@ import {
   checkForUpdateOnLaunch,
   type UpdatePhase,
 } from "./lib/updater";
+import {
+  canonicalizePlatformRegion,
+  platformFromLcuRegion,
+  routingForRegion,
+} from "./lib/regions";
 import { urbanRolePriors } from "./lib/urbanApi";
 import { patchMajorMinor } from "./lib/patch";
 import { useLcuSession } from "./lib/useLcuSession";
@@ -111,6 +116,19 @@ function MainApp() {
     });
   }, [session.summoner]);
 
+  // Persist LCU platform so search/settings region work with League closed.
+  useEffect(() => {
+    const platform = platformFromLcuRegion(session.platformRegion);
+    if (!platform) return;
+    const routing = routingForRegion(platform);
+    setSettings((prev) => {
+      if (prev.region === platform && prev.routing === routing) return prev;
+      const next: AppSettings = { ...prev, region: platform, routing };
+      void api.saveSettings(next).catch(() => undefined);
+      return next;
+    });
+  }, [session.platformRegion]);
+
   function openOwnProfile() {
     setViewedSummoner(null);
     setViewedChampionId(null);
@@ -160,10 +178,16 @@ function MainApp() {
   useEffect(() => {
     api
       .getSettings()
-      .then((s) =>
-        setSettings({
+      .then((s) => {
+        const region = canonicalizePlatformRegion(
+          s.region || defaultSettings.region,
+        );
+        const routing = routingForRegion(region);
+        const next: AppSettings = {
           ...defaultSettings,
           ...s,
+          region,
+          routing,
           overlays: {
             liveHudOverlay: normalizeLiveHudOverlay(
               (s.overlays as AppSettings["overlays"] | undefined)
@@ -180,8 +204,12 @@ function MainApp() {
               ? s.preferredFlashSlot
               : defaultSettings.preferredFlashSlot,
           linkedSummoner: s.linkedSummoner ?? null,
-        }),
-      )
+        };
+        setSettings(next);
+        if (region !== s.region || routing !== s.routing) {
+          void api.saveSettings(next).catch(() => undefined);
+        }
+      })
       .catch(() => undefined);
 
     async function loadDdragon() {
@@ -318,6 +346,7 @@ function MainApp() {
         </main>
         <GlobalSearch
           settingsRegion={settings.region}
+          playerRegion={session.platformRegion}
           onOpenPlayer={openPlayerProfile}
           onOpenChampion={openChampion}
           onNavigate={onSearchNavigate}

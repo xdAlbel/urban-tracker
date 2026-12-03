@@ -349,6 +349,18 @@ fn merge_summoner_value(prev: Option<&Value>, next: &Value) -> Value {
     out
 }
 
+fn region_from_locale(value: &Value) -> Option<String> {
+    for key in ["webRegion", "region", "regionCode"] {
+        if let Some(raw) = value.get(key).and_then(|v| v.as_str()) {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
+}
+
 pub async fn refresh_session(state: &AppState, creds: &LcuCredentials) -> Result<(), String> {
     let summoner = get_json(&state.http, creds, "/lol-summoner/v1/current-summoner")
         .await
@@ -372,6 +384,12 @@ pub async fn refresh_session(state: &AppState, creds: &LcuCredentials) -> Result
         .ok();
     let member_count = lobby.as_ref().map(lobby_member_count).unwrap_or(0);
 
+    let platform_region = get_json(&state.http, creds, "/riotclient/region-locale")
+        .await
+        .ok()
+        .as_ref()
+        .and_then(region_from_locale);
+
     let mut lcu = state.lcu.lock().await;
     lcu.connected = true;
     lcu.port = Some(creds.port);
@@ -384,6 +402,9 @@ pub async fn refresh_session(state: &AppState, creds: &LcuCredentials) -> Result
     lcu.gameflow_phase = phase;
     lcu.lobby = lobby;
     lcu.lobby_member_count = member_count;
+    if let Some(region) = platform_region {
+        lcu.platform_region = Some(region);
+    }
     Ok(())
 }
 
@@ -398,6 +419,7 @@ pub fn status_json(lcu: &crate::state::LcuRuntime) -> Value {
         "phase": lcu.gameflow_phase,
         "lobby": lcu.lobby,
         "lobbyMemberCount": lcu.lobby_member_count,
+        "platformRegion": lcu.platform_region,
     })
 }
 

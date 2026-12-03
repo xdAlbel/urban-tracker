@@ -22,7 +22,9 @@ const APEX: RankTier[] = ["MASTER", "GRANDMASTER", "CHALLENGER"];
 
 export function rankCrestUrl(tier: RankTier | string | undefined): string {
   const t = String(tier ?? "IRON").toLowerCase();
-  return `${CREST_CDN}/${t}.png`;
+  // Emerald ships SVG-only on Community Dragon (no emerald.png).
+  const ext = t === "emerald" ? "svg" : "png";
+  return `${CREST_CDN}/${t}.${ext}`;
 }
 
 function formatRankLabel(

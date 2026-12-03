@@ -4364,14 +4364,84 @@ html.is-overlay-window #root {
 }
 
 .global-search-region {
-  width: auto;
-  min-width: 4.6rem;
+  position: relative;
   flex-shrink: 0;
-  padding: 0.4rem 0.35rem;
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
+}
+
+.global-search-region-badge {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.85rem;
+  height: 1.7rem;
+  margin: 0;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+  border: none;
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-soft));
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  background: var(--bg-soft);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.global-search-region-badge:hover,
+.global-search-region.is-open .global-search-region-badge {
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg-soft));
+}
+
+.global-search-region-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.4rem);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  min-width: 4.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-elevated) 96%, #000);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.global-search-region-option {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.global-search-region-option:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg-soft) 80%, transparent);
+}
+
+.global-search-region-option.is-active {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-soft));
 }
 
 .global-search-input {

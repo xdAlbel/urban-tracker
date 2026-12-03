@@ -14,6 +14,8 @@ export type LcuSessionState = {
   summoner: SummonerInfo | null;
   champSelect: Record<string, unknown> | null;
   currentRunes: Record<string, unknown> | null;
+  /** Last known LCU shard (kept across disconnect). */
+  platformRegion: string | null;
   inGame: boolean;
   error: string | null;
 };
@@ -25,6 +27,7 @@ const initial: LcuSessionState = {
   summoner: null,
   champSelect: null,
   currentRunes: null,
+  platformRegion: null,
   inGame: false,
   error: null,
 };
@@ -33,6 +36,10 @@ function applyStatus(
   prev: LcuSessionState,
   status: LcuStatus,
 ): LcuSessionState {
+  const nextRegion =
+    typeof status.platformRegion === "string" && status.platformRegion.trim()
+      ? status.platformRegion.trim()
+      : prev.platformRegion;
   return {
     ...prev,
     connected: Boolean(status.connected),
@@ -55,6 +62,7 @@ function applyStatus(
         ? prev.currentRunes
         : ((status.currentRunes as Record<string, unknown> | null) ??
           prev.currentRunes),
+    platformRegion: nextRegion,
   };
 }
 

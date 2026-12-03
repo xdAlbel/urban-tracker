@@ -239,6 +239,8 @@ export type LcuStatus = {
   phase?: string;
   lobby?: unknown;
   lobbyMemberCount?: number;
+  /** From LCU region-locale (e.g. "EUW" / "euw"). */
+  platformRegion?: string | null;
 };
 
 export function summonerRiotId(summoner: SummonerInfo | null | undefined): {
