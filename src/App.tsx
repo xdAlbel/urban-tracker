@@ -78,6 +78,8 @@ export default function App() {
 function MainApp() {
   const [nav, setNav] = useState<NavId>("session");
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  /** Block LCU auto-persists until disk settings are loaded (avoids wiping API key). */
+  const [settingsReady, setSettingsReady] = useState(false);
   const [patch, setPatch] = useState<string | null>(null);
   /** When set, Profile shows this player instead of the LCU summoner. */
   const [viewedSummoner, setViewedSummoner] = useState<SummonerInfo | null>(
@@ -101,6 +103,7 @@ function MainApp() {
 
   // Persist core identity after first successful LCU connect (Riot ID + icon/level).
   useEffect(() => {
+    if (!settingsReady) return;
     const snap = linkedSummonerSnapshot(session.summoner);
     if (!snap) return;
     setSettings((prev) => {
@@ -114,10 +117,11 @@ function MainApp() {
       void api.saveSettings(next).catch(() => undefined);
       return next;
     });
-  }, [session.summoner]);
+  }, [session.summoner, settingsReady]);
 
   // Persist LCU platform so search/settings region work with League closed.
   useEffect(() => {
+    if (!settingsReady) return;
     const platform = platformFromLcuRegion(session.platformRegion);
     if (!platform) return;
     const routing = routingForRegion(platform);
@@ -127,7 +131,7 @@ function MainApp() {
       void api.saveSettings(next).catch(() => undefined);
       return next;
     });
-  }, [session.platformRegion]);
+  }, [session.platformRegion, settingsReady]);
 
   function openOwnProfile() {
     setViewedSummoner(null);
@@ -206,11 +210,14 @@ function MainApp() {
           linkedSummoner: s.linkedSummoner ?? null,
         };
         setSettings(next);
+        setSettingsReady(true);
         if (region !== s.region || routing !== s.routing) {
           void api.saveSettings(next).catch(() => undefined);
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        setSettingsReady(true);
+      });
 
     async function loadDdragon() {
       try {

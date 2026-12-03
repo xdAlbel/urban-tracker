@@ -247,7 +247,8 @@ function summarizeMatch(
   return {
     matchId,
     champion: String(me?.championName ?? "-"),
-    win: Boolean(me?.win),
+    // Remakes are neither wins nor losses.
+    win: remake ? undefined : Boolean(me?.win),
     remake,
     kills,
     deaths,

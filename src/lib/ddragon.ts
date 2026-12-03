@@ -657,17 +657,48 @@ const ROLE_QUEST_LABEL: Record<string, string> = {
   SUPPORT: "Support",
 };
 
+/** Default in-progress quest item id per UI role (ddragon how-to text). */
+const ROLE_QUEST_ITEM_IDS: Record<string, number> = {
+  TOP: 1200,
+  MID: 1201,
+  ADC: 1202,
+  SUPPORT: 1203,
+  JUNGLE: 1204,
+};
+
 export function roleQuestTip(
   role: string | undefined,
   completed: boolean,
+  /** Match-V5 `roleBoundItem` when still the quest tracker. */
+  questItemId?: number | null,
 ): GameTip | null {
   if (!role || !ROLE_QUEST_LABEL[role]) return null;
   const label = ROLE_QUEST_LABEL[role];
+
+  if (completed) {
+    return {
+      title: `${label} Role Quest`,
+      body: "Completed - role reward unlocked this game.",
+    };
+  }
+
+  const boundId = Number(questItemId) > 0 ? Number(questItemId) : 0;
+  const fallbackId = ROLE_QUEST_ITEM_IDS[role] ?? 0;
+  const boundTip = boundId > 0 ? itemTip(boundId) : null;
+  const fallbackTip = fallbackId > 0 ? itemTip(fallbackId) : null;
+  const fromItem =
+    boundTip?.body ? boundTip : fallbackTip?.body ? fallbackTip : boundTip || fallbackTip;
+
+  if (fromItem?.title || fromItem?.body) {
+    return {
+      title: fromItem.title || `${label} Role Quest`,
+      body: fromItem.body,
+    };
+  }
+
   return {
     title: `${label} Role Quest`,
-    body: completed
-      ? "Completed - role reward unlocked this game."
-      : "Incomplete - role quest was not finished this game.",
+    body: "Incomplete - role quest was not finished this game.",
   };
 }
 

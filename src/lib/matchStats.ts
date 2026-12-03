@@ -2,6 +2,8 @@ export type MatchStatRow = {
   matchId: string;
   champion?: string;
   win?: boolean;
+  /** Remakes are excluded from W/L and WR. */
+  remake?: boolean;
   kills?: number;
   deaths?: number;
   assists?: number;
@@ -75,7 +77,12 @@ function ratio(kills: number, deaths: number, assists: number): number {
 
 export function computeOverallStats(matches: MatchStatRow[]): OverallStats | null {
   const usable = matches.filter(
-    (m) => m.win != null && m.kills != null && m.deaths != null && m.assists != null,
+    (m) =>
+      !m.remake &&
+      m.win != null &&
+      m.kills != null &&
+      m.deaths != null &&
+      m.assists != null,
   );
   if (usable.length === 0) return null;
 
@@ -117,7 +124,7 @@ export function computeChampionStats(
 
   for (const m of matches) {
     const champ = (m.champion ?? "").trim();
-    if (!champ || champ === "-" || m.win == null) continue;
+    if (!champ || champ === "-" || m.remake || m.win == null) continue;
     const cur = map.get(champ) ?? {
       games: 0,
       wins: 0,
@@ -153,7 +160,7 @@ export function computeRoleStats(matches: MatchStatRow[]): RoleStats[] {
   const map = new Map<string, { games: number; wins: number }>();
 
   for (const m of matches) {
-    if (m.win == null) continue;
+    if (m.remake || m.win == null) continue;
     const role = normalizeRole(m.role);
     if (role === "UNKNOWN") continue;
     const cur = map.get(role) ?? { games: 0, wins: 0 };

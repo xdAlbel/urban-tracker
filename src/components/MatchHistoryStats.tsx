@@ -4,8 +4,9 @@ import {
   computeOverallStats,
   computeRoleStats,
   type MatchStatRow,
+  type RoleStats,
 } from "../lib/matchStats";
-import { ROLE_ICONS } from "./TeamPlayerCell";
+import { LANE_ORDER, ROLE_ICONS } from "./TeamPlayerCell";
 
 type Props = {
   matches: MatchStatRow[];
@@ -78,39 +79,54 @@ function WinLossDonut({
   );
 }
 
-function RoleBars({
-  roles,
-}: {
-  roles: ReturnType<typeof computeRoleStats>;
-}) {
-  const maxGames = Math.max(...roles.map((r) => r.games), 1);
+function RoleBars({ roles }: { roles: RoleStats[] }) {
+  const byRole = new Map(roles.map((r) => [r.role, r]));
+  const maxGames = Math.max(
+    ...LANE_ORDER.map((lane) => byRole.get(lane)?.games ?? 0),
+    1,
+  );
 
   return (
     <div className="match-stats-role-bars">
-      {roles.map((r) => {
-        const iconSrc = ROLE_ICONS[r.role];
-        const fillPct = Math.max(8, (r.games / maxGames) * 100);
+      {LANE_ORDER.map((lane) => {
+        const r = byRole.get(lane);
+        const games = r?.games ?? 0;
+        const fillPct = games > 0 ? (games / maxGames) * 100 : 0;
+        const iconSrc = ROLE_ICONS[lane];
         return (
-          <div className="match-stats-role-col" key={r.role}>
+          <div
+            className={`match-stats-role-col${games === 0 ? " is-empty" : ""}`}
+            key={lane}
+            title={
+              games > 0
+                ? `${lane}: ${games} games · ${r!.wins}W-${r!.losses}L · ${r!.winRate}% WR`
+                : `${lane}: no games`
+            }
+          >
             <div className="match-stats-role-bar-track">
-              <div
-                className="match-stats-role-bar-fill"
-                style={{ height: `${fillPct}%` }}
-              />
+              {games > 0 ? (
+                <div
+                  className="match-stats-role-bar-fill"
+                  style={{ height: `${fillPct}%` }}
+                />
+              ) : null}
             </div>
             <div className="match-stats-role-caption">
               {iconSrc ? (
                 <img
                   className="match-stats-role-icon"
                   src={iconSrc}
-                  alt={r.role}
+                  alt={lane}
                   width={16}
                   height={16}
                 />
               ) : (
-                <span className="match-stats-role-fallback">{r.role[0]}</span>
+                <span className="match-stats-role-fallback">{lane[0]}</span>
               )}
-              <span>{r.winRate}%</span>
+              <span className="match-stats-role-games">{games}</span>
+              <span className="match-stats-role-wr">
+                {games > 0 ? `${r!.winRate}%` : "—"}
+              </span>
             </div>
           </div>
         );
@@ -179,11 +195,7 @@ export function MatchHistoryStats({ matches }: Props) {
 
       <div className="match-stats-block match-stats-roles-block">
         <div className="match-stats-label">Roles</div>
-        {roles.length > 0 ? (
-          <RoleBars roles={roles} />
-        ) : (
-          <p className="muted">No role data</p>
-        )}
+        <RoleBars roles={roles} />
       </div>
     </div>
   );

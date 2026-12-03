@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   championIconUrl,
   itemIconUrl,
-  itemIsBoots,
   itemTip,
   roleQuestIconUrl,
   roleQuestTip,
@@ -31,23 +30,33 @@ function formatDuration(seconds?: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/**
- * ADC (and similar) completed role quests move boots into Match-V5 `roleBoundItem`.
- * Keep the tracker's last cell as the quest icon; surface those boots in an
- * empty inventory slot (item0–5) so the build still shows them.
- */
-function itemsWithRoleBoundBoots(
-  raw: number[] | undefined,
-  roleBoundItem?: number,
-): number[] {
+/** Pad item0–6; role-bound boots/rewards stay in the 7th (quest) cell. */
+function padItems(raw: number[] | undefined): number[] {
   const items = [...(raw ?? [])];
   while (items.length < 7) items.push(0);
-  const bound = Number(roleBoundItem ?? 0);
-  if (bound <= 0 || !itemIsBoots(bound)) return items;
-  if (items.slice(0, 6).some((id) => id === bound)) return items;
-  const empty = [0, 1, 2, 3, 4, 5].find((i) => !items[i]);
-  if (empty != null) items[empty] = bound;
   return items;
+}
+
+/**
+ * In-progress quest trackers in `roleBoundItem` — not inventory items.
+ * Completed quests store boots / rewards here (client 7th slot).
+ */
+const ROLE_QUEST_IN_PROGRESS_IDS = new Set([
+  1090, 1091, 1092, 1093, 1094, 1200, 1201, 1202, 1203, 1204, 1222,
+]);
+
+function roleSlotContent(match: MatchSummary): {
+  itemId?: number;
+  questComplete?: boolean;
+} {
+  const bound = Number(match.roleBoundItem ?? 0);
+  if (bound > 0 && !ROLE_QUEST_IN_PROGRESS_IDS.has(bound)) {
+    return { itemId: bound };
+  }
+  if (match.role) {
+    return { questComplete: Boolean(match.roleQuestComplete) };
+  }
+  return {};
 }
 
 function TipIcon({
@@ -198,7 +207,8 @@ function TeamColumn({
 
 export function MatchRow({ match, onSelectPlayer }: Props) {
   const roleIcon = match.role ? ROLE_ICONS[match.role] : undefined;
-  const items = itemsWithRoleBoundBoots(match.items, match.roleBoundItem);
+  const items = padItems(match.items);
+  const roleSlot = roleSlotContent(match);
   const kdaRatio =
     match.kills != null && match.deaths != null && match.assists != null
       ? (
@@ -229,13 +239,19 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
       ? runeIconUrl(match.secondaryStyleId)
       : "";
 
-  const questSrc = match.role
-    ? roleQuestIconUrl(match.role, Boolean(match.roleQuestComplete))
+  const questComplete = Boolean(roleSlot.questComplete);
+  const questSrc =
+    roleSlot.itemId == null && match.role
+      ? roleQuestIconUrl(match.role, questComplete)
+      : "";
+  const questTip =
+    roleSlot.itemId == null
+      ? roleQuestTip(match.role, questComplete, match.roleBoundItem)
+      : null;
+  const boundItemSrc = roleSlot.itemId
+    ? itemIconUrl(roleSlot.itemId)
     : "";
-  const questTip = roleQuestTip(
-    match.role,
-    Boolean(match.roleQuestComplete),
-  );
+  const boundItemTip = roleSlot.itemId ? itemTip(roleSlot.itemId) : null;
 
   const resultClass = match.remake
     ? "is-remake"
@@ -314,7 +330,7 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
           </div>
 
           <div className="match-row-items">
-            {/* Row1: item0–2 + ward; Row2: item3–5 + role quest */}
+            {/* Row1: item0–2 + ward; Row2: item3–5 + role slot (quest / boots) */}
             {[0, 1, 2, 6, 3, 4, 5].map((slot) => {
               const id = items[slot] ?? 0;
               const src = itemIconUrl(id);
@@ -329,17 +345,21 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
                 <span key={slot} className="match-row-item-empty" />
               );
             })}
-            {questSrc ? (
+            {boundItemSrc ? (
+              <TipIcon
+                className="match-row-quest"
+                src={boundItemSrc}
+                tip={boundItemTip}
+                size={26}
+                alt={boundItemTip?.title || "Role slot"}
+              />
+            ) : questSrc ? (
               <TipIcon
                 className="match-row-quest"
                 src={questSrc}
                 tip={questTip}
                 size={26}
-                alt={
-                  match.roleQuestComplete
-                    ? "Quest complete"
-                    : "Quest incomplete"
-                }
+                alt={questComplete ? "Quest complete" : "Quest incomplete"}
               />
             ) : (
               <span className="match-row-item-empty" />

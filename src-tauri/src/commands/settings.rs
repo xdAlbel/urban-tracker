@@ -35,10 +35,16 @@ pub async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, Str
 pub async fn save_settings(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
-    settings: AppSettings,
+    mut settings: AppSettings,
 ) -> Result<AppSettings, String> {
     {
         let mut current = state.settings.lock().await;
+        // Never blank a stored Urban API key via a partial/default settings write.
+        if settings.urban_api_key.trim().is_empty()
+            && !current.urban_api_key.trim().is_empty()
+        {
+            settings.urban_api_key = current.urban_api_key.clone();
+        }
         *current = settings.clone();
     }
     persist(&app, &settings)?;
