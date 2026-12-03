@@ -736,6 +736,10 @@ label {
   border-left-color: var(--danger);
 }
 
+.match-row.is-remake {
+  border-left-color: var(--off);
+}
+
 .match-row-main {
   display: flex;
   flex-direction: column;

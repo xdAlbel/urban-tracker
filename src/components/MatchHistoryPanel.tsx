@@ -84,6 +84,8 @@ export type MatchSummary = {
   pentaKills?: number;
   /** Urban badges earned in this match (from API, not recomputed). */
   badges?: UrbanBadgeAward[];
+  /** Early remake (ff @ ~3) — not a real W/L. */
+  remake?: boolean;
 };
 
 export type MatchHistoryHandle = {
@@ -230,6 +232,11 @@ function summarizeMatch(
   const visionScore = Number(me?.visionScore ?? 0);
   const ccScore = Number(me?.timeCCingOthers ?? 0);
   const roleBoundItem = Number(me?.roleBoundItem ?? 0) || undefined;
+  const gameDuration = Number(info?.gameDuration ?? 0);
+  // Riot remake = early surrender; short games without the flag still count.
+  const remake =
+    Boolean(me?.gameEndedInEarlySurrender) ||
+    (gameDuration > 0 && gameDuration < 300);
   const roster: MatchParticipant[] = participants
     .slice()
     .sort(
@@ -241,13 +248,14 @@ function summarizeMatch(
     matchId,
     champion: String(me?.championName ?? "-"),
     win: Boolean(me?.win),
+    remake,
     kills,
     deaths,
     assists,
     kda: `${kills}/${deaths}/${assists}`,
     role,
     queue: Number(info?.queueId ?? 0),
-    gameDuration: Number(info?.gameDuration ?? 0),
+    gameDuration,
     playedAt:
       Number(info?.gameStartTimestamp ?? 0) ||
       Number(info?.gameCreation ?? 0) ||
@@ -351,8 +359,10 @@ function groupMatchesByDay(matches: MatchSummary[]): DayGroup[] {
       groups.push(group);
     }
     group.matches.push(match);
-    if (match.win === true) group.wins += 1;
-    else if (match.win === false) group.losses += 1;
+    if (!match.remake) {
+      if (match.win === true) group.wins += 1;
+      else if (match.win === false) group.losses += 1;
+    }
   }
 
   return groups;

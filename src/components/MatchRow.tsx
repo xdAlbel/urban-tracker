@@ -237,8 +237,13 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
     Boolean(match.roleQuestComplete),
   );
 
-  const resultClass =
-    match.win == null ? "" : match.win ? "is-win" : "is-loss";
+  const resultClass = match.remake
+    ? "is-remake"
+    : match.win == null
+      ? ""
+      : match.win
+        ? "is-win"
+        : "is-loss";
 
   return (
     <article className={`match-row ${resultClass}`}>
