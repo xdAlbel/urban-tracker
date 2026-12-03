@@ -8,8 +8,8 @@ export type UrbanPatchNote = {
 /** Hardcoded Urban Alpha release notes (newest first). */
 export const URBAN_PATCH_NOTES: UrbanPatchNote[] = [
   {
-    tag: "v0.1.9",
-    title: "Urban Alpha v0.1.9",
+    tag: "v0.1.10",
+    title: "Urban Alpha v0.1.10",
     date: "2026-12-03",
     body: [
       "Champion page build stats now match live / overlay recommendations",
