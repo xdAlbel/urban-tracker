@@ -1,4 +1,5 @@
 import {
+  itemConflictsWith,
   itemIsBoots,
   itemIsUpgradeOf,
   itemSatisfiesAccept,
@@ -271,8 +272,9 @@ function parseSituational(
   return { slot, itemId };
 }
 
-function overlapsUsed(itemIds: number[], used: Set<number>): boolean {
-  return itemIds.some((id) => used.has(id));
+function conflictsWithUsed(itemIds: number[], used: Set<number>): boolean {
+  const owned = [...used];
+  return itemIds.some((id) => itemConflictsWith(owned, id));
 }
 
 function markUsed(itemIds: number[], used: Set<number>): void {
@@ -281,17 +283,24 @@ function markUsed(itemIds: number[], used: Set<number>): void {
 
 /**
  * Build step options: primary pick must not reuse items already chosen as
- * primary in earlier steps; alternates may still overlap.
- * `forceSpine` locks candidates[0] as primary even on collision (core path).
+ * primary in earlier steps (exact or exclusive-group). Alts skip anything that
+ * conflicts with chosen primaries **or** the rest of the planned spine.
+ * Never force a conflicting spine primary through — pick the next legal option.
  */
 function pickStepOptions(
   candidates: RawOption[],
   limit: number,
   usedPrimary: Set<number>,
-  opts?: { preferFirst?: boolean; forceSpine?: boolean },
+  opts?: {
+    preferFirst?: boolean;
+    forceSpine?: boolean;
+    /** Other spine primaries (later slots) — alts must not conflict with these. */
+    spineReserved?: number[];
+  },
 ): BuildStepOption[] {
   const preferFirst = opts?.preferFirst ?? false;
   const forceSpine = opts?.forceSpine ?? false;
+  const spineReserved = opts?.spineReserved ?? [];
   const ranked = preferFirst || forceSpine
     ? candidates
     : [...candidates].sort(byGamesDesc);
@@ -314,24 +323,23 @@ function pickStepOptions(
   };
 
   let primary: RawOption | null = null;
-  // Prefer first candidate (spine / purchase lock), but never reuse an earlier primary.
   for (const opt of ranked) {
     if (opt.itemIds.length === 0) continue;
-    if (overlapsUsed(opt.itemIds, usedPrimary)) continue;
+    if (conflictsWithUsed(opt.itemIds, usedPrimary)) continue;
     primary = opt;
     break;
   }
   if (primary) {
-    push(primary, true, forceSpine);
+    push(primary, true, forceSpine && !conflictsWithUsed(primary.itemIds, usedPrimary));
     markUsed(primary.itemIds, usedPrimary);
   }
 
+  const altBlocked = new Set<number>([...usedPrimary, ...spineReserved]);
   const alts = [...candidates].sort(byGamesDesc);
   for (const opt of alts) {
     if (out.length >= limit) break;
     if (opt.itemIds.length === 0) continue;
-    // Don't re-offer items already locked as an earlier primary.
-    if (overlapsUsed(opt.itemIds, usedPrimary)) continue;
+    if (conflictsWithUsed(opt.itemIds, altBlocked)) continue;
     push(opt, false);
   }
   return out;
@@ -449,8 +457,8 @@ function withForcedPrimary(
 
 /**
  * One build timeline: starter → flex → boots → core1 → core2 → core3 → sit4 → sit5 → sit6.
- * Core primaries are locked to the chosen `core_path` spine (default: top by games)
- * and share that path's games/WR. Starter/boots/situational stay satellite picks.
+ * Core / sit / boots / starter primaries follow `recs.primaryBuild` when present
+ * (atomic core_path spine). Alts may come from other lists if they don't conflict.
  */
 export function assembleBuildSteps(
   recs: UrbanChampionRecommendations,
@@ -461,6 +469,7 @@ export function assembleBuildSteps(
       ? { optionsPerStep: optionsPerStepOrOpts }
       : optionsPerStepOrOpts;
   const optionsPerStep = opts.optionsPerStep ?? 3;
+  const primaryBuild = recs.primaryBuild ?? null;
   const starters = recs.starters ?? [];
   const boots = recs.boots ?? [];
   const cores = [...(recs.corePaths ?? [])].sort(byGamesDesc);
@@ -471,10 +480,63 @@ export function assembleBuildSteps(
   const { main: mainStarters, flex: flexStarters } =
     starterMainAndFlexCandidates(starters);
 
+  const preferStarterKey = primaryBuild?.starterKey ?? null;
+  const preferBootsId = opts.preferBootsId ?? primaryBuild?.bootsId ?? null;
+  const spineKey =
+    opts.spinePathKey != null && opts.spinePathKey !== ""
+      ? opts.spinePathKey
+      : primaryBuild?.corePathKey ?? null;
+  const forced =
+    spineKey != null && spineKey !== ""
+      ? cores.find((c) => c.key === spineKey) ?? null
+      : null;
+  const primaryPath = forced ?? cores[0] ?? null;
+  const lockedCores = opts.lockedCoreIds ?? [];
+  const pathIdsRaw = primaryPath
+    ? parseItemIds(primaryPath.key)
+    : primaryBuild?.coreItemIds ?? [];
+  const pathGames = Number(primaryPath?.games) || 0;
+  const pathWinRate = Number(primaryPath?.winRate) || 0;
+
+  // Full planned spine — alts must not conflict with any of these primaries.
+  const spineReserved: number[] = [];
+  const pushReserved = (id: number | null | undefined) => {
+    if (id && id > 0 && !spineReserved.includes(id)) spineReserved.push(id);
+  };
+  if (preferBootsId) pushReserved(preferBootsId);
+  for (let i = 0; i < 3; i++) {
+    pushReserved(lockedCores[i] ?? pathIdsRaw[i] ?? null);
+  }
+  for (const slot of [4, 5, 6] as const) {
+    pushReserved(
+      opts.lockedSitIds?.[slot] ?? primaryBuild?.sitItemIds?.[slot - 4] ?? null,
+    );
+  }
+  const pickOpts = (
+    extra?: { preferFirst?: boolean; forceSpine?: boolean },
+  ) => ({
+    ...extra,
+    spineReserved,
+  });
+
+  const starterCandidates = preferStarterKey
+    ? (() => {
+        const prefer = preferStarterKey;
+        return [...mainStarters].sort((a, b) => {
+          const aHit = a.key === prefer ? 1 : 0;
+          const bHit = b.key === prefer ? 1 : 0;
+          return bHit - aHit || b.games - a.games;
+        });
+      })()
+    : mainStarters;
+
   const starterOpts = pickStepOptions(
-    mainStarters,
+    starterCandidates,
     optionsPerStep,
     usedPrimary,
+    preferStarterKey
+      ? pickOpts({ preferFirst: true, forceSpine: true })
+      : pickOpts(),
   );
   if (starterOpts.length > 0) {
     steps.push({
@@ -485,14 +547,19 @@ export function assembleBuildSteps(
     });
   }
 
-  const flexOpts = pickStepOptions(flexStarters, optionsPerStep, usedPrimary);
+  const flexOpts = pickStepOptions(
+    flexStarters,
+    optionsPerStep,
+    usedPrimary,
+    pickOpts(),
+  );
   if (flexOpts.length > 0) {
     steps.push({ id: "flex", label: "Flex", options: flexOpts });
   }
 
   const bootsCandidates = bootsRawOptions(boots);
-  if (opts.preferBootsId) {
-    const prefer = opts.preferBootsId;
+  if (preferBootsId) {
+    const prefer = preferBootsId;
     bootsCandidates.sort((a, b) => {
       const aHit = a.itemIds[0] === prefer ? 1 : 0;
       const bHit = b.itemIds[0] === prefer ? 1 : 0;
@@ -503,42 +570,35 @@ export function assembleBuildSteps(
     bootsCandidates,
     optionsPerStep,
     usedPrimary,
-    opts.preferBootsId
-      ? { preferFirst: true, forceSpine: true }
-      : undefined,
+    preferBootsId
+      ? pickOpts({ preferFirst: true, forceSpine: true })
+      : pickOpts(),
   );
   if (bootsOpts.length > 0) {
     steps.push({ id: "boots", label: "Boots", options: bootsOpts });
   }
 
-  const forced =
-    opts.spinePathKey != null && opts.spinePathKey !== ""
-      ? cores.find((c) => c.key === opts.spinePathKey) ?? null
-      : null;
-  const primaryPath = forced ?? cores[0] ?? null;
-  const primaryPathIds = primaryPath ? parseItemIds(primaryPath.key) : [];
-  const pathGames = Number(primaryPath?.games) || 0;
-  const pathWinRate = Number(primaryPath?.winRate) || 0;
-  const lockedCores = opts.lockedCoreIds ?? [];
   const coreLabels = ["1st", "2nd", "3rd"] as const;
   for (let i = 0; i < 3; i++) {
     const lockedId = lockedCores[i] ?? null;
-    const spineId = lockedId || primaryPathIds[i];
+    const spineId = lockedId || pathIdsRaw[i] || null;
     let candidates = coreSlotCandidates(
       cores,
       i,
-      primaryPathIds,
+      pathIdsRaw,
       pathGames,
       pathWinRate,
     );
-    candidates = withForcedPrimary(candidates, lockedId);
-    // Purchase lock or spine item stays primary; otherwise top-WR unused.
-    const stepOpts = pickStepOptions(candidates, optionsPerStep, usedPrimary, {
-      preferFirst: true,
-      forceSpine: Boolean(
-        lockedId || (spineId && candidates[0]?.itemIds[0] === spineId),
-      ),
-    });
+    candidates = withForcedPrimary(candidates, lockedId ?? spineId);
+    const stepOpts = pickStepOptions(
+      candidates,
+      optionsPerStep,
+      usedPrimary,
+      pickOpts({
+        preferFirst: true,
+        forceSpine: Boolean(lockedId || spineId),
+      }),
+    );
     if (stepOpts.length === 0) continue;
     steps.push({
       id: `core-${i + 1}`,
@@ -549,13 +609,19 @@ export function assembleBuildSteps(
 
   for (const slot of [4, 5, 6] as const) {
     const lockedId = opts.lockedSitIds?.[slot] ?? null;
+    const preferSitId =
+      lockedId ??
+      primaryBuild?.sitItemIds?.[slot - 4] ??
+      null;
     let candidates = situationalSlotCandidates(situational, slot);
-    candidates = withForcedPrimary(candidates, lockedId);
+    candidates = withForcedPrimary(candidates, preferSitId);
     const sitOpts = pickStepOptions(
       candidates,
       optionsPerStep,
       usedPrimary,
-      lockedId ? { preferFirst: true, forceSpine: true } : undefined,
+      preferSitId
+        ? pickOpts({ preferFirst: true, forceSpine: true })
+        : pickOpts(),
     );
     if (sitOpts.length === 0) continue;
     steps.push({
@@ -565,7 +631,7 @@ export function assembleBuildSteps(
     });
   }
 
-  return steps;
+  return dedupeRecommendedPrimaries(steps);
 }
 
 function bootsRawOptions(boots: UrbanRankedStat[]): RawOption[] {
@@ -621,6 +687,17 @@ function allRecommendedItemIds(
   for (const s of recs.situational ?? []) {
     const parsed = parseSituational(s);
     if (parsed) push(parsed.itemId);
+  }
+  const pb = recs.primaryBuild;
+  if (pb) {
+    for (const id of pb.coreItemIds) push(id);
+    for (const id of pb.sitItemIds) {
+      if (id != null) push(id);
+    }
+    if (pb.bootsId) push(pb.bootsId);
+    if (pb.starterKey) {
+      for (const id of parseItemIds(pb.starterKey)) push(id);
+    }
   }
   return ids;
 }
@@ -735,8 +812,13 @@ export function resolveBuildPlan(
   optionsPerStep = 3,
 ): ResolvedBuildPlan {
   const cores = [...(recs.corePaths ?? [])].sort(byGamesDesc);
-  const defaultPath = cores[0] ?? null;
-  const defaultKey = defaultPath?.key ?? null;
+  const primaryBuild = recs.primaryBuild ?? null;
+  const composedDefault =
+    primaryBuild?.corePathKey
+      ? cores.find((c) => c.key === primaryBuild.corePathKey) ?? null
+      : null;
+  const defaultPath = composedDefault ?? cores[0] ?? null;
+  const defaultKey = defaultPath?.key ?? primaryBuild?.corePathKey ?? null;
 
   const bootsOpts = bootsRawOptions(recs.boots ?? []);
   const bootsRecIds = bootsOpts
@@ -764,7 +846,8 @@ export function resolveBuildPlan(
     purchaseOrder.length > 0 &&
     purchaseOrder.some((id) => !ownedAbsorbedByRecs(id, recIds));
 
-  const preferBootsId = lockableBoots[0] ?? null;
+  const preferBootsId =
+    lockableBoots[0] ?? primaryBuild?.bootsId ?? null;
 
   const uniqueLocks: number[] = [];
   for (const id of lockableLegendaries) {
@@ -772,7 +855,8 @@ export function resolveBuildPlan(
     uniqueLocks.push(id);
   }
 
-  // Prefer a published core_path that overlaps lockable buys; else top path.
+  // Prefer a published core_path that overlaps lockable buys; stay on the
+  // composed primaryBuild spine when scores tie.
   let best = defaultPath;
   let bestScore = defaultPath
     ? scoreIdsAgainstOwned(parseItemIds(defaultPath.key), uniqueLocks)
@@ -782,10 +866,18 @@ export function resolveBuildPlan(
     if (score > bestScore) {
       best = path;
       bestScore = score;
+    } else if (
+      score === bestScore &&
+      primaryBuild?.corePathKey &&
+      path.key === primaryBuild.corePathKey
+    ) {
+      best = path;
     }
   }
   const spinePathKey = best?.key ?? defaultKey;
-  const spineIds = best ? parseItemIds(best.key) : [];
+  const spineIds = best
+    ? parseItemIds(best.key)
+    : primaryBuild?.coreItemIds ?? [];
 
   // Place each bought item on the earliest timeline step that lists it
   // (spine or cross-path alt), so finishing the final item does not shove
@@ -806,6 +898,7 @@ export function resolveBuildPlan(
 
   for (const id of uniqueLocks) {
     let placed = false;
+    // Spine first: lock the matching core step when the buy is on the path.
     for (let i = 0; i < 3; i++) {
       if (lockedCoreIds[i] != null) continue;
       if (!coreSlotAccepts(cores, i, spineIds, id)) continue;
@@ -815,21 +908,31 @@ export function resolveBuildPlan(
     if (placed) continue;
     for (const slot of [4, 5, 6] as const) {
       if (lockedSitIds[slot] != null) continue;
-      if (!situationalSlotAccepts(recs.situational ?? [], slot, id)) continue;
+      if (
+        !situationalSlotAccepts(
+          recs.situational ?? [],
+          slot,
+          id,
+          primaryBuild,
+        )
+      ) {
+        continue;
+      }
       placed = placeLock(`sit-${slot}`, id);
       if (placed) break;
     }
     if (placed) continue;
-    // Fallback: first empty legendary slot in timeline order.
-    for (let i = 0; i < 3; i++) {
-      if (placeLock(`core-${i + 1}`, id)) {
+    // Fallback: prefer empty sit over empty core so an early sit buy does not
+    // rewrite an unfinished spine primary.
+    for (const slot of [4, 5, 6] as const) {
+      if (placeLock(`sit-${slot}`, id)) {
         placed = true;
         break;
       }
     }
     if (placed) continue;
-    for (const slot of [4, 5, 6] as const) {
-      if (placeLock(`sit-${slot}`, id)) break;
+    for (let i = 0; i < 3; i++) {
+      if (placeLock(`core-${i + 1}`, id)) break;
     }
   }
 
@@ -869,7 +972,10 @@ function situationalSlotAccepts(
   situational: UrbanRankedStat[],
   slot: number,
   itemId: number,
+  primaryBuild?: UrbanChampionRecommendations["primaryBuild"],
 ): boolean {
+  const composed = primaryBuild?.sitItemIds?.[slot - 4] ?? null;
+  if (composed && itemSatisfiesAccept(itemId, composed)) return true;
   for (const stat of situational) {
     const parsed = parseSituational(stat);
     if (!parsed || parsed.slot !== slot) continue;
@@ -879,9 +985,9 @@ function situationalSlotAccepts(
 }
 
 /**
- * Ensure no item id is recommended on more than one step.
- * Never promote an alternate into a new recommended primary — that caused the
- * overlay to "continue" into the last step's alt after the build was done.
+ * Ensure no item id (or exclusive-group peer) is recommended on more than one
+ * step. Never promote an alternate into a new recommended primary — that caused
+ * the overlay to "continue" into the last step's alt after the build was done.
  */
 function dedupeRecommendedPrimaries(steps: BuildStep[]): BuildStep[] {
   const used = new Set<number>();
@@ -890,7 +996,7 @@ function dedupeRecommendedPrimaries(steps: BuildStep[]): BuildStep[] {
       step.options.find((o) => o.recommended) ?? step.options[0] ?? null;
     if (!primary) return step;
     const primaryId = primary.itemIds[0] ?? 0;
-    if (primaryId > 0 && used.has(primaryId)) {
+    if (primaryId > 0 && itemConflictsWith([...used], primaryId)) {
       return {
         ...step,
         options: step.options.map((o) =>

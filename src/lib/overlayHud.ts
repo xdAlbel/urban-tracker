@@ -530,18 +530,9 @@ function findAcceptMatch(bag: number[], accept: number[]): number {
   return -1;
 }
 
-function laterStepMatchesPool(
-  steps: OverlayBuildStep[],
-  fromIndex: number,
-  bag: number[],
-  history: number[],
-): boolean {
-  for (let j = fromIndex + 1; j < steps.length; j++) {
-    const accept = stepAcceptIds(steps[j]!);
-    if (findAcceptMatch(bag, accept) >= 0) return true;
-    if (findAcceptMatch(history, accept) >= 0) return true;
-  }
-  return false;
+function stepPrimaryIds(step: OverlayBuildStep): number[] {
+  const main = step.primaryIds[0];
+  return main && main > 0 ? [main] : [];
 }
 
 function consumeAcceptMatch(pool: number[], accept: number[]): boolean {
@@ -554,7 +545,10 @@ function consumeAcceptMatch(pool: number[], accept: number[]): boolean {
 /**
  * Next incomplete step. Exact or upgrade matches count. Lifetime purchase
  * history still counts after sells (e.g. starter sold for inventory space).
- * Unmatched earlier steps soft-skip when a later step is already owned/history.
+ *
+ * Soft-skip an earlier step only when that step's **primary** is already
+ * satisfied (owned/history). Do NOT jump past an unfinished spine step just
+ * because a later recommended item (or alt) appears in the bag.
  */
 export function nextBuildStepIndex(
   steps: OverlayBuildStep[],
@@ -564,18 +558,30 @@ export function nextBuildStepIndex(
   const bag = [...inventory];
   const hist = [...purchaseHistory];
   for (let i = 0; i < steps.length; i++) {
-    const accept = stepAcceptIds(steps[i]!);
+    const step = steps[i]!;
+    const primary = stepPrimaryIds(step);
+    const accept = stepAcceptIds(step);
+
+    // Primary already owned/history → this step is done (soft-skip ok).
+    if (primary.length > 0 && consumeAcceptMatch(bag, primary)) {
+      consumeAcceptMatch(hist, primary);
+      continue;
+    }
+    if (primary.length > 0 && consumeAcceptMatch(hist, primary)) {
+      continue;
+    }
+
+    // Alt of *this* step in bag/history also completes the step.
     if (consumeAcceptMatch(bag, accept)) {
-      // Keep history in sync so one owned id cannot satisfy two steps.
       consumeAcceptMatch(hist, accept);
       continue;
     }
     if (consumeAcceptMatch(hist, accept)) {
       continue;
     }
-    if (laterStepMatchesPool(steps, i, bag, hist)) {
-      continue;
-    }
+
+    // Incomplete primary and no match on this step — stay here even if a
+    // later sit/core item was bought early.
     return i;
   }
   return steps.length;

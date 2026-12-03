@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   championIconUrl,
   itemIconUrl,
+  itemIsBoots,
   itemTip,
   roleQuestIconUrl,
   roleQuestTip,
@@ -28,6 +29,25 @@ function formatDuration(seconds?: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/**
+ * ADC (and similar) completed role quests move boots into Match-V5 `roleBoundItem`.
+ * Keep the tracker's last cell as the quest icon; surface those boots in an
+ * empty inventory slot (item0–5) so the build still shows them.
+ */
+function itemsWithRoleBoundBoots(
+  raw: number[] | undefined,
+  roleBoundItem?: number,
+): number[] {
+  const items = [...(raw ?? [])];
+  while (items.length < 7) items.push(0);
+  const bound = Number(roleBoundItem ?? 0);
+  if (bound <= 0 || !itemIsBoots(bound)) return items;
+  if (items.slice(0, 6).some((id) => id === bound)) return items;
+  const empty = [0, 1, 2, 3, 4, 5].find((i) => !items[i]);
+  if (empty != null) items[empty] = bound;
+  return items;
 }
 
 function TipIcon({
@@ -178,7 +198,7 @@ function TeamColumn({
 
 export function MatchRow({ match, onSelectPlayer }: Props) {
   const roleIcon = match.role ? ROLE_ICONS[match.role] : undefined;
-  const items = match.items ?? Array.from({ length: 7 }, () => 0);
+  const items = itemsWithRoleBoundBoots(match.items, match.roleBoundItem);
   const kdaRatio =
     match.kills != null && match.deaths != null && match.assists != null
       ? (

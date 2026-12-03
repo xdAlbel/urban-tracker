@@ -59,6 +59,104 @@ const bootsItemIds = new Set<number>();
 const itemFromIds = new Map<number, number[]>();
 /** Items this builds into (Data Dragon `into`) */
 const itemIntoIds = new Map<number, number[]>();
+/**
+ * Mutually exclusive completed-item groups (unique passives / item limits).
+ * An item may belong to more than one group (e.g. Frostfire = Immolate + Spellblade).
+ */
+const itemExclusiveGroups = new Map<number, Set<number>>();
+
+/**
+ * Hardcoded exclusive buckets (Riot itemlimit). Boots also come from Data Dragon
+ * tags. Prefer completed items so Tear/Sheen starters can upgrade legally.
+ */
+const ITEM_EXCLUSIVE_GROUP_LIST: number[][] = [
+  // Manaflow (finished tear line — not Tear itself)
+  [3003, 3004, 3040, 3042, 3119, 3121],
+  // Fatality (Black Cleaver shares this with LW upgrades)
+  [3033, 3035, 3036, 3071, 3302, 6694],
+  // Lifeline
+  [3003, 3040, 3053, 3156, 6673, 6701],
+  // Spellblade
+  [3078, 3100, 3508, 3877, 6632, 6662, 6697],
+  // Immolate
+  [3068, 6664],
+  // Hydra
+  [3074, 3077, 3748, 6631, 6698],
+  // Blight (magic pen unique)
+  [3135, 3137, 3302, 4630, 8020],
+  // Annul (spellshield)
+  [3102, 3814, 4632],
+  // Stasis
+  [2420, 2421, 3157, 3191],
+  // Quicksilver
+  [3139, 3140],
+  // Glory
+  [1082, 3041],
+  // Eternity
+  [3803, 6657],
+  // Jungle pets / smite upgrades
+  [1101, 1102, 1103, 1104, 1105, 1106, 1107],
+  // Support quest / gold items
+  [3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877],
+];
+
+function rebuildItemExclusiveGroups(): void {
+  itemExclusiveGroups.clear();
+  let groupIndex = 0;
+  const addGroup = (ids: Iterable<number>) => {
+    let any = false;
+    for (const id of ids) {
+      if (!Number.isFinite(id) || id <= 0) continue;
+      any = true;
+      let set = itemExclusiveGroups.get(id);
+      if (!set) {
+        set = new Set<number>();
+        itemExclusiveGroups.set(id, set);
+      }
+      set.add(groupIndex);
+    }
+    if (any) groupIndex += 1;
+  };
+  addGroup(bootsItemIds);
+  for (const group of ITEM_EXCLUSIVE_GROUP_LIST) {
+    addGroup(group);
+  }
+}
+
+// Seed hardcoded groups so exclusivity works before item.json loads.
+rebuildItemExclusiveGroups();
+
+/**
+ * True when `candidateId` collides with an already-owned id (exact duplicate or
+ * same exclusive group: Boots, Hydra, Fatality, Blight, …).
+ * Upgrade paths (component → finished) are allowed.
+ */
+export function itemConflictsWith(
+  ownedIds: number[],
+  candidateId: number,
+): boolean {
+  const cand = Number(candidateId);
+  if (!Number.isFinite(cand) || cand <= 0) return false;
+  if (ownedIds.includes(cand)) return true;
+  // Legal build path: Tear→Manamune, Last Whisper→LDR, Sheen→Trinity, …
+  if (
+    ownedIds.some(
+      (id) => itemIsUpgradeOf(cand, id) || itemIsUpgradeOf(id, cand),
+    )
+  ) {
+    return false;
+  }
+  const candGroups = itemExclusiveGroups.get(cand);
+  if (!candGroups || candGroups.size === 0) return false;
+  for (const id of ownedIds) {
+    const groups = itemExclusiveGroups.get(id);
+    if (!groups) continue;
+    for (const g of candGroups) {
+      if (groups.has(g)) return true;
+    }
+  }
+  return false;
+}
 
 /** Live Client / display name aliases → DDragon champion id */
 const CHAMPION_NAME_ALIASES: Record<string, string> = {
@@ -776,6 +874,7 @@ async function loadItemTipMap(version?: string): Promise<void> {
       itemFlatStats.set(id, { flatHP, flatAD, flatAP, percentAS });
     }
   }
+  rebuildItemExclusiveGroups();
 }
 
 export async function loadDdragonGameData(version?: string): Promise<void> {

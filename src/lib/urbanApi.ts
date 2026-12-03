@@ -245,6 +245,16 @@ export type UrbanRankedStat = {
   };
 };
 
+/** Composed spine from the API (atomic core_path + uniqueness-filtered sit). */
+export type UrbanPrimaryBuild = {
+  corePathKey: string;
+  coreItemIds: number[];
+  /** Slot 4 / 5 / 6 primaries (null when no non-conflicting candidate). */
+  sitItemIds: Array<number | null>;
+  starterKey?: string;
+  bootsId?: number;
+};
+
 export type UrbanChampionRecommendations = {
   patch: string;
   requestedPatch: string;
@@ -260,6 +270,8 @@ export type UrbanChampionRecommendations = {
   situational?: UrbanRankedStat[];
   skillPriorities?: UrbanRankedStat[];
   skillOrders?: UrbanRankedStat[];
+  /** Prefer this over mixing top-of-each-slot independently. */
+  primaryBuild?: UrbanPrimaryBuild | null;
 };
 
 export type UrbanDamageSplit = {
