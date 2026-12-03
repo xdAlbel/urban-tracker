@@ -69,6 +69,8 @@ export function ProfilePage({
   const [historyEpoch, setHistoryEpoch] = useState(0);
   const [historyBusy, setHistoryBusy] = useState(false);
   const historyRef = useRef<MatchHistoryHandle>(null);
+  const tabsSentinelRef = useRef<HTMLDivElement>(null);
+  const tabsRowRef = useRef<HTMLDivElement>(null);
   const [profileIdentity, setProfileIdentity] = useState<SummonerInfo | null>(
     summoner,
   );
@@ -172,6 +174,28 @@ export function ProfilePage({
     if (tab === "mastery") setMasteryVisited(true);
   }, [tab]);
 
+  useEffect(() => {
+    const sentinel = tabsSentinelRef.current;
+    const tabs = tabsRowRef.current;
+    if (!sentinel || !tabs) return;
+    const root = sentinel.closest(".content");
+    const titlebar = document.querySelector(".titlebar");
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const stuck = !entry.isIntersecting;
+        tabs.classList.toggle("is-stuck", stuck);
+        titlebar?.classList.toggle("is-profile-tabs-stuck", stuck);
+      },
+      { root: root instanceof Element ? root : null, threshold: 0 },
+    );
+    io.observe(sentinel);
+    return () => {
+      io.disconnect();
+      tabs.classList.remove("is-stuck");
+      titlebar?.classList.remove("is-profile-tabs-stuck");
+    };
+  }, [summonerKey]);
+
   if (!hasSummonerIdentity(summoner)) {
     return (
       <section className="panel">
@@ -218,7 +242,12 @@ export function ProfilePage({
         </div>
       </section>
 
-      <div className="profile-tabs-row">
+      <div
+        ref={tabsSentinelRef}
+        className="profile-tabs-sticky-sentinel"
+        aria-hidden
+      />
+      <div ref={tabsRowRef} className="profile-tabs-row">
         <nav className="profile-tabs" aria-label="Profile sections">
           {TABS.map((t) => (
             <button

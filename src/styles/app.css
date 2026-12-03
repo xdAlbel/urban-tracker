@@ -1152,12 +1152,35 @@ button.match-row-team-name.is-link:hover {
 }
 
 
+.profile-tabs-sticky-sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+  width: 100%;
+  pointer-events: none;
+}
+
 .profile-tabs-row {
+  position: sticky;
+  /* Eat .content's extra top padding so stuck tabs meet the titlebar. */
+  top: -0.55rem;
+  z-index: 90;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
+  margin-left: -1.25rem;
+  margin-right: -1.25rem;
+  padding: 0.1rem 1.25rem 0.2rem;
+  background: var(--bg);
+}
+
+.profile-tabs-row.is-stuck {
+  box-shadow: 0 8px 16px -12px rgba(0, 0, 0, 0.65);
+}
+
+.titlebar.is-profile-tabs-stuck {
+  background: var(--bg);
 }
 
 .profile-tabs {
