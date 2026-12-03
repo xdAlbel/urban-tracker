@@ -10,6 +10,7 @@ import {
   type BanEntry,
 } from "../lib/champSelect";
 import {
+  championDisplayNameFromId,
   championIconUrl,
   championNameFromId,
   getDdragonVersion,
@@ -83,13 +84,44 @@ function RuneIcon({ perkId, size = 22 }: { perkId: number; size?: number }) {
   return <GameTooltip content={tip}>{img}</GameTooltip>;
 }
 
-function runePagePayload(stat: UrbanRankedStat, championName: string) {
+/** Build label from active archetype (API labels; no renaming). */
+function activeBuildLabel(recs: UrbanChampionRecommendations | null): string {
+  if (!recs) return "Standard";
+  const key = (recs.archetype || "standard").trim() || "standard";
+  const hit = recs.archetypes?.find((a) => a.key === key);
+  if (hit?.label?.trim()) return hit.label.trim();
+  if (key === "standard") return "Standard";
+  return key.replace(/_/g, " ");
+}
+
+/**
+ * Alternative index for page naming: top (most-played) has none;
+ * next options are 2, 3, …
+ */
+function runeAlternativeNumber(
+  runes: UrbanRankedStat[],
+  stat: UrbanRankedStat,
+): number | undefined {
+  const sorted = [...runes].sort((a, b) => (b.games || 0) - (a.games || 0));
+  const idx = sorted.findIndex((r) => r.key === stat.key);
+  if (idx <= 0) return undefined;
+  return idx + 1;
+}
+
+function runePagePayload(
+  stat: UrbanRankedStat,
+  championName: string,
+  opts?: { buildLabel?: string; alternativeNumber?: number },
+) {
   const meta = stat.meta ?? {};
   const perks = Array.isArray(meta.perks) ? meta.perks : [];
   const statPerks = Array.isArray(meta.statPerks) ? meta.statPerks : [];
-  const label = championName.trim() || "Unknown";
+  const champ = championName.trim() || "Unknown";
+  const build = (opts?.buildLabel ?? "Standard").trim() || "Standard";
+  const alt = opts?.alternativeNumber;
+  const altSuffix = alt != null && alt >= 2 ? ` ${alt}` : "";
   return {
-    name: `Urban - ${label}`,
+    name: `Urban - ${build} ${champ}${altSuffix}`,
     primaryStyleId: Number(meta.primaryStyle) || 0,
     subStyleId: Number(meta.subStyle) || 0,
     selectedPerkIds: [...perks, ...statPerks],
@@ -960,11 +992,20 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
     setStatusMsg(null);
     const champName =
       local && local.championId > 0
-        ? (championNameFromId(local.championId) ?? String(local.championId))
+        ? (championDisplayNameFromId(local.championId) ??
+          championNameFromId(local.championId) ??
+          String(local.championId))
         : "Unknown";
+    const buildLabel = activeBuildLabel(recs);
+    const alternativeNumber = recs
+      ? runeAlternativeNumber(recs.runes, stat)
+      : undefined;
+    const archKey = recs?.archetype || "standard";
     try {
-      await api.lcuApplyRunePage(runePagePayload(stat, champName));
-      lastAutoRune.current = `${local?.championId}:${stat.key}`;
+      await api.lcuApplyRunePage(
+        runePagePayload(stat, champName, { buildLabel, alternativeNumber }),
+      );
+      lastAutoRune.current = `${local?.championId}:${archKey}:${stat.key}`;
     } catch (e) {
       setStatusMsg(`Rune import failed: ${String(e)}`);
     } finally {
@@ -986,9 +1027,10 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
     const [s1, s2] = orderSpellsForFlashSlot(raw, flashSlot);
     setBusyKey(`spell:${stat.key}`);
     setStatusMsg(null);
+    const archKey = recs?.archetype || "standard";
     try {
       await api.lcuApplySummonerSpells(s1, s2);
-      lastAutoSpell.current = `${local?.championId}:${stat.key}`;
+      lastAutoSpell.current = `${local?.championId}:${archKey}:${stat.key}:${flashSlot}`;
     } catch (e) {
       setStatusMsg(`Summoner import failed: ${String(e)}`);
     } finally {
@@ -996,13 +1038,14 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
     }
   }
 
-  // Auto-import top suggestions when toggles are on.
+  // Auto-import top suggestions when toggles are on (also on build change via new recs).
   useEffect(() => {
     if (!recs || !local || local.championId <= 0) return;
 
+    const archKey = recs.archetype || "standard";
     const topRune = mostUsedStat(recs.runes);
     if (settings.autoImportRunes && topRune) {
-      const autoKey = `${local.championId}:${topRune.key}`;
+      const autoKey = `${local.championId}:${archKey}:${topRune.key}`;
       if (lastAutoRune.current !== autoKey) {
         lastAutoRune.current = autoKey;
         void importRune(topRune);
@@ -1011,7 +1054,7 @@ export function ChampSelectPanel({ session, settings, patch }: Props) {
 
     const topSpell = mostUsedStat(summonerStats);
     if (settings.autoImportSummoners && topSpell) {
-      const autoKey = `${local.championId}:${topSpell.key}:${flashSlot}`;
+      const autoKey = `${local.championId}:${archKey}:${topSpell.key}:${flashSlot}`;
       if (lastAutoSpell.current !== autoKey) {
         lastAutoSpell.current = autoKey;
         void importSpells(topSpell);

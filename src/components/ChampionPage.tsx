@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   assembleSkillPath,
@@ -23,12 +24,10 @@ import {
   roleQuestTip,
   runeIconUrl,
   runeTip,
-  spellIconUrl,
-  spellTip,
   STAT_SHARD_ROWS,
 } from "../lib/ddragon";
 import { patchMajorMinor } from "../lib/patch";
-import { apiRoleToUiRole } from "../lib/roleGuess";
+import { API_ROLES, apiRoleToUiRole } from "../lib/roleGuess";
 import {
   dedupeSummonerStats,
   orderSpellsForFlashSlot,
@@ -44,7 +43,7 @@ import {
   type UrbanRoleWinRate,
 } from "../lib/urbanApi";
 import { GameTooltip } from "./GameTooltip";
-import { ROLE_ICONS } from "./TeamPlayerCell";
+import { ROLE_ICONS, SpellIcon } from "./TeamPlayerCell";
 
 type Props = {
   championId: number;
@@ -68,10 +67,12 @@ function RuneIcon({
   perkId,
   size,
   active = true,
+  tip: tipOverride,
 }: {
   perkId: number;
   size: number;
   active?: boolean;
+  tip?: { title: string; body?: string } | null;
 }) {
   if (!perkId) {
     return (
@@ -79,7 +80,11 @@ function RuneIcon({
     );
   }
   const src = runeIconUrl(perkId);
-  const tip = runeTip(perkId);
+  const style = getRuneStyle(perkId);
+  const tip =
+    tipOverride ??
+    runeTip(perkId) ??
+    (style ? { title: style.name, body: "Rune path" } : null);
   if (!src) {
     return (
       <span className="match-row-slot" style={{ width: size, height: size }} />
@@ -92,24 +97,6 @@ function RuneIcon({
       width={size}
       height={size}
       className={`champ-page-rune-icon${active ? " is-active" : " is-inactive"}`}
-    />
-  );
-  return tip ? <GameTooltip content={tip}>{img}</GameTooltip> : img;
-}
-
-function SpellIcon({ spellId, size = 40 }: { spellId: number; size?: number }) {
-  const src = spellIconUrl(spellId);
-  if (!src) {
-    return <span className="item-empty" style={{ width: size, height: size }} />;
-  }
-  const tip = spellTip(spellId);
-  const img = (
-    <img
-      src={src}
-      alt={tip?.title || ""}
-      width={size}
-      height={size}
-      className="champ-page-spell-icon"
     />
   );
   return tip ? <GameTooltip content={tip}>{img}</GameTooltip> : img;
@@ -183,6 +170,8 @@ function AbilityIcon({
 
 const SKILL_ROWS = ["Q", "W", "E", "R"] as const;
 const ICON_SIZE = 40;
+const STYLE_SIZE = 34;
+const SECONDARY_SIZE = 34;
 
 function FullRunePage({ stat }: { stat: UrbanRankedStat }) {
   const perks = (stat.meta?.perks ?? []).filter((id) => id > 0);
@@ -198,14 +187,8 @@ function FullRunePage({ stat }: { stat: UrbanRankedStat }) {
   return (
     <div className="champ-page-runes-full">
       <div className="champ-page-rune-col is-primary">
-        {primaryStyleId > 0 ? (
-          <RuneIcon perkId={primaryStyleId} size={28} active />
-        ) : null}
         {(primary?.slots ?? []).map((slot, slotIdx) => (
-          <div
-            key={`p-${slotIdx}`}
-            className={`champ-page-rune-row${slotIdx === 0 ? " is-keystone" : ""}`}
-          >
+          <div key={`p-${slotIdx}`} className="champ-page-rune-row">
             {slot.runes.map((r) => (
               <RuneIcon
                 key={r.id}
@@ -224,8 +207,9 @@ function FullRunePage({ stat }: { stat: UrbanRankedStat }) {
             <RuneIcon
               key={s.id}
               perkId={s.id}
-              size={28}
+              size={STYLE_SIZE}
               active={s.id === secondaryStyleId}
+              tip={{ title: s.name, body: "Rune path" }}
             />
           ))}
         </div>
@@ -235,7 +219,7 @@ function FullRunePage({ stat }: { stat: UrbanRankedStat }) {
               <RuneIcon
                 key={r.id}
                 perkId={r.id}
-                size={ICON_SIZE}
+                size={SECONDARY_SIZE}
                 active={selected.has(r.id)}
               />
             ))}
@@ -279,12 +263,14 @@ function PrimaryBuildRow({ steps }: { steps: BuildStep[] }) {
             step.starterPotionCount != null
               ? starterDisplayStacks(primary.itemIds, step.starterPotionCount)
               : primary.itemIds.map((id) => ({ id, count: 1 }));
+          const wrPct = Math.round((primary.winRate || 0) * 100);
           return (
             <Fragment key={step.id}>
               {stepIdx > 0 ? (
-                <span className="build-suggest-arrow build-step-sep" aria-hidden>
-                  ›
-                </span>
+                <div className="build-step-sep-col" aria-hidden>
+                  <span className="build-step-sep-spacer" />
+                  <span className="build-suggest-arrow build-step-sep">›</span>
+                </div>
               ) : null}
               <div className="champ-page-build-step">
                 <span className="build-step-label muted">{step.label}</span>
@@ -298,6 +284,7 @@ function PrimaryBuildRow({ steps }: { steps: BuildStep[] }) {
                     />
                   ))}
                 </div>
+                <span className="build-step-option-wr muted">{wrPct}% WR</span>
               </div>
             </Fragment>
           );
@@ -405,12 +392,18 @@ type LoadoutBlock = {
 
 function BuildTabPanel({
   recs,
-  flashSlot,
   loading,
+  flashSlot,
+  questSrc,
+  questTip,
+  uiRole,
 }: {
   recs: UrbanChampionRecommendations | null;
-  flashSlot: FlashSlot;
   loading?: boolean;
+  flashSlot: FlashSlot;
+  questSrc: string;
+  questTip: ReturnType<typeof roleQuestTip>;
+  uiRole: string;
 }) {
   const topRune = recs ? mostUsedStat(recs.runes) : undefined;
   const topSpell = recs
@@ -435,7 +428,6 @@ function BuildTabPanel({
     <div className="champ-page-panel">
       <div className="champ-page-panel-top">
         <div className="champ-page-block is-runes">
-          <span className="champ-page-section-title">Runes</span>
           {topRune ? (
             <FullRunePage stat={topRune} />
           ) : (
@@ -443,7 +435,6 @@ function BuildTabPanel({
           )}
         </div>
         <div className="champ-page-block is-spells">
-          <span className="champ-page-section-title">Spells</span>
           {spells.length >= 2 ? (
             <div className="champ-page-spells">
               {spells.map((id, i) => (
@@ -454,9 +445,29 @@ function BuildTabPanel({
             <p className="muted">No summoner data yet.</p>
           )}
         </div>
+        {questSrc ? (
+          <div className="champ-page-quest">
+            <img
+              src={questSrc}
+              alt={`${uiRole} role quest`}
+              width={ICON_SIZE}
+              height={ICON_SIZE}
+              className="champ-page-quest-icon"
+            />
+            <div className="champ-page-quest-copy">
+              <span className="champ-page-quest-title">
+                {questTip?.title || `${uiRole} Role Quest`}
+              </span>
+              {questTip?.body ? (
+                <span className="champ-page-quest-body muted">
+                  {questTip.body}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
       </div>
       <div className="champ-page-block is-build">
-        <span className="champ-page-section-title">Build</span>
         <PrimaryBuildRow steps={buildSteps} />
       </div>
     </div>
@@ -469,23 +480,37 @@ function BuildLoadouts({
   onSelect,
   tabLoading,
   championId,
-  flashSlot,
   questSrc,
   questTip,
   uiRole,
+  flashSlot,
 }: {
   loadouts: LoadoutBlock[];
   activeKey: string | null;
   onSelect: (key: string) => void;
   tabLoading: boolean;
   championId: number;
-  flashSlot: FlashSlot;
   questSrc: string;
   questTip: ReturnType<typeof roleQuestTip>;
   uiRole: string;
+  flashSlot: FlashSlot;
 }) {
   const active =
     loadouts.find((l) => l.key === activeKey) ?? loadouts[0] ?? null;
+  const [pinnedRecs, setPinnedRecs] =
+    useState<UrbanChampionRecommendations | null>(null);
+
+  useEffect(() => {
+    setPinnedRecs(null);
+  }, [championId, uiRole]);
+
+  useEffect(() => {
+    if (active?.recs) setPinnedRecs(active.recs);
+  }, [active?.recs]);
+
+  const displayRecs = active?.recs ?? pinnedRecs;
+  const waitingOnTab = Boolean(tabLoading && active && !active.recs);
+
   const skillRecs =
     (loadouts.find((l) => l.recommended)?.recs ??
       loadouts.find((l) => l.recs)?.recs) ??
@@ -499,32 +524,40 @@ function BuildLoadouts({
 
   return (
     <section className="champ-page-builds">
-      {loadouts.length > 1 ? (
-        <div className="champ-page-build-tabs" role="tablist" aria-label="Builds">
-          {loadouts.map((l) => (
+      <nav className="profile-tabs champ-page-rune-tabs" aria-label="Runes">
+        {loadouts.map((l) => {
+          const isActive = active.key === l.key;
+          return (
             <button
               key={l.key}
               type="button"
-              role="tab"
-              aria-selected={active.key === l.key}
-              className={`champ-page-build-tab${
-                active.key === l.key ? " is-active" : ""
-              }`}
+              className={isActive ? "active" : ""}
               onClick={() => onSelect(l.key)}
             >
               {l.label}
+              {isActive && waitingOnTab ? (
+                <RefreshCw
+                  size={14}
+                  strokeWidth={2}
+                  aria-hidden
+                  className="is-spinning champ-page-rune-tab-spin"
+                />
+              ) : null}
               {l.recommended ? (
                 <span className="champ-page-build-tab-rec">Rec</span>
               ) : null}
             </button>
-          ))}
-        </div>
-      ) : null}
+          );
+        })}
+      </nav>
 
       <BuildTabPanel
-        recs={active.recs}
+        recs={displayRecs}
+        loading={waitingOnTab && !displayRecs}
         flashSlot={flashSlot}
-        loading={tabLoading && !active.recs}
+        questSrc={questSrc}
+        questTip={questTip}
+        uiRole={uiRole}
       />
 
       <div className="champ-page-block is-skills">
@@ -534,27 +567,6 @@ function BuildLoadouts({
           ) : (
             <p className="muted">No skill data yet.</p>
           )}
-          {questSrc ? (
-            questTip ? (
-              <GameTooltip content={questTip}>
-                <img
-                  src={questSrc}
-                  alt={`${uiRole} role quest`}
-                  width={ICON_SIZE}
-                  height={ICON_SIZE}
-                  className="champ-page-quest-icon"
-                />
-              </GameTooltip>
-            ) : (
-              <img
-                src={questSrc}
-                alt=""
-                width={ICON_SIZE}
-                height={ICON_SIZE}
-                className="champ-page-quest-icon"
-              />
-            )
-          ) : null}
         </div>
       </div>
     </section>
@@ -569,8 +581,6 @@ export function ChampionPage({ championId, settings, patch }: Props) {
   const iconUrl = championIconUrl(championId);
   const apiPatch =
     patchMajorMinor(patch) ?? patchMajorMinor(getDdragonVersion());
-  const flashSlot: FlashSlot =
-    settings.preferredFlashSlot === "F" ? "F" : "D";
 
   const [winRate, setWinRate] = useState<UrbanChampionWinRate | null>(null);
   const [role, setRole] = useState<string | null>(null);
@@ -725,9 +735,19 @@ export function ChampionPage({ championId, settings, patch }: Props) {
     return winRate.roles.find((r) => r.role === role) ?? null;
   }, [winRate, role]);
 
+  const rolesInLaneOrder = useMemo(() => {
+    if (!winRate?.roles.length) return [];
+    const rank = new Map(API_ROLES.map((r, i) => [r, i]));
+    return [...winRate.roles].sort(
+      (a, b) => (rank.get(a.role as (typeof API_ROLES)[number]) ?? 99) -
+        (rank.get(b.role as (typeof API_ROLES)[number]) ?? 99),
+    );
+  }, [winRate]);
+
   const uiRole = role ? apiRoleToUiRole(role) : "";
   const questSrc = uiRole ? roleQuestIconUrl(uiRole, true) : "";
-  const questTip = uiRole ? roleQuestTip(uiRole, true) : null;
+  /* incomplete tip pulls ddragon item how-to / grant text */
+  const questTip = uiRole ? roleQuestTip(uiRole, false) : null;
 
   return (
     <div className="champ-page">
@@ -766,9 +786,9 @@ export function ChampionPage({ championId, settings, patch }: Props) {
 
       <div className="champ-page-body">
         <div className="champ-page-toolbar">
-          {(winRate?.roles.length ?? 0) > 0 ? (
+          {rolesInLaneOrder.length > 0 ? (
             <div className="champ-page-roles" role="tablist" aria-label="Roles">
-              {winRate!.roles.map((r) => {
+              {rolesInLaneOrder.map((r) => {
                 const ui = apiRoleToUiRole(r.role);
                 const icon = ROLE_ICONS[ui];
                 const active = role === r.role;
@@ -796,9 +816,7 @@ export function ChampionPage({ championId, settings, patch }: Props) {
                 );
               })}
             </div>
-          ) : (
-            <span />
-          )}
+          ) : null}
 
           {selectedRoleStats ? (
             <div className="champ-page-meta">
@@ -806,12 +824,10 @@ export function ChampionPage({ championId, settings, patch }: Props) {
                 <strong>{pct(selectedRoleStats.winRate)}</strong>
                 <span className="muted"> WR</span>
               </span>
-              <span className="champ-page-meta-dot" aria-hidden />
               <span>
                 <strong>{pct(selectedRoleStats.share)}</strong>
                 <span className="muted"> share</span>
               </span>
-              <span className="champ-page-meta-dot" aria-hidden />
               <span>
                 <strong>{selectedRoleStats.games.toLocaleString()}</strong>
                 <span className="muted"> games</span>
@@ -832,10 +848,12 @@ export function ChampionPage({ championId, settings, patch }: Props) {
             onSelect={setActiveBuildKey}
             tabLoading={tabLoading}
             championId={championId}
-            flashSlot={flashSlot}
             questSrc={questSrc}
             questTip={questTip}
             uiRole={uiRole}
+            flashSlot={
+              settings.preferredFlashSlot === "D" ? "D" : "F"
+            }
           />
         ) : null}
       </div>
