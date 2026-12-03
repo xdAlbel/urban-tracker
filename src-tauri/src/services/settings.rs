@@ -172,7 +172,7 @@ impl Default for OverlaySettings {
 }
 
 fn default_urban_api_base_url() -> String {
-    "https://urbanstats.lol".into()
+    "https://api.urbanstats.lol".into()
 }
 
 fn default_overlays() -> HashMap<String, OverlaySettings> {

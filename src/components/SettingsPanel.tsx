@@ -123,7 +123,7 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
                     type="url"
                     value={draft.urbanApiBaseUrl}
                     onChange={(e) => update("urbanApiBaseUrl", e.target.value)}
-                    placeholder="https://urbanstats.lol"
+                    placeholder="https://api.urbanstats.lol"
                     autoComplete="off"
                   />
                 </label>

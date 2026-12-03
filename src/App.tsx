@@ -54,7 +54,7 @@ const defaultSettings: AppSettings = {
   overlays: {
     liveHudOverlay: defaultLiveHudOverlay(),
   },
-  urbanApiBaseUrl: "https://urbanstats.lol",
+  urbanApiBaseUrl: "https://api.urbanstats.lol",
   urbanApiKey: "",
   autoImportRunes: false,
   autoImportSummoners: false,
@@ -204,6 +204,10 @@ function MainApp() {
           s.region || defaultSettings.region,
         );
         const routing = routingForRegion(region);
+        const rawApiUrl = (s.urbanApiBaseUrl ?? "").trim();
+        const migratedApiUrl = /^https?:\/\/urbanstats\.lol\/?$/i.test(rawApiUrl)
+          ? defaultSettings.urbanApiBaseUrl
+          : rawApiUrl || defaultSettings.urbanApiBaseUrl;
         const next: AppSettings = {
           ...defaultSettings,
           ...s,
@@ -215,8 +219,7 @@ function MainApp() {
                 ?.liveHudOverlay,
             ),
           },
-          urbanApiBaseUrl:
-            s.urbanApiBaseUrl?.trim() || defaultSettings.urbanApiBaseUrl,
+          urbanApiBaseUrl: migratedApiUrl,
           urbanApiKey: s.urbanApiKey ?? "",
           autoImportRunes: Boolean(s.autoImportRunes),
           autoImportSummoners: Boolean(s.autoImportSummoners),
@@ -228,7 +231,11 @@ function MainApp() {
         };
         setSettings(next);
         setSettingsReady(true);
-        if (region !== s.region || routing !== s.routing) {
+        if (
+          region !== s.region ||
+          routing !== s.routing ||
+          migratedApiUrl !== s.urbanApiBaseUrl
+        ) {
           void api.saveSettings(next).catch(() => undefined);
         }
       })

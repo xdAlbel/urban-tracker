@@ -198,7 +198,7 @@ export type AppSettings = {
   overlays: {
     liveHudOverlay: LiveHudOverlaySettings;
   };
-  /** Urban Stats API base URL (local or https://urbanstats.lol). */
+  /** Urban Stats API base URL (local or https://api.urbanstats.lol). */
   urbanApiBaseUrl: string;
   /** Shared write key sent as x-api-key. */
   urbanApiKey: string;

@@ -6,14 +6,26 @@ use tauri_plugin_store::StoreExt;
 const STORE_PATH: &str = "settings.json";
 const SETTINGS_KEY: &str = "settings";
 
+fn migrate_api_base_url(url: &str) -> String {
+    let trimmed = url.trim().trim_end_matches('/');
+    if trimmed.eq_ignore_ascii_case("https://urbanstats.lol")
+        || trimmed.eq_ignore_ascii_case("http://urbanstats.lol")
+    {
+        return "https://api.urbanstats.lol".into();
+    }
+    url.to_string()
+}
+
 pub fn load_settings_from_store(app: &tauri::AppHandle) -> AppSettings {
     let Ok(store) = app.store(STORE_PATH) else {
         return AppSettings::default();
     };
-    match store.get(SETTINGS_KEY) {
+    let mut settings: AppSettings = match store.get(SETTINGS_KEY) {
         Some(value) => serde_json::from_value(value).unwrap_or_default(),
         None => AppSettings::default(),
-    }
+    };
+    settings.urban_api_base_url = migrate_api_base_url(&settings.urban_api_base_url);
+    settings
 }
 
 fn persist(app: &tauri::AppHandle, settings: &AppSettings) -> Result<(), String> {
