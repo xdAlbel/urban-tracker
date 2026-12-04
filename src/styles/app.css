@@ -6138,9 +6138,9 @@ html.is-overlay-window #root {
 }
 
 .brief-board-row {
-  padding: 0.5rem 0.55rem;
+  padding: 0.5rem 0.65rem;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  border-left: 2px solid transparent;
+  border-radius: 7px;
   background: transparent;
 }
 
@@ -6150,7 +6150,7 @@ html.is-overlay-window #root {
 
 .brief-board-row.is-me {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
-  border-left-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .brief-p-cell {
@@ -6424,13 +6424,14 @@ html.is-overlay-window #root {
 }
 
 .brief-compare-row {
-  padding: 0.4rem 0.45rem;
+  padding: 0.42rem 0.55rem;
   border-radius: 7px;
   background: transparent;
 }
 
 .brief-compare-row.is-me {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .brief-compare-player {
@@ -6631,8 +6632,8 @@ html.is-overlay-window #root {
 
 .brief-inspector-grid {
   display: grid;
-  grid-template-columns: minmax(260px, 0.95fr) minmax(0, 1.35fr);
-  gap: 1rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.35rem;
   align-items: start;
 }
 
@@ -6641,26 +6642,6 @@ html.is-overlay-window #root {
   flex-direction: column;
   gap: 0.6rem;
   min-width: 0;
-}
-
-.brief-runes-inline {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
-.brief-rune-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-size: var(--text-sm);
-}
-
-.brief-rune-row {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
 }
 
 .brief-skill-board {

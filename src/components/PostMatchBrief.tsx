@@ -11,7 +11,6 @@ import {
   itemIconUrl,
   itemTip,
   loadChampionAbilities,
-  runeTip,
 } from "../lib/ddragon";
 import { evaluateAndPersistMatchBadges } from "../lib/evaluateBadges";
 import { queueLabel } from "../lib/queueNames";
@@ -25,6 +24,7 @@ import {
   urbanRiotMatchBrief,
   urbanRiotMatchIds,
   type BriefParticipant,
+  type BriefRunes,
   type BriefTimelinePoint,
   type PostMatchBriefResponse,
   type UrbanBadgeAward,
@@ -275,6 +275,46 @@ function DuelRow({
           style={{ width: `${100 - myPct}%` }}
         />
       </div>
+    </div>
+  );
+}
+
+function CompactRunes({ runes }: { runes: BriefRunes }) {
+  const keystone = runes.primaryPerks[0] ?? 0;
+  const primarySubs = runes.primaryPerks.slice(1, 4).filter((id) => id > 0);
+  const secondaryStyle = runes.secondaryStyleId;
+  const secondaryPerks = runes.secondaryPerks.slice(0, 2).filter((id) => id > 0);
+  const shards = runes.statPerks.slice(0, 3).filter((id) => id > 0);
+
+  return (
+    <div className="build-suggest-runes">
+      <div className="build-suggest-rune-tree is-primary">
+        <RuneIcon perkId={keystone} size={40} />
+        <div className="build-suggest-rune-subs">
+          {primarySubs.map((id, i) => (
+            <RuneIcon key={`p-${id}-${i}`} perkId={id} size={26} />
+          ))}
+        </div>
+      </div>
+      <div className="build-suggest-rune-tree is-secondary">
+        {secondaryStyle > 0 ? (
+          <RuneIcon perkId={secondaryStyle} size={40} />
+        ) : (
+          <span className="match-row-slot" />
+        )}
+        <div className="build-suggest-rune-subs">
+          {secondaryPerks.map((id, i) => (
+            <RuneIcon key={`s-${id}-${i}`} perkId={id} size={26} />
+          ))}
+        </div>
+      </div>
+      {shards.length > 0 ? (
+        <div className="build-suggest-shards">
+          {shards.map((id, i) => (
+            <RuneIcon key={`sh-${id}-${i}`} perkId={id} size={18} />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1128,39 +1168,7 @@ export function PostMatchBrief({
               </div>
             </>
           ) : (
-            <div className="brief-runes-inline">
-              <div className="brief-rune-group">
-                <span className="muted">
-                  {runeTip(me.runes.primaryStyleId)?.title ?? "Primary"}
-                </span>
-                <div className="brief-rune-row">
-                  {me.runes.primaryPerks.map((id, i) => (
-                    <RuneIcon key={`p-${id}-${i}`} perkId={id} size={i === 0 ? 38 : 30} />
-                  ))}
-                </div>
-              </div>
-              <div className="brief-rune-group">
-                <span className="muted">
-                  {runeTip(me.runes.secondaryStyleId)?.title ?? "Secondary"}
-                </span>
-                <div className="brief-rune-row">
-                  <RuneIcon perkId={me.runes.secondaryStyleId} size={28} />
-                  {me.runes.secondaryPerks.map((id, i) => (
-                    <RuneIcon key={`s-${id}-${i}`} perkId={id} size={30} />
-                  ))}
-                </div>
-              </div>
-              {me.runes.statPerks.length > 0 ? (
-                <div className="brief-rune-group">
-                  <span className="muted">Shards</span>
-                  <div className="brief-rune-row">
-                    {me.runes.statPerks.map((id, i) => (
-                      <RuneIcon key={`sh-${id}-${i}`} perkId={id} size={24} />
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
+            <CompactRunes runes={me.runes} />
           )}
         </section>
       </div>
@@ -1833,43 +1841,7 @@ export function PostMatchBrief({
               <div className="brief-inspector-grid">
                 <div className="brief-inspector-block">
                   <span className="champ-page-section-title">Runes</span>
-                  <div className="brief-runes-inline">
-                    <div className="brief-rune-group">
-                      <span className="muted">
-                        {runeTip(inspected.runes.primaryStyleId)?.title ?? "Primary"}
-                      </span>
-                      <div className="brief-rune-row">
-                        {inspected.runes.primaryPerks.map((id, i) => (
-                          <RuneIcon
-                            key={`ip-${id}-${i}`}
-                            perkId={id}
-                            size={i === 0 ? 36 : 28}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    <div className="brief-rune-group">
-                      <span className="muted">
-                        {runeTip(inspected.runes.secondaryStyleId)?.title ?? "Secondary"}
-                      </span>
-                      <div className="brief-rune-row">
-                        <RuneIcon perkId={inspected.runes.secondaryStyleId} size={26} />
-                        {inspected.runes.secondaryPerks.map((id, i) => (
-                          <RuneIcon key={`is-${id}-${i}`} perkId={id} size={28} />
-                        ))}
-                      </div>
-                    </div>
-                    {inspected.runes.statPerks.length > 0 ? (
-                      <div className="brief-rune-group">
-                        <span className="muted">Shards</span>
-                        <div className="brief-rune-row">
-                          {inspected.runes.statPerks.map((id, i) => (
-                            <RuneIcon key={`ish-${id}-${i}`} perkId={id} size={22} />
-                          ))}
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
+                  <CompactRunes runes={inspected.runes} />
                 </div>
 
                 <div className="brief-inspector-block">
