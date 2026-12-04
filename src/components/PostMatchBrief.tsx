@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, X } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import { formatCompact } from "../lib/championTier";
 import {
@@ -48,10 +48,8 @@ type Props = {
   settings: AppSettings;
   /** "postgame" runs after a real match ends; "history" is a lightweight past-match view. */
   mode?: "postgame" | "history";
-  dismissLabel?: string;
   onOpenPlayer?: (player: SummonerInfo) => void;
   onOpenChampion?: (championId: number) => void;
-  onDismiss?: () => void;
 };
 
 type BriefTab = "scoreboard" | "combat" | "economy" | "timeline";
@@ -386,10 +384,8 @@ export function PostMatchBrief({
   ownSummoner,
   settings,
   mode = "postgame",
-  dismissLabel = "Close brief",
   onOpenPlayer,
   onOpenChampion,
-  onDismiss,
 }: Props) {
   const [brief, setBrief] = useState<PostMatchBriefResponse | null>(null);
   const [badges, setBadges] = useState<UrbanBadgeAward[]>([]);
@@ -635,16 +631,6 @@ export function PostMatchBrief({
             <RefreshCw size={18} strokeWidth={2} className="is-spinning" aria-hidden />
             <h2>Post-Match Brief</h2>
           </div>
-          {onDismiss ? (
-            <button
-              type="button"
-              className="secondary brief-close-btn"
-              onClick={onDismiss}
-            >
-              <X size={15} strokeWidth={2} aria-hidden />
-              {dismissLabel}
-            </button>
-          ) : null}
         </div>
         <p className="muted">
           {retryCount > 0
@@ -669,16 +655,6 @@ export function PostMatchBrief({
       <section className="panel brief-loading-panel">
         <div className="brief-loading-head">
           <h2>Post-Match Brief</h2>
-          {onDismiss ? (
-            <button
-              type="button"
-              className="secondary brief-close-btn"
-              onClick={onDismiss}
-            >
-              <X size={15} strokeWidth={2} aria-hidden />
-              {dismissLabel}
-            </button>
-          ) : null}
         </div>
         <p className="error">{error}</p>
         <div className="brief-loading-actions">
@@ -783,19 +759,6 @@ export function PostMatchBrief({
                   : ""}
               </span>
             </div>
-
-            {onDismiss ? (
-              <div className="brief-hero-controls">
-                <button
-                  type="button"
-                  className="secondary brief-close-btn"
-                  onClick={onDismiss}
-                >
-                  <X size={15} strokeWidth={2} aria-hidden />
-                  {dismissLabel}
-                </button>
-              </div>
-            ) : null}
           </div>
 
           <div className="brief-hero-main">

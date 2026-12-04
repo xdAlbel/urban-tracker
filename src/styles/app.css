@@ -129,6 +129,30 @@ label {
   pointer-events: none;
 }
 
+.titlebar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 100%;
+  margin: 0;
+  padding: 0 0.85rem 0 1.25rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  flex-shrink: 0;
+  pointer-events: auto;
+  cursor: var(--cursor-pointer);
+}
+
+.titlebar-back:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+}
+
 .titlebar-drag {
   flex: 1;
   min-width: 0;

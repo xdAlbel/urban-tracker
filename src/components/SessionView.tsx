@@ -13,7 +13,6 @@ type Props = {
   postGameTarget: PostGameTarget | null;
   onOpenPlayer?: (player: SummonerInfo) => void;
   onOpenChampion?: (championId: number) => void;
-  onDismissPostGame?: () => void;
 };
 
 export function SessionView({
@@ -24,7 +23,6 @@ export function SessionView({
   postGameTarget,
   onOpenPlayer,
   onOpenChampion,
-  onDismissPostGame,
 }: Props) {
   const kind = sessionKindFromPhase(
     session.phase,
@@ -63,7 +61,6 @@ export function SessionView({
         settings={settings}
         onOpenPlayer={onOpenPlayer}
         onOpenChampion={onOpenChampion}
-        onDismiss={onDismissPostGame}
       />
     );
   }

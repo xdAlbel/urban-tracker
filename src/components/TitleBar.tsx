@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ArrowLeft } from "lucide-react";
 
-export function TitleBar() {
+type Props = {
+  onBack?: () => void;
+};
+
+export function TitleBar({ onBack }: Props) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -36,6 +41,17 @@ export function TitleBar() {
 
   return (
     <header className="titlebar">
+      {onBack ? (
+        <button
+          type="button"
+          className="titlebar-back"
+          onClick={onBack}
+          aria-label="Back"
+        >
+          <ArrowLeft size={15} strokeWidth={2} aria-hidden />
+          <span>Back</span>
+        </button>
+      ) : null}
       <div
         className="titlebar-drag"
         data-tauri-drag-region

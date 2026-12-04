@@ -442,9 +442,23 @@ function MainApp() {
     };
   }, [patch]);
 
+  const showingPostGameBrief =
+    nav === "session" &&
+    sessionAvailable &&
+    sessionKind !== "champselect" &&
+    sessionKind !== "live" &&
+    sessionKind !== "readycheck" &&
+    (sessionKind === "postgame" || postGameTarget != null);
+  const titleBarBack =
+    nav === "brief" && viewedBriefTarget != null
+      ? closeHistoryBrief
+      : showingPostGameBrief
+        ? dismissPostGame
+        : undefined;
+
   return (
     <div className="app-shell">
-      <TitleBar />
+      <TitleBar onBack={titleBarBack} />
       <div className="app-body">
         <UpdateBanner phase={updatePhase} />
         <Sidebar
@@ -468,7 +482,6 @@ function MainApp() {
               postGameTarget={postGameTarget}
               onOpenPlayer={openPlayerProfile}
               onOpenChampion={openChampion}
-              onDismissPostGame={dismissPostGame}
             />
           )}
           {nav === "profile" && (
@@ -491,10 +504,8 @@ function MainApp() {
               ownSummoner={ownSummoner}
               settings={settings}
               mode="history"
-              dismissLabel="Back"
               onOpenPlayer={openPlayerProfile}
               onOpenChampion={openChampion}
-              onDismiss={closeHistoryBrief}
             />
           )}
           {nav === "champion" && viewedChampionId != null && (
