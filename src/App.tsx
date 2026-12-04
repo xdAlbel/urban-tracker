@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ChampionPage } from "./components/ChampionPage";
 import { GlobalSearch } from "./components/GlobalSearch";
 import { LiveOverlay } from "./components/LiveOverlay";
-import { PostMatchBrief, type PostGameTarget } from "./components/PostMatchBrief";
+import type { PostGameTarget } from "./components/PostMatchBrief";
+
+const PostMatchBrief = lazy(() =>
+  import("./components/PostMatchBrief").then((m) => ({
+    default: m.PostMatchBrief,
+  })),
+);
 import { ProfilePage } from "./components/ProfilePage";
 import { SessionView } from "./components/SessionView";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -499,14 +505,16 @@ function MainApp() {
             />
           )}
           {nav === "brief" && viewedBriefTarget != null && (
-            <PostMatchBrief
-              target={viewedBriefTarget}
-              ownSummoner={ownSummoner}
-              settings={settings}
-              mode="history"
-              onOpenPlayer={openPlayerProfile}
-              onOpenChampion={openChampion}
-            />
+            <Suspense fallback={null}>
+              <PostMatchBrief
+                target={viewedBriefTarget}
+                ownSummoner={ownSummoner}
+                settings={settings}
+                mode="history"
+                onOpenPlayer={openPlayerProfile}
+                onOpenChampion={openChampion}
+              />
+            </Suspense>
           )}
           {nav === "champion" && viewedChampionId != null && (
             <ChampionPage

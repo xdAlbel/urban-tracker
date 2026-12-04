@@ -1,9 +1,16 @@
+import { Suspense, lazy } from "react";
 import { sessionKindFromPhase } from "../lib/lcuPhase";
 import type { AppSettings, SummonerInfo } from "../lib/types";
 import type { LcuSessionState } from "../lib/useLcuSession";
 import { ChampSelectPanel } from "./ChampSelectPanel";
 import { LiveGamePanel } from "./LiveGamePanel";
-import { PostMatchBrief, type PostGameTarget } from "./PostMatchBrief";
+import type { PostGameTarget } from "./PostMatchBrief";
+
+const PostMatchBrief = lazy(() =>
+  import("./PostMatchBrief").then((m) => ({
+    default: m.PostMatchBrief,
+  })),
+);
 
 type Props = {
   session: LcuSessionState;
@@ -55,13 +62,15 @@ export function SessionView({
 
   if (kind === "postgame" || postGameTarget != null) {
     return (
-      <PostMatchBrief
-        target={postGameTarget}
-        ownSummoner={ownSummoner}
-        settings={settings}
-        onOpenPlayer={onOpenPlayer}
-        onOpenChampion={onOpenChampion}
-      />
+      <Suspense fallback={null}>
+        <PostMatchBrief
+          target={postGameTarget}
+          ownSummoner={ownSummoner}
+          settings={settings}
+          onOpenPlayer={onOpenPlayer}
+          onOpenChampion={onOpenChampion}
+        />
+      </Suspense>
     );
   }
 

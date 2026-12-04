@@ -127,6 +127,11 @@ label {
   user-select: none;
   z-index: 100;
   pointer-events: none;
+  transition: left 160ms ease;
+}
+
+.app-shell:has(.sidebar:hover) > .titlebar {
+  left: var(--sidebar-expanded);
 }
 
 .titlebar-back {
