@@ -4935,7 +4935,8 @@ html.is-overlay-window #root {
 }
 
 .champ-page-skill-order {
-  flex: 1 1 18rem;
+  flex: 0 0 auto;
+  width: 100%;
   min-width: 0;
 }
 
@@ -5133,17 +5134,18 @@ html.is-overlay-window #root {
   display: grid;
   grid-template-columns: minmax(220px, 0.34fr) minmax(0, 1fr);
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
   width: 100%;
 }
 
 .champ-page-skill-priority-body {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  padding: 0.15rem 0;
+  padding: 0;
 }
 
 .champ-page-skill-priority-stats {
@@ -5173,8 +5175,6 @@ html.is-overlay-window #root {
 
 .skill-order-scroll {
   width: 100%;
-  overflow-x: auto;
-  padding-bottom: 0.2rem;
 }
 
 .champ-page-quest {
