@@ -1,6 +1,8 @@
 import {
   itemConflictsWith,
   itemIsBoots,
+  itemIsSupportBase,
+  itemIsSupportUpgrade,
   itemIsUpgradeOf,
   itemSatisfiesAccept,
 } from "./ddragon";
@@ -428,6 +430,8 @@ export type AssembleBuildOptions = {
   spinePathKey?: string | null;
   /** Prefer this boots item id as the primary boots option when present. */
   preferBootsId?: number | null;
+  /** Prefer this support quest upgrade id as the primary support option when present. */
+  preferSupportUpgradeId?: number | null;
   /**
    * Lock core-1..core-3 primaries to these ids (purchase order).
    * `null` keeps the spine / top-WR pick for that slot.
@@ -468,10 +472,10 @@ function withForcedPrimary(
 }
 
 /**
- * One build timeline: starter → flex → boots → core1 → core2 → core3 → sit4 → sit5
- * (→ sit6 for ADC only). Core / sit / boots / starter primaries follow
- * `recs.primaryBuild` when present. Alts may come from other lists if they
- * don't conflict.
+ * One build timeline: starter → flex → boots → (support upgrade) → core1 → core2
+ * → core3 → sit4 → sit5 (→ sit6 for ADC only). Core / sit / boots / support / starter
+ * primaries follow `recs.primaryBuild` when present. Alts may come from other lists
+ * if they don't conflict.
  */
 export function assembleBuildSteps(
   recs: UrbanChampionRecommendations,
@@ -484,6 +488,7 @@ export function assembleBuildSteps(
   const optionsPerStep = opts.optionsPerStep ?? 3;
   const primaryBuild = recs.primaryBuild ?? null;
   const starters = recs.starters ?? [];
+  const supportUpgrades = recs.supportUpgrades ?? [];
   const boots = recs.boots ?? [];
   const cores = [...(recs.corePaths ?? [])].sort(byGamesDesc);
   const situational = recs.situational ?? [];
@@ -496,6 +501,8 @@ export function assembleBuildSteps(
 
   const preferStarterKey = primaryBuild?.starterKey ?? null;
   const preferBootsId = opts.preferBootsId ?? primaryBuild?.bootsId ?? null;
+  const preferSupportUpgradeId =
+    opts.preferSupportUpgradeId ?? primaryBuild?.supportUpgradeId ?? null;
   const spineKey =
     opts.spinePathKey != null && opts.spinePathKey !== ""
       ? opts.spinePathKey
@@ -518,6 +525,7 @@ export function assembleBuildSteps(
     if (id && id > 0 && !spineReserved.includes(id)) spineReserved.push(id);
   };
   if (preferBootsId) pushReserved(preferBootsId);
+  if (preferSupportUpgradeId) pushReserved(preferSupportUpgradeId);
   for (let i = 0; i < 3; i++) {
     pushReserved(lockedCores[i] ?? pathIdsRaw[i] ?? null);
   }
@@ -590,6 +598,28 @@ export function assembleBuildSteps(
   );
   if (bootsOpts.length > 0) {
     steps.push({ id: "boots", label: "Boots", options: bootsOpts });
+  }
+
+  let supportCandidates = bootsRawOptions(supportUpgrades);
+  if (
+    preferSupportUpgradeId &&
+    (supportCandidates.length > 0 || primaryBuild?.supportUpgradeId != null)
+  ) {
+    supportCandidates = withForcedPrimary(
+      supportCandidates,
+      preferSupportUpgradeId,
+    );
+  }
+  const supportOpts = pickStepOptions(
+    supportCandidates,
+    optionsPerStep,
+    usedPrimary,
+    preferSupportUpgradeId
+      ? pickOpts({ preferFirst: true, forceSpine: true })
+      : pickOpts(),
+  );
+  if (supportOpts.length > 0) {
+    steps.push({ id: "support", label: "Support", options: supportOpts });
   }
 
   const coreLabels = ["1st", "2nd", "3rd"] as const;
@@ -692,6 +722,9 @@ function allRecommendedItemIds(
   for (const s of recs.starters ?? []) {
     for (const id of parseItemIds(s.key)) push(id);
   }
+  for (const s of recs.supportUpgrades ?? []) {
+    for (const id of parseItemIds(s.key)) push(id);
+  }
   for (const s of recs.boots ?? []) {
     for (const id of parseItemIds(s.key)) push(id);
   }
@@ -712,6 +745,7 @@ function allRecommendedItemIds(
       if (id != null) push(id);
     }
     if (pb.bootsId) push(pb.bootsId);
+    if (pb.supportUpgradeId) push(pb.supportUpgradeId);
     if (pb.starterKey) {
       for (const id of parseItemIds(pb.starterKey)) push(id);
     }
@@ -733,6 +767,7 @@ export type ResolvedBuildPlan = {
   offPath: boolean;
   spinePathKey: string | null;
   preferBootsId: number | null;
+  preferSupportUpgradeId: number | null;
 };
 
 /** True when live clock jumped back to early game (remake / new match). */
@@ -852,8 +887,15 @@ export function resolveBuildPlan(
   const boughtBoots = purchaseOrder.filter((id) =>
     isBootsish(id, bootsRecIds),
   );
+  const boughtSupportUpgrades = purchaseOrder.filter((id) =>
+    itemIsSupportUpgrade(id),
+  );
   const boughtLegendaries = purchaseOrder.filter(
-    (id) => !isBootsish(id, bootsRecIds) && !isStarterish(id, starterIds),
+    (id) =>
+      !isBootsish(id, bootsRecIds) &&
+      !isStarterish(id, starterIds) &&
+      !itemIsSupportBase(id) &&
+      !itemIsSupportUpgrade(id),
   );
 
   // Only finished/upgrade matches of recommended items may rewrite primaries.
@@ -864,12 +906,23 @@ export function resolveBuildPlan(
   const lockableLegendaries = boughtLegendaries
     .map((id) => mapOwnedToRecId(id, recIds))
     .filter((id): id is number => id != null);
+  const isSupportRole =
+    (recs.role || "").toUpperCase() === "UTILITY" ||
+    (recs.role || "").toUpperCase() === "SUPPORT" ||
+    (recs.supportUpgrades?.length ?? 0) > 0;
   const offPath =
     purchaseOrder.length > 0 &&
-    purchaseOrder.some((id) => !ownedAbsorbedByRecs(id, recIds));
+    purchaseOrder.some(
+      (id) =>
+        !itemIsSupportBase(id) &&
+        !(isSupportRole && itemIsSupportUpgrade(id)) &&
+        !ownedAbsorbedByRecs(id, recIds),
+    );
 
   const preferBootsId =
     lockableBoots[0] ?? primaryBuild?.bootsId ?? null;
+  const preferSupportUpgradeId =
+    boughtSupportUpgrades[0] ?? primaryBuild?.supportUpgradeId ?? null;
 
   const uniqueLocks: number[] = [];
   for (const id of lockableLegendaries) {
@@ -963,6 +1016,7 @@ export function resolveBuildPlan(
     optionsPerStep,
     spinePathKey,
     preferBootsId,
+    preferSupportUpgradeId,
     lockedCoreIds,
     lockedSitIds,
   });
@@ -972,6 +1026,7 @@ export function resolveBuildPlan(
     offPath,
     spinePathKey,
     preferBootsId,
+    preferSupportUpgradeId,
   };
 }
 

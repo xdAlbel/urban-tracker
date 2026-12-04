@@ -2996,6 +2996,10 @@ button.linkish:hover {
   min-width: 0;
 }
 
+.champ-select-player-text.is-solo {
+  align-self: center;
+}
+
 .champ-select-player-name {
   font-weight: 600;
   white-space: nowrap;

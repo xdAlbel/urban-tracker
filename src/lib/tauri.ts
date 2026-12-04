@@ -1,5 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppSettings, InteractionMode, LcuStatus } from "./types";
+import type {
+  AppSettings,
+  InteractionMode,
+  LcuStatus,
+  LiveHudOverlaySettings,
+} from "./types";
 
 export const api = {
   getSettings: () => invoke<AppSettings>("get_settings"),
@@ -36,4 +41,8 @@ export const api = {
   hideOverlay: (id: string) => invoke("hide_overlay", { id }),
   setOverlayInteraction: (id: string, mode: InteractionMode) =>
     invoke("set_overlay_interaction", { id, mode }),
+  updateOverlayHud: (payload: unknown) =>
+    invoke("update_overlay_hud", { payload }),
+  updateOverlaySettings: (settings: LiveHudOverlaySettings) =>
+    invoke("update_overlay_settings", { settings }),
 };

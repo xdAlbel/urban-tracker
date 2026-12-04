@@ -141,7 +141,9 @@ export function TeamPlayerCell({
           <SpellIcon spellId={player.spell2Id} iconSrc={player.spell2Icon} />
         </div>
       ) : null}
-      <div className="champ-select-player-text">
+      <div
+        className={`champ-select-player-text${player.gameName ? "" : " is-solo"}`}
+      >
         {player.gameName ? (
           <>
             <span className="champ-select-player-name">

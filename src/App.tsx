@@ -2,7 +2,6 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ChampionPage } from "./components/ChampionPage";
 import { GlobalSearch } from "./components/GlobalSearch";
-import { LiveOverlay } from "./components/LiveOverlay";
 import type { PostGameTarget } from "./components/PostMatchBrief";
 
 const PostMatchBrief = lazy(() =>
@@ -70,17 +69,7 @@ const defaultSettings: AppSettings = {
   linkedSummoner: null,
 };
 
-function useOverlayParam() {
-  const params = new URLSearchParams(window.location.search);
-  return params.get("overlay");
-}
-
 export default function App() {
-  const overlayId = useOverlayParam();
-  if (overlayId) {
-    return <LiveOverlay />;
-  }
-
   return <MainApp />;
 }
 

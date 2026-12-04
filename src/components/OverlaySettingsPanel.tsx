@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Layers } from "lucide-react";
-import { resetOverlayPositions } from "./LiveOverlay";
 import {
   pushOverlaySettings,
   setOverlayPreview,
@@ -10,6 +9,7 @@ import {
   LIVE_HUD_OVERLAY_ID,
   defaultOverlayWidget,
   normalizeLiveHudOverlay,
+  resetOverlayPositions,
   type AppSettings,
   type InteractionMode,
   type LiveHudOverlaySettings,

@@ -82,6 +82,36 @@ export function defaultOverlayWidget(
   }
 }
 
+export function resetOverlayPositions(
+  cfg: LiveHudOverlaySettings,
+): LiveHudOverlaySettings {
+  return {
+    ...cfg,
+    widgets: {
+      skill: {
+        ...cfg.widgets.skill,
+        x: defaultOverlayWidget("skill").x,
+        y: defaultOverlayWidget("skill").y,
+      },
+      build: {
+        ...cfg.widgets.build,
+        x: defaultOverlayWidget("build").x,
+        y: defaultOverlayWidget("build").y,
+      },
+      gold: {
+        ...cfg.widgets.gold,
+        x: defaultOverlayWidget("gold").x,
+        y: defaultOverlayWidget("gold").y,
+      },
+      stacks: {
+        ...cfg.widgets.stacks,
+        x: defaultOverlayWidget("stacks").x,
+        y: defaultOverlayWidget("stacks").y,
+      },
+    },
+  };
+}
+
 export function defaultLiveHudOverlay(): LiveHudOverlaySettings {
   return {
     enabled: false,

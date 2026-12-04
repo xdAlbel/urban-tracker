@@ -55,7 +55,7 @@ type Props = {
 type BriefTab = "scoreboard" | "combat" | "economy" | "timeline";
 type CombatMetric = "damage" | "taken" | "objectives" | "support" | "cc";
 
-const RETRY_DELAYS_MS = [2500, 3500, 4500, 5500, 6500, 8000];
+const RETRY_DELAYS_MS = [3000, 4500];
 const SKILL_ROWS = ["Q", "W", "E", "R"] as const;
 const BRIEF_CACHE_MAX = 4;
 const briefCache = new Map<string, PostMatchBriefResponse>();
@@ -390,7 +390,6 @@ export function PostMatchBrief({
   const [brief, setBrief] = useState<PostMatchBriefResponse | null>(null);
   const [badges, setBadges] = useState<UrbanBadgeAward[]>([]);
   const [loading, setLoading] = useState(true);
-  const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<BriefTab>("scoreboard");
   const [combatMetric, setCombatMetric] = useState<CombatMetric>("damage");
@@ -425,7 +424,6 @@ export function PostMatchBrief({
         setInspectedPuuid(cached.myPuuid);
         setLoading(false);
         setError(null);
-        setRetryCount(0);
         if (cached.myPuuid) {
           void urbanGetMatchBadges(
             URBAN_API_BASE_URL,
@@ -492,7 +490,6 @@ export function PostMatchBrief({
         setInspectedPuuid(data.myPuuid);
         setLoading(false);
         setError(null);
-        setRetryCount(0);
 
         // Fetch existing Urban Badges (tiny GET). Only evaluate raw Match-V5 once after a fresh game.
         const badgePuuid = data.myPuuid || puuid;
@@ -546,7 +543,6 @@ export function PostMatchBrief({
           /404|not found|determine the finished match/i.test(msg);
         if (likelyIndexing && attempt < RETRY_DELAYS_MS.length) {
           const delay = RETRY_DELAYS_MS[attempt]!;
-          setRetryCount(attempt + 1);
           setLoading(true);
           retryTimerRef.current = window.setTimeout(() => {
             void loadBrief(attempt + 1, false);
@@ -569,7 +565,6 @@ export function PostMatchBrief({
   useEffect(() => {
     setBrief(null);
     setBadges([]);
-    setRetryCount(0);
     setTab("scoreboard");
     void loadBrief(0, reloadNonce > 0);
     return () => {
@@ -632,11 +627,7 @@ export function PostMatchBrief({
             <h2>Post-Match Brief</h2>
           </div>
         </div>
-        <p className="muted">
-          {retryCount > 0
-            ? `Waiting for Riot to finalize match stats… (Attempt ${retryCount} of ${RETRY_DELAYS_MS.length})`
-            : "Loading post-match analytics…"}
-        </p>
+        <p className="muted">Loading post-match analytics…</p>
         <div className="brief-loading-actions">
           <button
             type="button"

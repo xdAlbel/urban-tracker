@@ -2,9 +2,12 @@ import { useEffect, useRef } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { BuildPurchaseTracker } from "./buildSuggest";
 import {
+  abilityIconUrl,
   championIdFromName,
   ensureChampionBaseStats,
   getDdragonVersion,
+  itemIconUrl,
+  loadChampionAbilities,
 } from "./ddragon";
 import { isStackingChampion } from "./stackPace";
 import {
@@ -47,9 +50,39 @@ export const OVERLAY_LAYOUT_EVENT = "overlay-layout";
 /** Rust tracker: overlay active / League focus (skip idle work when inactive). */
 export const OVERLAY_TRACKING_EVENT = "overlay-tracking";
 
+function collectIconUrls(payload: OverlayHudPayload): Record<string, string> {
+  const urls: Record<string, string> = {};
+  if (payload.championId > 0) {
+    for (const letter of [
+      payload.skill.last,
+      payload.skill.current,
+      payload.skill.next,
+    ]) {
+      if (!letter) continue;
+      const src = abilityIconUrl(payload.championId, letter);
+      if (src) urls[`skill:${letter}`] = src;
+    }
+  }
+  for (const step of payload.build.steps) {
+    for (const id of step.primaryIds) {
+      if (id > 0 && !urls[`item:${id}`]) {
+        const src = itemIconUrl(id);
+        if (src) urls[`item:${id}`] = src;
+      }
+    }
+    for (const id of step.altIds) {
+      if (id > 0 && !urls[`item:${id}`]) {
+        const src = itemIconUrl(id);
+        if (src) urls[`item:${id}`] = src;
+      }
+    }
+  }
+  return urls;
+}
+
 /**
  * Main-window bridge: listens to live client, fetches Urban recs once per
- * champ/role/patch, emits slim overlay payloads only when they change.
+ * champ/role/patch, and pushes slim payloads to the native Win32 overlay.
  */
 export function useOverlayHudBridge(
   settings: AppSettings,
@@ -81,7 +114,7 @@ export function useOverlayHudBridge(
     overlayCfgRef.current = normalizeLiveHudOverlay(
       settings.overlays?.liveHudOverlay,
     );
-    void emit(OVERLAY_SETTINGS_EVENT, overlayCfgRef.current);
+    void api.updateOverlaySettings(overlayCfgRef.current).catch(() => undefined);
     const want =
       previewRef.current ||
       (overlayCfgRef.current.enabled && inGameRef.current);
@@ -138,10 +171,35 @@ export function useOverlayHudBridge(
       ) {
         return;
       }
-      const fp = payloadFingerprint(payload);
+      const fp = `${payloadFingerprint(payload)}|p:${previewRef.current ? 1 : 0}`;
       if (!force && fp === lastFpRef.current) return;
       lastFpRef.current = fp;
-      void emit(OVERLAY_HUD_EVENT, payload);
+      const iconUrls = collectIconUrls(payload);
+      void api
+        .updateOverlayHud({
+          ...payload,
+          iconUrls,
+          preview: previewRef.current && !payload.inGame,
+        })
+        .catch(() => undefined);
+      if (
+        payload.championId > 0 &&
+        !abilityIconUrl(payload.championId, "Q")
+      ) {
+        void loadChampionAbilities(payload.championId).then(() => {
+          if (cancelled) return;
+          const hydrated = collectIconUrls(payload);
+          if (Object.keys(hydrated).length > Object.keys(iconUrls).length) {
+            void api
+              .updateOverlayHud({
+                ...payload,
+                iconUrls: hydrated,
+                preview: previewRef.current && !payload.inGame,
+              })
+              .catch(() => undefined);
+          }
+        });
+      }
     }
 
     function resetMatchState() {
@@ -409,5 +467,5 @@ export async function setOverlayPreview(preview: boolean): Promise<void> {
 export async function pushOverlaySettings(
   cfg: LiveHudOverlaySettings,
 ): Promise<void> {
-  await emit(OVERLAY_SETTINGS_EVENT, normalizeLiveHudOverlay(cfg));
+  await api.updateOverlaySettings(normalizeLiveHudOverlay(cfg));
 }

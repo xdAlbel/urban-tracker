@@ -601,9 +601,9 @@ export function nextBuildStepIndex(
       continue;
     }
 
-    // Boots timing varies a lot — if the player already completed a later
-    // recommended step, don't block the tracker on unfinished boots.
-    if (step.id === "boots") {
+    // Boots & support quest upgrade timing vary a lot — if the player already
+    // completed a later recommended step, don't block the tracker on them.
+    if (step.id === "boots" || step.id === "support") {
       let laterOwned = false;
       for (let j = i + 1; j < steps.length; j++) {
         const later = steps[j]!;

@@ -37,11 +37,18 @@ pub fn spawn_poller(app: AppHandle, state: AppState) {
                 settings.live_poll_ms.max(250)
             };
 
-            {
+            let was_in_game = {
                 let live = state.live.lock().await;
                 if !live.polling {
                     break;
                 }
+                live.in_game
+            };
+
+            // Skip HTTPS polling to port 2999 when League's game window is absent.
+            if !was_in_game && !crate::services::window_tracker::is_game_window_present() {
+                sleep(Duration::from_millis(2000)).await;
+                continue;
             }
 
             match fetch_all_game_data(&state.http).await {
@@ -51,14 +58,15 @@ pub fn spawn_poller(app: AppHandle, state: AppState) {
                         live.in_game = true;
                         live.snapshot = Some(data.clone());
                     }
-                    let _ = app.emit("live-update", data);
+                    let _ = app.emit_to("main", "live-update", data);
                 }
                 Err(_) => {
                     let mut live = state.live.lock().await;
                     if live.in_game {
                         live.in_game = false;
                         live.snapshot = None;
-                        let _ = app.emit(
+                        let _ = app.emit_to(
+                            "main",
                             "live-status",
                             json!({ "inGame": false, "message": "not in game" }),
                         );

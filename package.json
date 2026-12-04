@@ -1,8 +1,8 @@
 {
   "name": "urban-tracker",
   "private": true,
-  "version": "0.1.15",
-  "type": "module",
+  "version": "0.1.16",
+  "type": "module", 
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",

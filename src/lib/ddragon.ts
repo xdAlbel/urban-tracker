@@ -96,9 +96,12 @@ const ITEM_EXCLUSIVE_GROUP_LIST: number[][] = [
   [3803, 6657],
   // Jungle pets / smite upgrades
   [1101, 1102, 1103, 1104, 1105, 1106, 1107],
-  // Support quest / gold items
-  [3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877],
+  // Support quest evolutions (completed Bounty of Worlds upgrades — omit base 3865/3866/3867)
+  [3869, 3870, 3871, 3876, 3877],
 ];
+
+const SUPPORT_BASE_ITEM_IDS = new Set([3865, 3866, 3867]);
+const SUPPORT_UPGRADE_ITEM_IDS = new Set([3869, 3870, 3871, 3876, 3877]);
 
 function rebuildItemExclusiveGroups(): void {
   itemExclusiveGroups.clear();
@@ -585,6 +588,16 @@ export function itemIsTrinket(itemId: number | undefined | null): boolean {
 export function itemIsBoots(itemId: number | undefined | null): boolean {
   if (itemId == null || itemId === 0) return false;
   return bootsItemIds.has(Number(itemId));
+}
+
+export function itemIsSupportBase(itemId: number | undefined | null): boolean {
+  if (itemId == null || itemId === 0) return false;
+  return SUPPORT_BASE_ITEM_IDS.has(Number(itemId));
+}
+
+export function itemIsSupportUpgrade(itemId: number | undefined | null): boolean {
+  if (itemId == null || itemId === 0) return false;
+  return SUPPORT_UPGRADE_ITEM_IDS.has(Number(itemId));
 }
 
 /**

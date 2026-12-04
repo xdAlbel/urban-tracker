@@ -274,6 +274,7 @@ export type UrbanPrimaryBuild = {
   /** Slot 4 / 5 / 6 primaries (null when no non-conflicting candidate). */
   sitItemIds: Array<number | null>;
   starterKey?: string;
+  supportUpgradeId?: number;
   bootsId?: number;
 };
 
@@ -287,6 +288,7 @@ export type UrbanChampionRecommendations = {
   runes: UrbanRankedStat[];
   summoners: UrbanRankedStat[];
   starters?: UrbanRankedStat[];
+  supportUpgrades?: UrbanRankedStat[];
   boots?: UrbanRankedStat[];
   corePaths?: UrbanRankedStat[];
   /** Joint 2–6 legendary sequences (API prefers these for primaryBuild). */

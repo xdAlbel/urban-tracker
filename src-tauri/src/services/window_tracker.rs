@@ -3,10 +3,11 @@
 //! only — never Tauri `set_size` / `set_position`. Exclusive Full Screen is
 //! not supported; Settings surfaces a Borderless note when `WindowMode=0`.
 
+use crate::services::native_overlay::{self, AnchorRect};
 use serde::Serialize;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
@@ -69,26 +70,13 @@ pub struct OverlayTrackingPayload {
 
 struct TrackerShared {
     app: AppHandle,
-    overlay_hwnd: AtomicIsize,
     desired: AtomicBool,
     pinned: AtomicBool,
     dirty: AtomicBool,
     cache: Mutex<Option<CachedGameState>>,
-    last_applied: Mutex<Option<AppliedOverlay>>,
     last_emit: Mutex<Option<OverlayTrackingPayload>>,
     last_location_refresh: Mutex<Instant>,
     sticky_foreground: AtomicBool,
-    /// Last League hwnd we applied against — hwnd swap forces overlay re-place.
-    last_game_hwnd: AtomicIsize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct AppliedOverlay {
-    x: i32,
-    y: i32,
-    width: u32,
-    height: u32,
-    shown: bool,
 }
 
 static TRACKER: OnceLock<TrackerShared> = OnceLock::new();
@@ -102,16 +90,13 @@ pub fn start(app: AppHandle) {
     }
     let shared = TrackerShared {
         app,
-        overlay_hwnd: AtomicIsize::new(0),
         desired: AtomicBool::new(false),
         pinned: AtomicBool::new(false),
         dirty: AtomicBool::new(true),
         cache: Mutex::new(None),
-        last_applied: Mutex::new(None),
         last_emit: Mutex::new(None),
         last_location_refresh: Mutex::new(Instant::now() - Duration::from_secs(1)),
         sticky_foreground: AtomicBool::new(false),
-        last_game_hwnd: AtomicIsize::new(0),
     };
     let _ = TRACKER.set(shared);
 
@@ -120,13 +105,6 @@ pub fn start(app: AppHandle) {
         .name("urban-overlay-tracker".into())
         .spawn(|| tracker_thread_win32())
         .ok();
-}
-
-pub fn set_overlay_hwnd(hwnd: isize) {
-    if let Some(t) = TRACKER.get() {
-        t.overlay_hwnd.store(hwnd, Ordering::SeqCst);
-        t.dirty.store(true, Ordering::SeqCst);
-    }
 }
 
 pub fn set_overlay_desired(desired: bool, pinned: bool) {
@@ -138,6 +116,27 @@ pub fn set_overlay_desired(desired: bool, pinned: bool) {
         }
         t.dirty.store(true, Ordering::SeqCst);
     }
+}
+
+pub fn is_game_window_present() -> bool {
+    TRACKER
+        .get()
+        .and_then(|t| t.cache.lock().ok().and_then(|g| *g))
+        .map(|g| g.hwnd != 0)
+        .unwrap_or_else(game_window_present_once)
+}
+
+pub fn current_anchor_rect() -> Option<AnchorRect> {
+    TRACKER
+        .get()
+        .and_then(|t| t.cache.lock().ok().and_then(|g| *g))
+        .filter(|g| g.visible && g.width > 0 && g.height > 0)
+        .map(|g| AnchorRect {
+            x: g.x,
+            y: g.y,
+            width: g.width as i32,
+            height: g.height as i32,
+        })
 }
 
 pub fn overlay_compat_status(install_path: &str) -> OverlayCompatStatus {
@@ -269,18 +268,6 @@ pub fn focus_league_client() -> bool {
     #[cfg(not(windows))]
     {
         false
-    }
-}
-
-/// Re-assert overlay as topmost without stealing activation from League.
-pub fn raise_overlay_topmost(hwnd_val: isize) {
-    #[cfg(windows)]
-    {
-        place_overlay_hwnd_show_only(hwnd_val);
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = hwnd_val;
     }
 }
 
@@ -426,21 +413,6 @@ fn rebind_league_hwnd(t: &TrackerShared, found_hwnd: Option<isize>) {
         }
         t.dirty.store(true, Ordering::SeqCst);
     }
-}
-
-#[cfg(windows)]
-fn overlay_hwnd_is_visible(hwnd_val: isize) -> bool {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{IsWindow, IsWindowVisible};
-
-    if hwnd_val == 0 {
-        return false;
-    }
-    let hwnd = HWND(hwnd_val as *mut _);
-    if hwnd.is_invalid() || !unsafe { IsWindow(hwnd).as_bool() } {
-        return false;
-    }
-    unsafe { IsWindowVisible(hwnd).as_bool() }
 }
 
 #[cfg(windows)]
@@ -599,11 +571,20 @@ fn tracker_thread_win32() {
     };
 
     loop {
-        let game_known = TRACKER
+        let (game_known, desired_now) = TRACKER
             .get()
-            .and_then(|t| t.cache.lock().ok().map(|g| g.is_some()))
-            .unwrap_or(false);
-        let timeout_ms: u32 = if game_known { 1000 } else { 500 };
+            .map(|t| {
+                let known = t.cache.lock().ok().map(|g| g.is_some()).unwrap_or(false);
+                (known, t.desired.load(Ordering::SeqCst))
+            })
+            .unwrap_or((false, false));
+        let timeout_ms: u32 = if game_known {
+            1000
+        } else if desired_now {
+            500
+        } else {
+            1500
+        };
 
         unsafe {
             let _ = MsgWaitForMultipleObjects(None::<&[HANDLE]>, false, timeout_ms, QS_ALLINPUT);
@@ -680,10 +661,9 @@ fn refresh_and_apply(t: &TrackerShared) {
 
     let desired = t.desired.load(Ordering::SeqCst);
     let pinned = t.pinned.load(Ordering::SeqCst);
-    let overlay_hwnd = t.overlay_hwnd.load(Ordering::SeqCst);
     let game = t.cache.lock().ok().and_then(|g| *g);
 
-    let (should_show, target) = if !desired || overlay_hwnd == 0 {
+    let (should_show, target) = if !desired {
         (false, None)
     } else if pinned {
         if let Some(g) = game.filter(|g| g.visible && g.width > 0 && g.height > 0) {
@@ -705,39 +685,15 @@ fn refresh_and_apply(t: &TrackerShared) {
         (false, None)
     };
 
-    let next_applied = AppliedOverlay {
-        x: target.map(|t| t.0).unwrap_or(0),
-        y: target.map(|t| t.1).unwrap_or(0),
-        width: target.map(|t| t.2.max(0) as u32).unwrap_or(0),
-        height: target.map(|t| t.3.max(0) as u32).unwrap_or(0),
-        shown: should_show,
-    };
-
-    let game_hwnd = game.map(|g| g.hwnd).unwrap_or(0);
-    let prev_game_hwnd = t.last_game_hwnd.swap(game_hwnd, Ordering::SeqCst);
-    let game_hwnd_changed = game_hwnd != 0 && game_hwnd != prev_game_hwnd;
-
-    // Same monitor rect across consecutive games can leave the overlay SW_HIDE
-    // while last_applied still says shown — force re-show when actually hidden
-    // or when League's hwnd was replaced between matches.
-    let overlay_needs_show = should_show
-        && overlay_hwnd != 0
-        && (game_hwnd_changed || !overlay_hwnd_is_visible(overlay_hwnd));
-
-    let geometry_changed = match t.last_applied.lock() {
-        Ok(mut last) => {
-            let diff = *last != Some(next_applied);
-            if diff || overlay_needs_show {
-                *last = Some(next_applied);
-            }
-            diff
-        }
-        Err(_) => true,
-    };
-
-    if (geometry_changed || overlay_needs_show) && overlay_hwnd != 0 {
-        apply_overlay_hwnd(overlay_hwnd, should_show, target);
-    }
+    let anchor_rect = target
+        .filter(|(x, y, w, h)| rect_is_usable(*x, *y, *w, *h))
+        .map(|(x, y, w, h)| AnchorRect {
+            x,
+            y,
+            width: w,
+            height: h,
+        });
+    native_overlay::set_anchor(should_show, anchor_rect);
 
     let payload = OverlayTrackingPayload {
         active: should_show,
@@ -755,192 +711,6 @@ fn refresh_and_apply(t: &TrackerShared) {
         Err(_) => true,
     };
     if should_emit {
-        let _ = t.app.emit(OVERLAY_TRACKING_EVENT, payload);
+        let _ = t.app.emit_to("main", OVERLAY_TRACKING_EVENT, payload);
     }
 }
-
-#[cfg(windows)]
-fn apply_overlay_hwnd(
-    overlay_hwnd: isize,
-    show: bool,
-    target: Option<(i32, i32, i32, i32)>,
-) {
-    if !show {
-        hide_overlay_hwnd(overlay_hwnd);
-        return;
-    }
-    if let Some((x, y, w, h)) = target {
-        if !rect_is_usable(x, y, w, h) {
-            hide_overlay_hwnd(overlay_hwnd);
-            return;
-        }
-        place_overlay_hwnd(overlay_hwnd, x, y, w, h, true);
-    } else {
-        place_overlay_hwnd_show_only(overlay_hwnd);
-    }
-}
-
-#[cfg(windows)]
-pub fn place_overlay_hwnd(hwnd_val: isize, x: i32, y: i32, w: i32, h: i32, show: bool) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
-    };
-
-    let hwnd = HWND(hwnd_val as *mut _);
-    if hwnd.is_invalid() {
-        return;
-    }
-    if !show || !rect_is_usable(x, y, w, h) {
-        unsafe {
-            let _ = ShowWindow(hwnd, SW_HIDE);
-        }
-        return;
-    }
-    unsafe {
-        let _ = SetWindowPos(
-            hwnd,
-            HWND_TOPMOST,
-            x,
-            y,
-            w,
-            h,
-            SWP_NOACTIVATE | SWP_SHOWWINDOW,
-        );
-    }
-}
-
-#[cfg(windows)]
-fn place_overlay_hwnd_show_only(hwnd_val: isize) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
-    };
-
-    let hwnd = HWND(hwnd_val as *mut _);
-    if hwnd.is_invalid() {
-        return;
-    }
-    unsafe {
-        let _ = SetWindowPos(
-            hwnd,
-            HWND_TOPMOST,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
-        );
-    }
-}
-
-#[cfg(windows)]
-pub fn hide_overlay_hwnd(hwnd_val: isize) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
-
-    let hwnd = HWND(hwnd_val as *mut _);
-    if hwnd.is_invalid() {
-        return;
-    }
-    unsafe {
-        let _ = ShowWindow(hwnd, SW_HIDE);
-    }
-}
-
-#[cfg(windows)]
-pub fn fit_overlay_to_primary_monitor(hwnd_val: isize) -> bool {
-    use windows::Win32::Foundation::{HWND, RECT};
-    use windows::Win32::Graphics::Gdi::{
-        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
-    };
-
-    let hwnd = HWND(hwnd_val as *mut _);
-    if hwnd.is_invalid() {
-        return false;
-    }
-
-    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
-    if monitor.is_invalid() {
-        return false;
-    }
-
-    let mut info = MONITORINFO {
-        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-        rcMonitor: RECT::default(),
-        rcWork: RECT::default(),
-        dwFlags: 0,
-    };
-    if !unsafe { GetMonitorInfoW(monitor, &mut info).as_bool() } {
-        return false;
-    }
-
-    let rect = info.rcMonitor;
-    let x = rect.left;
-    let y = rect.top;
-    let w = rect.right.saturating_sub(rect.left);
-    let h = rect.bottom.saturating_sub(rect.top);
-    if !rect_is_usable(x, y, w, h) {
-        return false;
-    }
-    place_overlay_hwnd(hwnd_val, x, y, w, h, true);
-    true
-}
-
-#[cfg(not(windows))]
-pub fn place_overlay_hwnd(_hwnd_val: isize, _x: i32, _y: i32, _w: i32, _h: i32, _show: bool) {}
-
-#[cfg(not(windows))]
-pub fn hide_overlay_hwnd(_hwnd_val: isize) {}
-
-#[cfg(not(windows))]
-pub fn fit_overlay_to_primary_monitor(_hwnd_val: isize) -> bool {
-    false
-}
-
-#[cfg(windows)]
-pub fn apply_overlay_ex_styles(hwnd_val: isize, click_through: bool) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::Graphics::Dwm::{
-        DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
-        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
-    };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
-    };
-
-    let hwnd = HWND(hwnd_val as *mut _);
-    if hwnd.is_invalid() {
-        return;
-    }
-    unsafe {
-        let mut ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        ex |= (WS_EX_LAYERED.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TOPMOST.0) as isize;
-        if click_through {
-            ex |= WS_EX_TRANSPARENT.0 as isize;
-        } else {
-            ex &= !(WS_EX_TRANSPARENT.0 as isize);
-        }
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
-
-        // Kill Win11 1px accent border + rounded corners that outline the overlay.
-        let border = DWMWA_COLOR_NONE;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_BORDER_COLOR,
-            &border as *const _ as *const _,
-            std::mem::size_of_val(&border) as u32,
-        );
-        let corner = DWMWCP_DONOTROUND;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE,
-            &corner as *const _ as *const _,
-            std::mem::size_of_val(&corner) as u32,
-        );
-    }
-}
-
-#[cfg(not(windows))]
-pub fn apply_overlay_ex_styles(_hwnd_val: isize, _click_through: bool) {}
