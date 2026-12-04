@@ -6138,9 +6138,9 @@ html.is-overlay-window #root {
 }
 
 .brief-board-row {
-  padding: 0.5rem 0.65rem;
+  padding: 0.5rem 0.55rem;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  border-radius: 7px;
+  border-left: 2px solid transparent;
   background: transparent;
 }
 
@@ -6150,7 +6150,7 @@ html.is-overlay-window #root {
 
 .brief-board-row.is-me {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
-  box-shadow: inset 3px 0 0 var(--accent);
+  border-left-color: var(--accent);
 }
 
 .brief-p-cell {
@@ -6424,14 +6424,14 @@ html.is-overlay-window #root {
 }
 
 .brief-compare-row {
-  padding: 0.42rem 0.55rem;
-  border-radius: 7px;
+  padding: 0.42rem 0.5rem;
+  border-left: 2px solid transparent;
   background: transparent;
 }
 
 .brief-compare-row.is-me {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
-  box-shadow: inset 3px 0 0 var(--accent);
+  border-left-color: var(--accent);
 }
 
 .brief-compare-player {
