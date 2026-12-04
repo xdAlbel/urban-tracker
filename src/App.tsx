@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ChampionPage } from "./components/ChampionPage";
 import { GlobalSearch } from "./components/GlobalSearch";
 import { LiveOverlay } from "./components/LiveOverlay";
-import type { PostGameTarget } from "./components/PostMatchBrief";
+import { PostMatchBrief, type PostGameTarget } from "./components/PostMatchBrief";
 import { ProfilePage } from "./components/ProfilePage";
 import { SessionView } from "./components/SessionView";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -89,6 +89,10 @@ function MainApp() {
     null,
   );
   const [viewedChampionId, setViewedChampionId] = useState<number | null>(null);
+  /** Standalone brief opened from Match History (never activates the Session tab). */
+  const [viewedBriefTarget, setViewedBriefTarget] =
+    useState<PostGameTarget | null>(null);
+  /** Post-match brief owned by the Session tab strictly after a real match ends. */
   const [postGameTarget, setPostGameTarget] = useState<PostGameTarget | null>(
     null,
   );
@@ -100,9 +104,12 @@ function MainApp() {
   const lastPostGameIdRef = useRef<number | null>(null);
   const session = useLcuSession();
   /** Live LCU identity preferred; fall back to last linked Riot ID when offline. */
-  const ownSummoner =
-    mergeSummoner(settings.linkedSummoner, session.summoner) ??
-    settings.linkedSummoner;
+  const ownSummoner = useMemo(
+    () =>
+      mergeSummoner(settings.linkedSummoner, session.summoner) ??
+      settings.linkedSummoner,
+    [settings.linkedSummoner, session.summoner],
+  );
   const sessionKind = sessionKindFromPhase(
     session.phase,
     session.inGame,
@@ -157,7 +164,11 @@ function MainApp() {
   // Session tab auto-focuses when lobby / ready check / champ select / live / post-match is active.
   useEffect(() => {
     if (sessionAvailable) {
-      setNav((prev) => (prev === "settings" || prev === "champion" ? prev : "session"));
+      setNav((prev) =>
+        prev === "settings" || prev === "champion" || prev === "brief"
+          ? prev
+          : "session",
+      );
       return;
     }
     setNav((prev) => (prev === "session" ? "profile" : prev));
@@ -198,6 +209,7 @@ function MainApp() {
   function openOwnProfile() {
     setViewedSummoner(null);
     setViewedChampionId(null);
+    setViewedBriefTarget(null);
     setNav("profile");
   }
 
@@ -224,25 +236,32 @@ function MainApp() {
   function openPlayerProfile(player: SummonerInfo) {
     setViewedSummoner(player);
     setViewedChampionId(null);
+    setViewedBriefTarget(null);
     setNav("profile");
   }
 
   function openChampion(championId: number) {
     if (!Number.isFinite(championId) || championId <= 0) return;
     setViewedChampionId(championId);
+    setViewedBriefTarget(null);
     setNav("champion");
   }
 
   function openMatchBrief(matchId: string, puuid?: string, region?: string) {
     if (!matchId.trim()) return;
-    setPostGameTarget({
+    setViewedBriefTarget({
       matchId: matchId.trim(),
       puuid,
       region: region || settings.region,
       triggeredAt: Date.now(),
     });
     setViewedChampionId(null);
-    setNav("session");
+    setNav("brief");
+  }
+
+  function closeHistoryBrief() {
+    setViewedBriefTarget(null);
+    setNav("profile");
   }
 
   function dismissPostGame() {
@@ -250,14 +269,21 @@ function MainApp() {
     setNav("profile");
   }
 
+  function onSidebarNav(id: NavId) {
+    if (id !== "brief") setViewedBriefTarget(null);
+    if (id !== "champion") setViewedChampionId(null);
+    setNav(id);
+  }
+
   function onSearchNavigate(id: NavId) {
     if (id === "profile") {
       openOwnProfile();
       return;
     }
-    if (id === "champion") return;
+    if (id === "champion" || id === "brief") return;
     if (id === "session" && !sessionAvailable) return;
     setViewedChampionId(null);
+    setViewedBriefTarget(null);
     setNav(id);
   }
 
@@ -423,7 +449,7 @@ function MainApp() {
         <UpdateBanner phase={updatePhase} />
         <Sidebar
           nav={nav}
-          onNav={setNav}
+          onNav={onSidebarNav}
           sessionAvailable={sessionAvailable}
           connected={session.connected}
           phase={session.phase}
@@ -457,6 +483,18 @@ function MainApp() {
               onLinkSummoner={linkManualSummoner}
               onFocusSearch={() => setSearchFocusRequest((n) => n + 1)}
               onOpenSettings={() => setNav("settings")}
+            />
+          )}
+          {nav === "brief" && viewedBriefTarget != null && (
+            <PostMatchBrief
+              target={viewedBriefTarget}
+              ownSummoner={ownSummoner}
+              settings={settings}
+              mode="history"
+              dismissLabel="Back"
+              onOpenPlayer={openPlayerProfile}
+              onOpenChampion={openChampion}
+              onDismiss={closeHistoryBrief}
             />
           )}
           {nav === "champion" && viewedChampionId != null && (

@@ -46,6 +46,9 @@ type Props = {
   target: PostGameTarget | null;
   ownSummoner: SummonerInfo | null;
   settings: AppSettings;
+  /** "postgame" runs after a real match ends; "history" is a lightweight past-match view. */
+  mode?: "postgame" | "history";
+  dismissLabel?: string;
   onOpenPlayer?: (player: SummonerInfo) => void;
   onOpenChampion?: (championId: number) => void;
   onDismiss?: () => void;
@@ -56,6 +59,18 @@ type CombatMetric = "damage" | "taken" | "objectives" | "support" | "cc";
 
 const RETRY_DELAYS_MS = [2500, 3500, 4500, 5500, 6500, 8000];
 const SKILL_ROWS = ["Q", "W", "E", "R"] as const;
+const BRIEF_CACHE_MAX = 4;
+const briefCache = new Map<string, PostMatchBriefResponse>();
+
+function setBriefCache(key: string, value: PostMatchBriefResponse) {
+  if (briefCache.has(key)) briefCache.delete(key);
+  briefCache.set(key, value);
+  while (briefCache.size > BRIEF_CACHE_MAX) {
+    const oldest = briefCache.keys().next().value;
+    if (oldest === undefined) break;
+    briefCache.delete(oldest);
+  }
+}
 
 function fmtDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return "-";
@@ -331,6 +346,8 @@ export function PostMatchBrief({
   target,
   ownSummoner,
   settings,
+  mode = "postgame",
+  dismissLabel = "Close brief",
   onOpenPlayer,
   onOpenChampion,
   onDismiss,
@@ -346,6 +363,10 @@ export function PostMatchBrief({
   const [reloadNonce, setReloadNonce] = useState(0);
   const retryTimerRef = useRef<number | undefined>(undefined);
   const genRef = useRef(0);
+  const ownSummonerRef = useRef(ownSummoner);
+  ownSummonerRef.current = ownSummoner;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const effectiveRegion = canonicalizePlatformRegion(
     target?.region || ownSummoner?.region || settings.region || "euw1",
@@ -356,6 +377,36 @@ export function PostMatchBrief({
     async (attempt: number, force = false) => {
       const gen = ++genRef.current;
       window.clearTimeout(retryTimerRef.current);
+
+      const targetMatchId = target?.matchId?.trim() || "";
+      const targetPuuid = target?.puuid?.trim() || "";
+      const cacheKey = targetMatchId
+        ? `${effectiveRouting}:${targetMatchId}:${targetPuuid}`
+        : "";
+      const cached = !force && cacheKey ? briefCache.get(cacheKey) : undefined;
+
+      if (cached) {
+        setBrief(cached);
+        setInspectedPuuid(cached.myPuuid);
+        setLoading(false);
+        setError(null);
+        setRetryCount(0);
+        if (cached.myPuuid) {
+          void urbanGetMatchBadges(
+            URBAN_API_BASE_URL,
+            cached.myPuuid,
+            cached.matchId,
+          )
+            .then((res) => {
+              if (gen === genRef.current && res.processed) {
+                setBadges(res.badges);
+              }
+            })
+            .catch(() => undefined);
+        }
+        return;
+      }
+
       if (attempt === 0) {
         setLoading(true);
         setError(null);
@@ -368,9 +419,9 @@ export function PostMatchBrief({
           routing: effectiveRouting,
         };
 
-        let puuid = target?.puuid?.trim() || "";
+        let puuid = targetPuuid;
         if (!puuid) {
-          const id = summonerRiotId(ownSummoner);
+          const id = summonerRiotId(ownSummonerRef.current);
           if (id) {
             const acc = await urbanRiotLookupAccount(
               riotOpts,
@@ -382,7 +433,7 @@ export function PostMatchBrief({
           }
         }
 
-        let matchId = target?.matchId?.trim() || "";
+        let matchId = targetMatchId;
         if (!matchId && puuid) {
           const ids = await urbanRiotMatchIds(riotOpts, puuid, 1, true, 0);
           if (gen !== genRef.current) return;
@@ -401,13 +452,14 @@ export function PostMatchBrief({
         );
         if (gen !== genRef.current) return;
 
+        setBriefCache(`${effectiveRouting}:${data.matchId}:${targetPuuid}`, data);
         setBrief(data);
         setInspectedPuuid(data.myPuuid);
         setLoading(false);
         setError(null);
         setRetryCount(0);
 
-        // Fetch / evaluate Urban Badges for the focused player in the background (reuses cached match).
+        // Fetch existing Urban Badges (tiny GET). Only evaluate raw Match-V5 once after a fresh game.
         const badgePuuid = data.myPuuid || puuid;
         if (badgePuuid) {
           void (async () => {
@@ -422,6 +474,7 @@ export function PostMatchBrief({
                 setBadges(existing.badges);
                 return;
               }
+              if (mode !== "postgame") return;
               const rawMatch = await urbanRiotMatch(riotOpts, data.matchId);
               if (gen !== genRef.current) return;
               const mePart = data.participants.find((p) => p.puuid === badgePuuid);
@@ -434,11 +487,11 @@ export function PostMatchBrief({
                       displayName: mePart.displayName,
                       region: effectiveRegion,
                     }
-                  : ownSummoner,
+                  : ownSummonerRef.current,
                 apiPuuid: badgePuuid,
                 rawMatches: [{ matchId: data.matchId, raw: rawMatch }],
                 settings: {
-                  ...settings,
+                  ...settingsRef.current,
                   region: effectiveRegion,
                   routing: effectiveRouting,
                 },
@@ -454,6 +507,7 @@ export function PostMatchBrief({
         if (gen !== genRef.current) return;
         const msg = String(err);
         const likelyIndexing =
+          mode === "postgame" &&
           /404|not found|determine the finished match/i.test(msg);
         if (likelyIndexing && attempt < RETRY_DELAYS_MS.length) {
           const delay = RETRY_DELAYS_MS[attempt]!;
@@ -471,8 +525,7 @@ export function PostMatchBrief({
     [
       effectiveRegion,
       effectiveRouting,
-      ownSummoner,
-      settings,
+      mode,
       target?.matchId,
       target?.puuid,
     ],
@@ -550,7 +603,7 @@ export function PostMatchBrief({
               onClick={onDismiss}
             >
               <X size={15} strokeWidth={2} aria-hidden />
-              Close brief
+              {dismissLabel}
             </button>
           ) : null}
         </div>
@@ -584,7 +637,7 @@ export function PostMatchBrief({
               onClick={onDismiss}
             >
               <X size={15} strokeWidth={2} aria-hidden />
-              Close brief
+              {dismissLabel}
             </button>
           ) : null}
         </div>

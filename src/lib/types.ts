@@ -215,7 +215,7 @@ export type AppSettings = {
   linkedSummoner: SummonerInfo | null;
 };
 
-export type NavId = "session" | "settings" | "profile" | "champion";
+export type NavId = "session" | "settings" | "profile" | "champion" | "brief";
 
 export type SummonerInfo = {
   displayName?: string;
