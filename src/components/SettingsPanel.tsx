@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Cable, Swords, MonitorSmartphone } from "lucide-react";
-import { PLATFORM_REGIONS, ROUTINGS } from "../lib/regions";
+import { PLATFORM_REGIONS, ROUTINGS, routingForRegion } from "../lib/regions";
 import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
 import { OverlaySettingsPanel } from "./OverlaySettingsPanel";
@@ -87,7 +87,14 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
                     <span className="settings-field-label">Platform region</span>
                     <select
                       value={draft.region}
-                      onChange={(e) => update("region", e.target.value)}
+                      onChange={(e) => {
+                        const region = e.target.value;
+                        setDraft((d) => ({
+                          ...d,
+                          region,
+                          routing: routingForRegion(region),
+                        }));
+                      }}
                     >
                       {PLATFORM_REGIONS.map((r) => (
                         <option key={r} value={r}>

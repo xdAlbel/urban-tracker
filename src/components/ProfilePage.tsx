@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { RefreshCw, Search, Settings2 } from "lucide-react";
 import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import {
   championSplashUrl,
   pickMostPlayedChampion,
   profileIconUrl,
 } from "../lib/ddragon";
+import {
+  SEARCH_REGIONS,
+  canonicalizePlatformRegion,
+  normalizeSearchRegion,
+  routingForRegion,
+} from "../lib/regions";
 import { api } from "../lib/tauri";
 import type { SummonerInfo } from "../lib/types";
 import { hasSummonerIdentity, mergeSummoner, summonerRiotId } from "../lib/types";
 import {
   urbanRiotAccountByPuuid,
+  urbanRiotLookupAccount,
   urbanRiotSummonerByPuuid,
 } from "../lib/urbanApi";
 import { BadgesTab } from "./BadgesTab";
@@ -26,7 +33,12 @@ type Props = {
   summoner: SummonerInfo | null;
   /** When true, identity.puuid is Riot Match-V5 (clicked player), not LCU. */
   trustPuuid?: boolean;
+  lcuConnected?: boolean;
+  defaultRegion?: string;
   onSelectPlayer?: (player: SummonerInfo) => void;
+  onLinkSummoner?: (player: SummonerInfo, region: string) => void;
+  onFocusSearch?: () => void;
+  onOpenSettings?: () => void;
 };
 
 type ProfileTab = "history" | "champions" | "mastery" | "badges" | "tips";
@@ -56,10 +68,188 @@ function Placeholder({ label }: { label: string }) {
   );
 }
 
+function FirstRunEmptyState({
+  lcuConnected,
+  defaultRegion,
+  onLinkSummoner,
+  onFocusSearch,
+  onOpenSettings,
+}: {
+  lcuConnected: boolean;
+  defaultRegion: string;
+  onLinkSummoner?: (player: SummonerInfo, region: string) => void;
+  onFocusSearch?: () => void;
+  onOpenSettings?: () => void;
+}) {
+  const [riotInput, setRiotInput] = useState("");
+  const [region, setRegion] = useState(() =>
+    normalizeSearchRegion(defaultRegion || "euw1"),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRegion(normalizeSearchRegion(defaultRegion || "euw1"));
+  }, [defaultRegion]);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = riotInput.trim();
+    const hash = trimmed.lastIndexOf("#");
+    const gameName = hash > 0 ? trimmed.slice(0, hash).trim() : "";
+    const tagLine = hash > 0 ? trimmed.slice(hash + 1).trim() : "";
+    if (!gameName || !tagLine) {
+      setError("Enter your Riot ID as Name#Tag (for example, Faker#KR1).");
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    try {
+      const platform = canonicalizePlatformRegion(region);
+      const riotOpts = {
+        baseUrl: URBAN_API_BASE_URL,
+        region: platform,
+        routing: routingForRegion(platform),
+      };
+      const account = await urbanRiotLookupAccount(riotOpts, gameName, tagLine);
+      const puuid = String(account.puuid ?? "").trim();
+      const resolvedName = String(account.gameName ?? "").trim() || gameName;
+      const resolvedTag = String(account.tagLine ?? "").trim() || tagLine;
+      if (!puuid) throw new Error("Could not find that Riot ID.");
+
+      let profileIconId: number | undefined;
+      let summonerLevel: number | undefined;
+      try {
+        const sum = await urbanRiotSummonerByPuuid(riotOpts, puuid);
+        const icon = Number(sum.profileIconId ?? 0);
+        const lvl = Number(sum.summonerLevel ?? 0);
+        if (Number.isFinite(icon) && icon > 0) profileIconId = icon;
+        if (Number.isFinite(lvl) && lvl > 0) summonerLevel = lvl;
+      } catch {
+        /* icon and level are optional */
+      }
+
+      onLinkSummoner?.(
+        {
+          gameName: resolvedName,
+          tagLine: resolvedTag,
+          displayName: `${resolvedName}#${resolvedTag}`,
+          profileIconId,
+          summonerLevel,
+          region: platform,
+        },
+        platform,
+      );
+    } catch (err) {
+      const msg = String(err);
+      if (/404|not found/i.test(msg)) {
+        setError("Player not found. Check your Name#Tag and region.");
+      } else {
+        setError(msg);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="profile-empty-wrap">
+      <section className="profile-empty-card">
+        <div className="profile-empty-status">
+          <span
+            className={`profile-empty-dot${lcuConnected ? " is-live" : ""}`}
+            aria-hidden
+          />
+          <span className="muted">
+            {lcuConnected
+              ? "League Client connected | Waiting for sign-in"
+              : "Waiting for League Client"}
+          </span>
+        </div>
+
+        <h2>Connect your League account</h2>
+        <p className="muted profile-empty-sub">
+          Open League of Legends and Urban will automatically link your profile,
+          load your match history and badges, and activate champ select and live
+          game tools.
+        </p>
+
+        {onLinkSummoner ? (
+          <form className="profile-empty-form" onSubmit={(e) => void onSubmit(e)}>
+            <label className="profile-empty-form-label" htmlFor="first-run-riot-id">
+              Or link your Riot ID without opening League
+            </label>
+            <div className="profile-empty-inputs">
+              <select
+                aria-label="Region"
+                className="profile-empty-region"
+                value={region}
+                onChange={(e) => setRegion(normalizeSearchRegion(e.target.value))}
+                disabled={busy}
+              >
+                {SEARCH_REGIONS.map((r) => (
+                  <option key={r.platform} value={r.platform}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                id="first-run-riot-id"
+                type="text"
+                placeholder="GameName#TAG"
+                value={riotInput}
+                onChange={(e) => {
+                  setRiotInput(e.target.value);
+                  if (error) setError(null);
+                }}
+                disabled={busy}
+              />
+              <button type="submit" disabled={busy || !riotInput.trim()}>
+                {busy ? "Linking…" : "Link profile"}
+              </button>
+            </div>
+            {error ? <p className="error profile-empty-error">{error}</p> : null}
+          </form>
+        ) : null}
+
+        <div className="profile-empty-actions">
+          {onFocusSearch ? (
+            <button
+              type="button"
+              className="secondary profile-empty-action"
+              onClick={onFocusSearch}
+            >
+              <Search size={15} strokeWidth={2} aria-hidden />
+              Search champions or players
+              <kbd className="profile-empty-kbd">Ctrl K</kbd>
+            </button>
+          ) : null}
+          {onOpenSettings ? (
+            <button
+              type="button"
+              className="secondary profile-empty-action"
+              onClick={onOpenSettings}
+            >
+              <Settings2 size={15} strokeWidth={2} aria-hidden />
+              Settings
+            </button>
+          ) : null}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function ProfilePage({
   summoner,
   trustPuuid = false,
+  lcuConnected = false,
+  defaultRegion = "euw1",
   onSelectPlayer,
+  onLinkSummoner,
+  onFocusSearch,
+  onOpenSettings,
 }: Props) {
   const summonerKey = playerKey(summoner, trustPuuid);
   const [tab, setTab] = useState<ProfileTab>("history");
@@ -128,10 +318,15 @@ export function ProfilePage({
       const patch: SummonerInfo = { puuid };
       try {
         const s = await api.getSettings();
+        const region = canonicalizePlatformRegion(
+          summoner?.region || s.region || "euw1",
+        );
         const riotOpts = {
           baseUrl: URBAN_API_BASE_URL,
-          region: s.region || "euw1",
-          routing: s.routing || "europe",
+          region,
+          routing: summoner?.region
+            ? routingForRegion(region)
+            : s.routing || routingForRegion(region),
         };
         try {
           const account = await urbanRiotAccountByPuuid(riotOpts, puuid);
@@ -198,10 +393,13 @@ export function ProfilePage({
 
   if (!hasSummonerIdentity(summoner)) {
     return (
-      <section className="panel">
-        <h2>Profile</h2>
-        <p className="muted">Connect to the League Client to view your profile.</p>
-      </section>
+      <FirstRunEmptyState
+        lcuConnected={lcuConnected}
+        defaultRegion={defaultRegion}
+        onLinkSummoner={onLinkSummoner}
+        onFocusSearch={onFocusSearch}
+        onOpenSettings={onOpenSettings}
+      />
     );
   }
 

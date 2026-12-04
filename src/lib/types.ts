@@ -224,6 +224,7 @@ export type SummonerInfo = {
   profileIconId?: number;
   puuid?: string;
   summonerLevel?: number;
+  region?: string;
 };
 
 export type LcuStatus = {

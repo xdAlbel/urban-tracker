@@ -10,6 +10,7 @@ import { RefreshCw } from "lucide-react";
 import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import { evaluateAndPersistMatchBadges } from "../lib/evaluateBadges";
 import { roleFromParticipant } from "../lib/matchRoles";
+import { canonicalizePlatformRegion, routingForRegion } from "../lib/regions";
 import { riotIdFromMatchParticipant } from "../lib/riotIdFromMatch";
 import { api } from "../lib/tauri";
 import type { SummonerInfo } from "../lib/types";
@@ -25,12 +26,17 @@ import {
 import { MatchHistoryStats } from "./MatchHistoryStats";
 import { MatchRow } from "./MatchRow";
 
-async function riotOptsFromSettings(): Promise<UrbanRiotOpts> {
+async function riotOptsFromSettings(
+  regionOverride?: string,
+): Promise<UrbanRiotOpts> {
   const s = await api.getSettings();
+  const region = canonicalizePlatformRegion(regionOverride || s.region || "euw1");
   return {
     baseUrl: URBAN_API_BASE_URL,
-    region: s.region || "euw1",
-    routing: s.routing || "europe",
+    region,
+    routing: regionOverride
+      ? routingForRegion(region)
+      : s.routing || routingForRegion(region),
   };
 }
 
@@ -412,7 +418,7 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
     const name = (opts.gameName ?? "").trim();
     const tag = (opts.tagLine ?? "").trim();
     if (name && tag) {
-      const riotOpts = await riotOptsFromSettings();
+      const riotOpts = await riotOptsFromSettings(identityRef.current?.region);
       const account = await urbanRiotLookupAccount(riotOpts, name, tag);
       const id = String(account.puuid ?? "");
       if (id) return id;
@@ -500,7 +506,7 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
       if (gen !== loadGen.current) return;
       setPuuid(id);
 
-      const riotOpts = await riotOptsFromSettings();
+      const riotOpts = await riotOptsFromSettings(identityRef.current?.region);
       const ids = await urbanRiotMatchIds(
         riotOpts,
         id,
@@ -579,7 +585,7 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
     setLoadingMore(true);
     setError(null);
     try {
-      const riotOpts = await riotOptsFromSettings();
+      const riotOpts = await riotOptsFromSettings(identityRef.current?.region);
       const ids = await urbanRiotMatchIds(
         riotOpts,
         id,

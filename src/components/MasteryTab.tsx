@@ -8,6 +8,7 @@ import {
   masteryMarkUrl,
 } from "../lib/ddragon";
 import { formatCompact } from "../lib/championTier";
+import { canonicalizePlatformRegion, routingForRegion } from "../lib/regions";
 import { api } from "../lib/tauri";
 import type { SummonerInfo } from "../lib/types";
 import { summonerRiotId } from "../lib/types";
@@ -18,12 +19,17 @@ import {
 } from "../lib/urbanApi";
 import { GameTooltip } from "./GameTooltip";
 
-async function riotOptsFromSettings(): Promise<UrbanRiotOpts> {
+async function riotOptsFromSettings(
+  regionOverride?: string,
+): Promise<UrbanRiotOpts> {
   const s = await api.getSettings();
+  const region = canonicalizePlatformRegion(regionOverride || s.region || "euw1");
   return {
     baseUrl: URBAN_API_BASE_URL,
-    region: s.region || "euw1",
-    routing: s.routing || "europe",
+    region,
+    routing: regionOverride
+      ? routingForRegion(region)
+      : s.routing || routingForRegion(region),
   };
 }
 
@@ -209,7 +215,7 @@ export function MasteryTab({ identity, trustPuuid = false }: Props) {
       setBusy(true);
       setError(null);
       try {
-        const riotOpts = await riotOptsFromSettings();
+        const riotOpts = await riotOptsFromSettings(identity?.region);
         const id = await resolveApiPuuid(identity, trustPuuid, riotOpts);
         const raw = await urbanRiotChampionMasteries(riotOpts, id);
         if (cancelled) return;

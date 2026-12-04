@@ -156,6 +156,26 @@ function MainApp() {
     setNav("profile");
   }
 
+  function linkManualSummoner(player: SummonerInfo, region: string) {
+    const snap = linkedSummonerSnapshot(player);
+    if (!snap) return;
+    const platform = canonicalizePlatformRegion(region || settings.region);
+    const routing = routingForRegion(platform);
+    setSettings((prev) => {
+      const next: AppSettings = {
+        ...prev,
+        region: platform,
+        routing,
+        linkedSummoner: snap,
+      };
+      void api.saveSettings(next).catch(() => undefined);
+      return next;
+    });
+    setViewedSummoner(null);
+    setViewedChampionId(null);
+    setNav("profile");
+  }
+
   function openPlayerProfile(player: SummonerInfo) {
     setViewedSummoner(player);
     setViewedChampionId(null);
@@ -359,7 +379,12 @@ function MainApp() {
               summoner={viewedSummoner ?? ownSummoner}
               // Match-V5 / search puuid is Riot API-safe; LCU / linked own profile is not.
               trustPuuid={Boolean(viewedSummoner?.puuid)}
+              lcuConnected={session.connected}
+              defaultRegion={settings.region}
               onSelectPlayer={openPlayerProfile}
+              onLinkSummoner={linkManualSummoner}
+              onFocusSearch={() => setSearchFocusRequest((n) => n + 1)}
+              onOpenSettings={() => setNav("settings")}
             />
           )}
           {nav === "champion" && viewedChampionId != null && (

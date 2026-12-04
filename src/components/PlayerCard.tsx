@@ -29,7 +29,8 @@ export function PlayerCard({
   const label = phaseLabel(connected, phase, inGame, lobbyMemberCount);
   const iconId = summoner?.profileIconId ?? 29;
   const src = profileIconUrl(iconId);
-  const canOpen = Boolean(hasSummonerIdentity(summoner) && onOpenProfile);
+  const hasIdentity = hasSummonerIdentity(summoner);
+  const canOpen = Boolean(onOpenProfile);
   const name = summonerDisplayName(summoner);
 
   return (
@@ -42,8 +43,8 @@ export function PlayerCard({
         e.currentTarget.blur();
       }}
       disabled={!canOpen}
-      title={canOpen ? "Open my profile" : undefined}
-      aria-label={canOpen ? "Open my profile" : name}
+      title={hasIdentity ? "Open my profile" : "Connect League or link your Riot ID"}
+      aria-label={hasIdentity ? "Open my profile" : "Profile"}
     >
       <div className="player-avatar-wrap">
         {src ? (

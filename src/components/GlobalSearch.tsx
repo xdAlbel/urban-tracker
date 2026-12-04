@@ -247,6 +247,7 @@ export function GlobalSearch({
         displayName: `${p.gameName}#${p.tagLine}`,
         profileIconId: p.profileIconId,
         summonerLevel: p.summonerLevel,
+        region,
       });
     } else if (item.kind === "champion") {
       onOpenChampion(item.champ.championId);
