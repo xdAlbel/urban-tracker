@@ -149,7 +149,6 @@ function FullRunePage({ stat }: { stat: UrbanRankedStat }) {
               perkId={s.id}
               size={STYLE_SIZE}
               active={s.id === secondaryStyleId}
-              tip={{ title: s.name, body: "Rune path" }}
             />
           ))}
         </div>
@@ -303,7 +302,7 @@ function SkillSection({
                   <AbilityIcon
                     championId={championId}
                     slot={letter as "Q" | "W" | "E" | "R"}
-                    size={44}
+                    size={ICON_SIZE}
                   />
                 </span>
               ))}

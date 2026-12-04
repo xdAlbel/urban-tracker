@@ -32,7 +32,7 @@ export function RuneIcon({
   const tip =
     tipOverride ??
     runeTip(perkId) ??
-    (style ? { title: style.name, body: "Rune path" } : null);
+    (style ? { title: style.name } : null);
   if (!src) {
     return (
       <span className="match-row-slot" style={{ width: size, height: size }} />

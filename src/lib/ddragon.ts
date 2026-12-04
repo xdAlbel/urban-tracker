@@ -545,33 +545,17 @@ export function spellTip(spellKey: number | undefined | null): GameTip | null {
   return spellTips.get(Number(spellKey)) ?? null;
 }
 
-const RUNE_STYLE_FALLBACKS: Record<number, GameTip> = {
-  8000: { title: "Precision", body: "Rune path" },
-  8100: { title: "Domination", body: "Rune path" },
-  8200: { title: "Sorcery", body: "Rune path" },
-  8300: { title: "Inspiration", body: "Rune path" },
-  8400: { title: "Resolve", body: "Rune path" },
-};
-
-const STAT_SHARD_FALLBACKS: Record<number, GameTip> = {
-  5008: { title: "Adaptive Force", body: "+9 Adaptive Force" },
-  5005: { title: "Attack Speed", body: "+10% Attack Speed" },
-  5007: { title: "Ability Haste", body: "+8 Ability Haste" },
-  5010: { title: "Move Speed", body: "+2.5% Move Speed" },
-  5001: { title: "Health Scaling", body: "+10-180 Health (based on level)" },
-  5011: { title: "Health", body: "+65 Health" },
-  5013: { title: "Tenacity and Slow Resist", body: "+15% Tenacity and Slow Resist" },
+const RUNE_STYLE_DESCRIPTIONS: Record<number, string> = {
+  8000: "Improved attacks and sustained damage",
+  8100: "Burst damage and target access",
+  8200: "Empowered abilities and resource manipulation",
+  8300: "Creative tools and rule bending",
+  8400: "Durability and crowd control",
 };
 
 export function runeTip(perkOrStyleId: number | undefined | null): GameTip | null {
   if (perkOrStyleId == null) return null;
-  const id = Number(perkOrStyleId);
-  return (
-    runeTips.get(id) ??
-    RUNE_STYLE_FALLBACKS[id] ??
-    STAT_SHARD_FALLBACKS[id] ??
-    null
-  );
+  return runeTips.get(Number(perkOrStyleId)) ?? null;
 }
 
 export function itemTip(itemId: number | undefined | null): GameTip | null {
@@ -859,7 +843,7 @@ async function loadRuneIconMap(version?: string): Promise<void> {
     if (style.id && style.name) {
       nextTips.set(style.id, {
         title: style.name,
-        body: "Rune path",
+        body: RUNE_STYLE_DESCRIPTIONS[style.id],
       });
     }
     const slots: RuneTreeSlot[] = [];

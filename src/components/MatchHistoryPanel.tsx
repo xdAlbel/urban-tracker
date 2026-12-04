@@ -61,7 +61,6 @@ export type MatchSummary = {
   spell2Id?: number;
   keystoneId?: number;
   secondaryStyleId?: number;
-  secondaryPerkIds?: number[];
   items?: number[];
   teamId?: number;
   participants?: MatchParticipant[];
@@ -158,7 +157,6 @@ function mapParticipant(
 function parsePerks(me: Record<string, unknown> | undefined): {
   keystoneId?: number;
   secondaryStyleId?: number;
-  secondaryPerkIds?: number[];
 } {
   const perks = me?.perks as
     | {
@@ -171,14 +169,7 @@ function parsePerks(me: Record<string, unknown> | undefined): {
   const styles = perks?.styles ?? [];
   const keystoneId = Number(styles[0]?.selections?.[0]?.perk ?? 0) || undefined;
   const secondaryStyleId = Number(styles[1]?.style ?? 0) || undefined;
-  const secondaryPerkIds = (styles[1]?.selections ?? [])
-    .map((s) => Number(s?.perk ?? 0))
-    .filter((id) => Number.isFinite(id) && id > 0);
-  return {
-    keystoneId,
-    secondaryStyleId,
-    secondaryPerkIds: secondaryPerkIds.length > 0 ? secondaryPerkIds : undefined,
-  };
+  return { keystoneId, secondaryStyleId };
 }
 
 function isRoleQuestComplete(
@@ -212,7 +203,7 @@ function summarizeMatch(
   const kills = Number(me?.kills ?? 0);
   const deaths = Number(me?.deaths ?? 0);
   const assists = Number(me?.assists ?? 0);
-  const { keystoneId, secondaryStyleId, secondaryPerkIds } = parsePerks(me);
+  const { keystoneId, secondaryStyleId } = parsePerks(me);
   const items = [0, 1, 2, 3, 4, 5, 6].map((i) =>
     Number(me?.[`item${i}`] ?? 0),
   );
@@ -256,7 +247,6 @@ function summarizeMatch(
     spell2Id: Number(me?.summoner2Id ?? 0) || undefined,
     keystoneId,
     secondaryStyleId,
-    secondaryPerkIds,
     items,
     teamId: Number(me?.teamId ?? 0) || undefined,
     participants: roster,
