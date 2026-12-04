@@ -287,31 +287,31 @@ function CompactRunes({ runes }: { runes: BriefRunes }) {
   const shards = runes.statPerks.slice(0, 3).filter((id) => id > 0);
 
   return (
-    <div className="build-suggest-runes">
+    <div className="build-suggest-runes brief-compact-runes">
       <div className="build-suggest-rune-tree is-primary">
-        <RuneIcon perkId={keystone} size={40} />
+        <RuneIcon perkId={keystone} size={52} />
         <div className="build-suggest-rune-subs">
           {primarySubs.map((id, i) => (
-            <RuneIcon key={`p-${id}-${i}`} perkId={id} size={26} />
+            <RuneIcon key={`p-${id}-${i}`} perkId={id} size={36} />
           ))}
         </div>
       </div>
       <div className="build-suggest-rune-tree is-secondary">
         {secondaryStyle > 0 ? (
-          <RuneIcon perkId={secondaryStyle} size={40} />
+          <RuneIcon perkId={secondaryStyle} size={52} />
         ) : (
           <span className="match-row-slot" />
         )}
         <div className="build-suggest-rune-subs">
           {secondaryPerks.map((id, i) => (
-            <RuneIcon key={`s-${id}-${i}`} perkId={id} size={26} />
+            <RuneIcon key={`s-${id}-${i}`} perkId={id} size={36} />
           ))}
         </div>
       </div>
       {shards.length > 0 ? (
         <div className="build-suggest-shards">
           {shards.map((id, i) => (
-            <RuneIcon key={`sh-${id}-${i}`} perkId={id} size={18} />
+            <RuneIcon key={`sh-${id}-${i}`} perkId={id} size={24} />
           ))}
         </div>
       ) : null}
@@ -353,20 +353,19 @@ function PlayerSkillMatrix({
       {SKILL_ROWS.map((row) => {
         const src = ready ? abilityIconUrl(championId, row) : "";
         const tip = ready ? abilityTip(championId, row) : null;
-        return [
-          <div key={`${row}-lbl`} className="skill-order-row-icon brief-skill-row-icon">
+        const mark = (
+          <span className="champ-page-ability">
             {src ? (
-              tip ? (
-                <GameTooltip content={tip}>
-                  <img src={src} alt={row} width={28} height={28} className="brief-skill-icon" />
-                </GameTooltip>
-              ) : (
-                <img src={src} alt={row} width={28} height={28} className="brief-skill-icon" />
-              )
+              <img src={src} alt={row} width={40} height={40} className="brief-skill-icon" />
             ) : (
               <span className="brief-skill-fallback">{row}</span>
             )}
-            <span className="skill-order-ability-name">{row}</span>
+            <span className="champ-page-ability-key">{row}</span>
+          </span>
+        );
+        return [
+          <div key={`${row}-lbl`} className="skill-order-row-icon brief-skill-row-icon">
+            {tip ? <GameTooltip content={tip}>{mark}</GameTooltip> : mark}
           </div>,
           ...slots.map((s, idx) => (
             <div
