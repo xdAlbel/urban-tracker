@@ -2455,6 +2455,11 @@ button.linkish:hover {
   color: var(--danger);
 }
 
+.match-badge-chip.is-neutral {
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  color: var(--muted);
+}
+
 .session-idle p {
   margin: 0.5rem 0 0;
 }
@@ -5765,39 +5770,8 @@ html.is-overlay-window #root {
 .brief-hero-tags {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
-  padding-top: 0.2rem;
-  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-}
-
-.brief-highlight-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.22rem 0.6rem;
-  border-radius: 7px;
-  font-size: var(--text-sm);
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-}
-
-.brief-highlight-chip.is-accent {
-  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
-  background: color-mix(in srgb, var(--accent) 12%, var(--bg-soft));
-}
-
-.brief-highlight-chip.is-accent strong {
-  color: var(--accent);
-}
-
-.brief-highlight-chip.is-danger {
-  border-color: color-mix(in srgb, var(--danger) 48%, var(--border));
-  background: color-mix(in srgb, var(--danger) 10%, var(--bg-soft));
-}
-
-.brief-highlight-chip.is-danger strong {
-  color: var(--danger);
 }
 
 /* Player focus 2-col row */

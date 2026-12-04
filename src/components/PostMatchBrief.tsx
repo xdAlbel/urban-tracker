@@ -810,14 +810,6 @@ export function PostMatchBrief({
             </div>
 
             <div className="brief-hero-loadout">
-              <div className="brief-loadout-spells">
-                <SpellIcon spellId={me.spell1Id} size={28} />
-                <SpellIcon spellId={me.spell2Id} size={28} />
-              </div>
-              <div className="brief-loadout-runes">
-                <RuneIcon perkId={me.runes.primaryPerks[0] ?? 0} size={28} />
-                <RuneIcon perkId={me.runes.secondaryStyleId} size={22} />
-              </div>
               <div className="brief-loadout-items">
                 {[0, 1, 2, 3, 4, 5, 6].map((slot) => {
                   const id = me.items[slot] ?? 0;
@@ -831,6 +823,14 @@ export function PostMatchBrief({
                   <ItemIcon itemId={me.roleBoundItem} size={34} />
                 ) : null}
               </div>
+              <div className="brief-loadout-spells">
+                <SpellIcon spellId={me.spell1Id} size={28} />
+                <SpellIcon spellId={me.spell2Id} size={28} />
+              </div>
+              <div className="brief-loadout-runes">
+                <RuneIcon perkId={me.runes.primaryPerks[0] ?? 0} size={28} />
+                <RuneIcon perkId={me.runes.secondaryStyleId} size={22} />
+              </div>
             </div>
           </div>
 
@@ -841,9 +841,16 @@ export function PostMatchBrief({
                   key={h.label}
                   content={{ title: h.label, body: h.detail }}
                 >
-                  <span className={`brief-highlight-chip is-${h.tone}`}>
-                    <strong>{h.label}</strong>
-                    <span className="muted">{h.detail}</span>
+                  <span
+                    className={`match-badge-chip ${
+                      h.tone === "danger"
+                        ? "is-neg"
+                        : h.tone === "accent"
+                          ? "is-pos"
+                          : "is-neutral"
+                    }`}
+                  >
+                    {h.label}
                   </span>
                 </GameTooltip>
               ))}
