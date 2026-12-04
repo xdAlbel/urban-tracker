@@ -22,6 +22,7 @@ import { ROLE_ICONS } from "./TeamPlayerCell";
 type Props = {
   match: MatchSummary;
   onSelectPlayer?: (player: SummonerInfo) => void;
+  onOpenBrief?: () => void;
 };
 
 function formatDuration(seconds?: number): string {
@@ -198,7 +199,7 @@ function TeamColumn({
   );
 }
 
-export function MatchRow({ match, onSelectPlayer }: Props) {
+export function MatchRow({ match, onSelectPlayer, onOpenBrief }: Props) {
   const roleIcon = match.role ? ROLE_ICONS[match.role] : undefined;
   const items = padItems(match.items);
   const roleSlot = roleSlotContent(match);
@@ -398,6 +399,16 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
           {(match.badges?.length ?? 0) > 0 && (
             <MatchRowBadges badges={match.badges!} />
           )}
+          {onOpenBrief ? (
+            <button
+              type="button"
+              className="match-row-brief-btn"
+              onClick={onOpenBrief}
+              title="Open full Post-Match Brief"
+            >
+              Brief
+            </button>
+          ) : null}
         </div>
       </div>
 

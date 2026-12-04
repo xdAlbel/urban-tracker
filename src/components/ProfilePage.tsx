@@ -36,6 +36,7 @@ type Props = {
   lcuConnected?: boolean;
   defaultRegion?: string;
   onSelectPlayer?: (player: SummonerInfo) => void;
+  onOpenBrief?: (matchId: string, puuid?: string, region?: string) => void;
   onLinkSummoner?: (player: SummonerInfo, region: string) => void;
   onFocusSearch?: () => void;
   onOpenSettings?: () => void;
@@ -247,6 +248,7 @@ export function ProfilePage({
   lcuConnected = false,
   defaultRegion = "euw1",
   onSelectPlayer,
+  onOpenBrief,
   onLinkSummoner,
   onFocusSearch,
   onOpenSettings,
@@ -490,6 +492,7 @@ export function ProfilePage({
             onMatchesLoaded={onMatchesLoaded}
             onIdentityResolved={onIdentityResolved}
             onSelectPlayer={onSelectPlayer}
+            onOpenBrief={onOpenBrief}
           />
         </div>
         <div className={tab === "champions" ? undefined : "profile-tab-hidden"}>

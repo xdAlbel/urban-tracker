@@ -117,6 +117,8 @@ type Props = {
   onIdentityResolved?: (partial: SummonerInfo) => void;
   /** Open another player's profile from a roster name (no prefetch). */
   onSelectPlayer?: (player: SummonerInfo) => void;
+  /** Open the Post-Match Brief for a specific match. */
+  onOpenBrief?: (matchId: string, puuid?: string, region?: string) => void;
 };
 
 function friendlyRiotError(err: unknown): string {
@@ -369,6 +371,7 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
       onBusyChange,
       onIdentityResolved,
       onSelectPlayer,
+      onOpenBrief,
     },
     ref,
   ) {
@@ -821,6 +824,16 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
                   key={m.matchId}
                   match={m}
                   onSelectPlayer={onSelectPlayer}
+                  onOpenBrief={
+                    onOpenBrief
+                      ? () =>
+                          onOpenBrief(
+                            m.matchId,
+                            puuid ?? identity?.puuid,
+                            identity?.region,
+                          )
+                      : undefined
+                  }
                 />
               ))}
             </section>

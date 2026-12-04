@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ChampionPage } from "./components/ChampionPage";
 import { GlobalSearch } from "./components/GlobalSearch";
 import { LiveOverlay } from "./components/LiveOverlay";
+import type { PostGameTarget } from "./components/PostMatchBrief";
 import { ProfilePage } from "./components/ProfilePage";
 import { SessionView } from "./components/SessionView";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -88,10 +89,15 @@ function MainApp() {
     null,
   );
   const [viewedChampionId, setViewedChampionId] = useState<number | null>(null);
+  const [postGameTarget, setPostGameTarget] = useState<PostGameTarget | null>(
+    null,
+  );
   const [searchFocusRequest, setSearchFocusRequest] = useState(0);
   const [updatePhase, setUpdatePhase] = useState<UpdatePhase>({
     status: "idle",
   });
+  const wasInGameRef = useRef(false);
+  const lastPostGameIdRef = useRef<number | null>(null);
   const session = useLcuSession();
   /** Live LCU identity preferred; fall back to last linked Riot ID when offline. */
   const ownSummoner =
@@ -102,14 +108,53 @@ function MainApp() {
     session.inGame,
     session.lobbyMemberCount,
   );
-  const sessionAvailable = sessionKind !== "idle";
+  const sessionAvailable = sessionKind !== "idle" || postGameTarget != null;
 
   // Launch-only update check - no intervals, no later polls.
   useEffect(() => {
     void checkForUpdateOnLaunch(setUpdatePhase);
   }, []);
 
-  // Session tab only when lobby / ready check / champ select / live is active.
+  // Keep Session active as Post-Match Brief once a game finishes, until a new match starts.
+  useEffect(() => {
+    if (sessionKind === "live") {
+      wasInGameRef.current = true;
+      setPostGameTarget(null);
+      return;
+    }
+
+    if (sessionKind === "champselect" || sessionKind === "readycheck") {
+      wasInGameRef.current = false;
+      setPostGameTarget(null);
+      return;
+    }
+
+    if (sessionKind === "postgame" || wasInGameRef.current) {
+      const finishedGameId = session.lastGameId;
+      const alreadyCaptured =
+        finishedGameId != null &&
+        lastPostGameIdRef.current === finishedGameId &&
+        !wasInGameRef.current;
+      wasInGameRef.current = false;
+      if (alreadyCaptured) return;
+      if (finishedGameId != null) lastPostGameIdRef.current = finishedGameId;
+
+      const platform = canonicalizePlatformRegion(
+        platformFromLcuRegion(session.platformRegion) || settings.region,
+      );
+      const matchId =
+        finishedGameId != null && finishedGameId > 0
+          ? `${platform.toUpperCase()}_${finishedGameId}`
+          : null;
+      setPostGameTarget({
+        matchId,
+        region: platform,
+        triggeredAt: Date.now(),
+      });
+    }
+  }, [sessionKind, session.lastGameId, session.platformRegion, settings.region]);
+
+  // Session tab auto-focuses when lobby / ready check / champ select / live / post-match is active.
   useEffect(() => {
     if (sessionAvailable) {
       setNav((prev) => (prev === "settings" || prev === "champion" ? prev : "session"));
@@ -186,6 +231,23 @@ function MainApp() {
     if (!Number.isFinite(championId) || championId <= 0) return;
     setViewedChampionId(championId);
     setNav("champion");
+  }
+
+  function openMatchBrief(matchId: string, puuid?: string, region?: string) {
+    if (!matchId.trim()) return;
+    setPostGameTarget({
+      matchId: matchId.trim(),
+      puuid,
+      region: region || settings.region,
+      triggeredAt: Date.now(),
+    });
+    setViewedChampionId(null);
+    setNav("session");
+  }
+
+  function dismissPostGame() {
+    setPostGameTarget(null);
+    setNav("profile");
   }
 
   function onSearchNavigate(id: NavId) {
@@ -372,7 +434,16 @@ function MainApp() {
         />
         <main className="content">
           {nav === "session" && sessionAvailable && (
-            <SessionView session={session} settings={settings} patch={patch} />
+            <SessionView
+              session={session}
+              settings={settings}
+              patch={patch}
+              ownSummoner={ownSummoner}
+              postGameTarget={postGameTarget}
+              onOpenPlayer={openPlayerProfile}
+              onOpenChampion={openChampion}
+              onDismissPostGame={dismissPostGame}
+            />
           )}
           {nav === "profile" && (
             <ProfilePage
@@ -382,6 +453,7 @@ function MainApp() {
               lcuConnected={session.connected}
               defaultRegion={settings.region}
               onSelectPlayer={openPlayerProfile}
+              onOpenBrief={openMatchBrief}
               onLinkSummoner={linkManualSummoner}
               onFocusSearch={() => setSearchFocusRequest((n) => n + 1)}
               onOpenSettings={() => setNav("settings")}

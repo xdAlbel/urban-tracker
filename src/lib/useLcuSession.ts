@@ -15,6 +15,8 @@ export type LcuSessionState = {
   champSelect: Record<string, unknown> | null;
   /** Last known LCU shard (kept across disconnect). */
   platformRegion: string | null;
+  /** Last known Riot gameId from LCU gameflow session (used to open exact Post-Match Brief). */
+  lastGameId: number | null;
   inGame: boolean;
   error: string | null;
 };
@@ -26,6 +28,7 @@ const initial: LcuSessionState = {
   summoner: null,
   champSelect: null,
   platformRegion: null,
+  lastGameId: null,
   inGame: false,
   error: null,
 };
@@ -145,6 +148,20 @@ export function useLcuSession(): LcuSessionState {
               : null,
         }));
       }),
+      listen<{ uri?: string; data?: Record<string, unknown> }>(
+        "lcu-gameflow",
+        (ev) => {
+          const gameData = ev.payload?.data?.gameData as
+            | { gameId?: unknown }
+            | undefined;
+          const gid = Number(gameData?.gameId ?? 0);
+          if (Number.isFinite(gid) && gid > 0) {
+            setState((prev) =>
+              prev.lastGameId === gid ? prev : { ...prev, lastGameId: gid },
+            );
+          }
+        },
+      ),
       listen("live-update", () => {
         setState((prev) => ({ ...prev, inGame: true }));
       }),

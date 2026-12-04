@@ -53,7 +53,7 @@ export function Sidebar({
                 }}
                 title={
                   disabled
-                    ? "Session — available in lobby, champ select, or live game"
+                    ? "Session (lobby, champ select, live game, or post-match brief)"
                     : item.label
                 }
                 aria-label={item.label}

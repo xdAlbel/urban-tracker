@@ -5433,3 +5433,1352 @@ html.is-overlay-window #root {
   background: var(--bg-soft);
   color: var(--muted);
 }
+
+/* Match History -> Post-Match Brief button */
+.match-row-brief-btn {
+  margin-left: auto;
+  padding: 0.18rem 0.6rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-soft));
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  color: var(--accent);
+  line-height: 1.25;
+  flex-shrink: 0;
+}
+
+.match-row-brief-btn:hover {
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg-soft));
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* ================= Post-Match Brief ================= */
+.brief-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  padding-bottom: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.brief-page .is-accent {
+  color: var(--accent);
+}
+
+.brief-page .is-danger {
+  color: var(--danger);
+}
+
+.brief-loading-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.brief-loading-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.brief-loading-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--accent);
+}
+
+.brief-loading-title h2,
+.brief-loading-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--text);
+}
+
+.brief-loading-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.brief-close-btn,
+.brief-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  font-size: var(--text-sm);
+  border-radius: 8px;
+}
+
+/* Hero banner */
+.brief-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.brief-hero.is-win {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+}
+
+.brief-hero.is-loss {
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+}
+
+.brief-hero-splash {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: 65% 22%;
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.brief-hero-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    95deg,
+    color-mix(in srgb, var(--bg-elevated) 95%, transparent) 0%,
+    color-mix(in srgb, var(--bg-elevated) 82%, transparent) 55%,
+    color-mix(in srgb, var(--bg-elevated) 55%, transparent) 100%
+  );
+  pointer-events: none;
+}
+
+.brief-hero-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  padding: 1.15rem 1.35rem;
+}
+
+.brief-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.brief-hero-meta-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+}
+
+.brief-result-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 6px;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+
+.brief-result-tag.is-win {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-soft));
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+}
+
+.brief-result-tag.is-loss {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--bg-soft));
+  border-color: color-mix(in srgb, var(--danger) 48%, var(--border));
+}
+
+.brief-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 6px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.brief-rank-pill.is-top {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.brief-hero-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.brief-hero-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+}
+
+.brief-hero-player {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  min-width: 0;
+}
+
+.brief-hero-champ-btn {
+  position: relative;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  border-radius: 12px;
+  background: #000;
+  line-height: 0;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.brief-hero-champ-btn:hover {
+  border-color: var(--accent);
+}
+
+.brief-hero-champ {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.brief-hero-lvl {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35rem;
+  text-align: center;
+}
+
+.brief-hero-role {
+  position: absolute;
+  left: -6px;
+  bottom: -6px;
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.brief-hero-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.brief-hero-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.brief-hero-name-row h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.15;
+}
+
+.brief-hero-kda-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+}
+
+.brief-hero-kda {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.brief-hero-loadout {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.brief-loadout-spells,
+.brief-loadout-runes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.brief-loadout-items {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.brief-item-empty {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.brief-hero-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding-top: 0.2rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+.brief-highlight-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 7px;
+  font-size: var(--text-sm);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+
+.brief-highlight-chip.is-accent {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-soft));
+}
+
+.brief-highlight-chip.is-accent strong {
+  color: var(--accent);
+}
+
+.brief-highlight-chip.is-danger {
+  border-color: color-mix(in srgb, var(--danger) 48%, var(--border));
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg-soft));
+}
+
+.brief-highlight-chip.is-danger strong {
+  color: var(--danger);
+}
+
+/* Player focus 2-col row */
+.brief-focus-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.brief-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.brief-kpi-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 9px;
+  background: var(--bg-soft);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  min-width: 0;
+}
+
+.brief-kpi-label {
+  font-size: var(--text-sm);
+}
+
+.brief-kpi-val {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.brief-kpi-sub {
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Damage mix bar */
+.brief-dmg-split {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: auto;
+  padding-top: 0.35rem;
+}
+
+.brief-dmg-split-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+}
+
+.brief-dmg-split-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+
+.brief-dmg-split-legend .is-phys {
+  color: var(--accent);
+}
+
+.brief-dmg-split-legend .is-magic {
+  color: #7c9aff;
+}
+
+.brief-dmg-split-legend .is-true {
+  color: var(--text);
+}
+
+.brief-dmg-split-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-soft);
+}
+
+.brief-dmg-split-bar .is-phys,
+.brief-stacked-fill .is-phys {
+  background: var(--accent);
+}
+
+.brief-dmg-split-bar .is-magic,
+.brief-stacked-fill .is-magic {
+  background: #6c8cff;
+}
+
+.brief-dmg-split-bar .is-true,
+.brief-stacked-fill .is-true {
+  background: #e8eef7;
+}
+
+/* Lane matchup duel */
+.brief-duel-opp-link {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.brief-duel-opp-link:hover {
+  color: var(--accent);
+}
+
+.brief-duel-vs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 9px;
+  background: var(--bg-soft);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.brief-duel-side {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.brief-duel-side.is-right {
+  text-align: right;
+}
+
+.brief-duel-side img {
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.brief-duel-side div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  font-size: var(--text-sm);
+}
+
+.brief-duel-vs-tag {
+  font-size: var(--text-sm);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.brief-splits-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 0.5rem;
+}
+
+.brief-split-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  background: var(--bg-soft);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  font-size: var(--text-sm);
+}
+
+.brief-duel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.brief-duel-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.brief-duel-nums {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+}
+
+.brief-duel-nums strong:last-child {
+  text-align: right;
+}
+
+.brief-duel-label {
+  text-align: center;
+}
+
+.brief-duel-diff {
+  font-weight: 700;
+}
+
+.brief-duel-bar {
+  display: flex;
+  height: 6px;
+  gap: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-soft);
+}
+
+.brief-duel-bar-ally {
+  background: var(--accent);
+  border-radius: 999px 0 0 999px;
+}
+
+.brief-duel-bar-enemy {
+  background: color-mix(in srgb, var(--danger) 85%, transparent);
+  border-radius: 0 999px 999px 0;
+}
+
+/* Team summary objectives strip */
+.brief-teams-summary {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1.25rem;
+}
+
+.brief-team-side {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.brief-team-side.is-enemy {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.brief-team-side-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.brief-team-side.is-enemy .brief-team-side-head {
+  justify-content: flex-end;
+}
+
+.brief-team-kda {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.brief-team-obj-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem 0.85rem;
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+}
+
+.brief-team-side.is-enemy .brief-team-obj-row {
+  justify-content: flex-end;
+}
+
+.brief-team-obj-row strong {
+  color: var(--text);
+}
+
+.brief-team-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.brief-team-center strong {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.brief-team-center span {
+  font-size: var(--text-sm);
+}
+
+/* Section tabs */
+.brief-tabs {
+  margin-bottom: 0;
+}
+
+/* Scoreboard */
+.brief-scoreboard-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.brief-board-card {
+  gap: 0.65rem;
+  padding: 1rem 1.15rem;
+}
+
+.brief-board-result {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.brief-board-cols {
+  display: grid;
+  grid-template-columns:
+    minmax(225px, 2.2fr)
+    minmax(95px, 0.95fr)
+    minmax(108px, 1.05fr)
+    minmax(70px, 0.68fr)
+    minmax(68px, 0.66fr)
+    minmax(76px, 0.75fr)
+    minmax(78px, 0.78fr)
+    minmax(225px, 1.85fr);
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.brief-board-head {
+  padding: 0 0.55rem 0.35rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.brief-board-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.brief-board-row {
+  padding: 0.45rem 0.55rem;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg-soft) 65%, transparent);
+  border: 1px solid transparent;
+}
+
+.brief-board-row:hover {
+  border-color: color-mix(in srgb, var(--border) 90%, transparent);
+  background: var(--bg-soft);
+}
+
+.brief-board-row.is-me {
+  background: color-mix(in srgb, var(--accent) 11%, var(--bg-soft));
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+}
+
+.brief-p-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.brief-p-rank {
+  min-width: 2.3rem;
+  padding: 0.12rem 0.3rem;
+  border-radius: 5px;
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.brief-p-rank.is-top {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.brief-p-champ-btn {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #000;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.brief-p-champ-btn:hover {
+  border-color: var(--accent);
+}
+
+.brief-p-champ-btn img {
+  display: block;
+  border-radius: 6px;
+}
+
+.brief-p-lvl {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.brief-p-role {
+  position: absolute;
+  left: -4px;
+  bottom: -4px;
+  width: 15px;
+  height: 15px;
+  padding: 2px;
+  border-radius: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.brief-p-spells,
+.brief-p-runes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.brief-p-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.brief-p-name-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brief-p-name-btn:hover {
+  color: var(--accent);
+}
+
+.brief-p-name-btn.is-me {
+  color: var(--accent);
+}
+
+.brief-p-champ-sub {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brief-stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.brief-bar-cell {
+  gap: 0.25rem;
+}
+
+.brief-bar-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.brief-mini-track,
+.brief-compare-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  overflow: hidden;
+}
+
+.brief-mini-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.brief-mini-fill.is-ally {
+  background: var(--accent);
+}
+
+.brief-mini-fill.is-enemy {
+  background: color-mix(in srgb, var(--danger) 85%, transparent);
+}
+
+.brief-items-cell {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+}
+
+.brief-mini-item {
+  display: block;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.brief-mini-item-empty {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  flex-shrink: 0;
+}
+
+.brief-inspect-btn {
+  margin-left: auto;
+  padding: 0.18rem 0.5rem;
+  font-size: var(--text-sm);
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.brief-bans-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  font-size: var(--text-sm);
+}
+
+.brief-bans-icons {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.brief-ban-icon {
+  display: block;
+  border-radius: 5px;
+  filter: grayscale(0.65);
+  opacity: 0.85;
+  border: 1px solid var(--border);
+}
+
+/* Combat & Economy comparisons */
+.brief-metric-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.brief-pill-btn {
+  padding: 0.28rem 0.68rem;
+  font-size: var(--text-sm);
+  border-radius: 7px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.brief-pill-btn:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.brief-pill-btn.is-active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-soft));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  font-weight: 600;
+}
+
+.brief-compare-columns,
+.brief-eco-grid,
+.brief-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.brief-compare-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.brief-compare-heading {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.brief-compare-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.brief-compare-row {
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-soft) 62%, transparent);
+  border: 1px solid transparent;
+}
+
+.brief-compare-row.is-me {
+  background: color-mix(in srgb, var(--accent) 11%, var(--bg-soft));
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+}
+
+.brief-compare-player {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.brief-compare-player img {
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.brief-compare-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.brief-compare-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+  flex-wrap: wrap;
+}
+
+.brief-compare-val {
+  white-space: nowrap;
+}
+
+.brief-stacked-fill {
+  display: flex;
+  height: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+/* Timeline charts & events */
+.brief-timeline-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.brief-chart-wrap {
+  width: 100%;
+}
+
+.brief-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.brief-chart-grid {
+  stroke: color-mix(in srgb, var(--border) 65%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.brief-chart-zero {
+  stroke: color-mix(in srgb, var(--muted) 55%, transparent);
+  stroke-width: 1;
+}
+
+.brief-chart-axis {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.brief-chart-fill-pos {
+  fill: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.brief-chart-fill-neg {
+  fill: color-mix(in srgb, var(--danger) 22%, transparent);
+}
+
+.brief-chart-line-pos {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.brief-chart-line-neg {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.brief-chart-dot-pos {
+  fill: var(--accent);
+  stroke: var(--bg-elevated);
+  stroke-width: 1.5;
+}
+
+.brief-chart-dot-neg {
+  fill: var(--danger);
+  stroke: var(--bg-elevated);
+  stroke-width: 1.5;
+}
+
+.brief-events-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.brief-event-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 7px;
+  font-size: var(--text-sm);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+
+.brief-event-chip.is-ally {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.brief-event-chip.is-enemy {
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+}
+
+.brief-event-chip img {
+  border-radius: 4px;
+}
+
+.brief-event-time {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.brief-event-chip.is-ally .brief-event-time {
+  color: var(--accent);
+}
+
+.brief-event-chip.is-enemy .brief-event-time {
+  color: var(--danger);
+}
+
+/* Player Build & Runes Inspector */
+.brief-player-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.brief-picker-btn {
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--bg-soft);
+  border: 2px solid transparent;
+  line-height: 0;
+  opacity: 0.65;
+}
+
+.brief-picker-btn:hover {
+  opacity: 0.95;
+}
+
+.brief-picker-btn.is-ally.is-active {
+  opacity: 1;
+  border-color: var(--accent);
+}
+
+.brief-picker-btn.is-enemy.is-active {
+  opacity: 1;
+  border-color: var(--danger);
+}
+
+.brief-picker-btn img {
+  display: block;
+  border-radius: 5px;
+}
+
+.brief-inspector-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  font-size: var(--text-md);
+}
+
+.brief-inspector-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.95fr) minmax(0, 1.35fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.brief-inspector-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.brief-runes-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.brief-rune-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: var(--text-sm);
+}
+
+.brief-rune-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.brief-skill-board {
+  max-width: none;
+  width: 100%;
+  gap: 4px;
+}
+
+.brief-skill-row-icon {
+  min-width: 3.6rem;
+  gap: 0.35rem;
+}
+
+.brief-skill-icon {
+  display: block;
+  border-radius: 5px;
+}
+
+.brief-skill-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  font-weight: 700;
+}
+
+.brief-skill-cell {
+  aspect-ratio: auto;
+  height: 1.7rem;
+  min-height: 1.7rem;
+  font-size: var(--text-sm);
+}
+
+.brief-buy-timeline {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.brief-buy-arrow {
+  color: var(--muted);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.brief-buy-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.38rem 0.5rem;
+  border-radius: 8px;
+  background: var(--bg-soft);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.brief-buy-icons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.brief-buy-min {
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
+@media (max-width: 1120px) {
+  .brief-focus-grid,
+  .brief-compare-columns,
+  .brief-eco-grid,
+  .brief-charts-grid,
+  .brief-inspector-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .brief-teams-summary {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .brief-team-side.is-enemy,
+  .brief-team-side.is-enemy .brief-team-side-head,
+  .brief-team-side.is-enemy .brief-team-obj-row {
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .brief-board-card {
+    overflow-x: auto;
+  }
+
+  .brief-board-cols {
+    min-width: 940px;
+  }
+}
+
+@media (max-width: 720px) {
+  .brief-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

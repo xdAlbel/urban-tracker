@@ -5,7 +5,8 @@ export type SessionKind =
   | "lobby"
   | "readycheck"
   | "champselect"
-  | "live";
+  | "live"
+  | "postgame";
 
 export function normalizePhase(phase: string | null | undefined): string {
   return (phase ?? "None").trim() || "None";
@@ -27,6 +28,13 @@ export function sessionKindFromPhase(
   }
   if (p === "ChampSelect") return "champselect";
   if (p === "ReadyCheck") return "readycheck";
+  if (
+    p === "WaitingForStats" ||
+    p === "PreEndOfGame" ||
+    p === "EndOfGame"
+  ) {
+    return "postgame";
+  }
   if (p === "Lobby" && lobbyMemberCount > 1) return "lobby";
   return "idle";
 }
@@ -40,7 +48,7 @@ export function ringToneFromState(
   if (!connected) return "muted";
   const kind = sessionKindFromPhase(phase, inGame, lobbyMemberCount);
   if (kind === "live") return "red";
-  if (kind === "champselect") return "yellow";
+  if (kind === "champselect" || kind === "postgame") return "yellow";
   if (kind === "lobby" || kind === "readycheck") return "blue";
   return "muted";
 }
@@ -60,6 +68,8 @@ export function phaseLabel(
       return "Champ Select";
     case "readycheck":
       return "Ready Check";
+    case "postgame":
+      return "Post-Match";
     case "lobby":
       return "In Lobby";
     default: {

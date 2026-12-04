@@ -676,3 +676,219 @@ export async function urbanRiotMatchTimeline(
     },
   )) as Record<string, unknown>;
 }
+
+export type BriefRole = "TOP" | "JUNGLE" | "MID" | "ADC" | "SUPPORT" | "";
+
+export type BriefRunes = {
+  primaryStyleId: number;
+  secondaryStyleId: number;
+  primaryPerks: number[];
+  secondaryPerks: number[];
+  statPerks: number[];
+};
+
+export type BriefBuildBuy = {
+  min: number;
+  itemIds: number[];
+};
+
+export type BriefParticipant = {
+  puuid: string;
+  participantId: number;
+  teamId: number;
+  win: boolean;
+  isMe: boolean;
+  riotIdGameName: string;
+  riotIdTagLine: string;
+  displayName: string;
+  profileIconId: number;
+  championId: number;
+  championName: string;
+  champLevel: number;
+  role: BriefRole;
+  spell1Id: number;
+  spell2Id: number;
+  items: number[];
+  roleBoundItem: number;
+  runes: BriefRunes;
+  kills: number;
+  deaths: number;
+  assists: number;
+  kda: number;
+  killParticipation: number;
+  doubleKills: number;
+  tripleKills: number;
+  quadraKills: number;
+  pentaKills: number;
+  largestMultiKill: number;
+  largestKillingSpree: number;
+  soloKills: number;
+  firstBloodKill: boolean;
+  firstBloodAssist: boolean;
+  totalDamageDealtToChampions: number;
+  physicalDamageDealtToChampions: number;
+  magicDamageDealtToChampions: number;
+  trueDamageDealtToChampions: number;
+  damageShare: number;
+  damagePerMin: number;
+  damagePerGold: number;
+  totalDamageTaken: number;
+  damageTakenShare: number;
+  damageSelfMitigated: number;
+  totalHeal: number;
+  totalHealsOnTeammates: number;
+  totalDamageShieldedOnTeammates: number;
+  timeCCingOthers: number;
+  totalTimeSpentDead: number;
+  longestTimeSpentLiving: number;
+  damageDealtToTurrets: number;
+  damageDealtToObjectives: number;
+  turretKills: number;
+  turretTakedowns: number;
+  turretPlatesTaken: number;
+  dragonKills: number;
+  baronKills: number;
+  goldEarned: number;
+  goldSpent: number;
+  goldPerMin: number;
+  goldShare: number;
+  cs: number;
+  laneMinions: number;
+  neutralMinions: number;
+  csPerMin: number;
+  visionScore: number;
+  visionPerMin: number;
+  visionShare: number;
+  wardsPlaced: number;
+  wardsKilled: number;
+  controlWardsBought: number;
+  perfScore: number;
+  matchRank: number;
+  teamRank: number;
+  tag: "MVP" | "ACE" | null;
+  buildTimeline: BriefBuildBuy[];
+  skillOrder: string[];
+};
+
+export type BriefTeamObjectives = {
+  towers: number;
+  inhibitors: number;
+  dragons: number;
+  barons: number;
+  riftHeralds: number;
+  voidGrubs: number;
+  atakhan: number;
+  firstBlood: boolean;
+  firstTower: boolean;
+  firstDragon: boolean;
+  firstBaron: boolean;
+};
+
+export type BriefTeam = {
+  teamId: number;
+  win: boolean;
+  kills: number;
+  deaths: number;
+  assists: number;
+  gold: number;
+  damage: number;
+  damageTaken: number;
+  cs: number;
+  visionScore: number;
+  wardsPlaced: number;
+  wardsKilled: number;
+  controlWards: number;
+  bans: number[];
+  objectives: BriefTeamObjectives;
+};
+
+export type BriefTimelinePoint = {
+  min: number;
+  allyGold: number;
+  enemyGold: number;
+  goldDiff: number;
+  myGold: number | null;
+  oppGold: number | null;
+  myCs: number | null;
+  oppCs: number | null;
+  myXp: number | null;
+  oppXp: number | null;
+};
+
+export type BriefLaneSplit = {
+  min: number;
+  myGold: number;
+  oppGold: number;
+  goldDiff: number;
+  myCs: number;
+  oppCs: number;
+  csDiff: number;
+  myXp: number;
+  oppXp: number;
+  xpDiff: number;
+};
+
+export type BriefEvent = {
+  min: number;
+  sec: number;
+  kind:
+    | "FIRST_BLOOD"
+    | "DRAGON"
+    | "BARON"
+    | "HERALD"
+    | "GRUBS"
+    | "ATAKHAN"
+    | "TOWER"
+    | "INHIBITOR"
+    | "MULTIKILL";
+  teamId: number;
+  label: string;
+  actorChampionId?: number;
+  isMyTeam: boolean;
+};
+
+export type BriefHighlight = {
+  label: string;
+  detail: string;
+  tone: "accent" | "danger" | "neutral";
+};
+
+export type PostMatchBriefResponse = {
+  matchId: string;
+  queueId: number;
+  gameMode: string;
+  gameVersion: string;
+  gameDuration: number;
+  gameStartTimestamp: number;
+  remake: boolean;
+  myTeamId: number;
+  myPuuid: string;
+  laneOpponentPuuid: string | null;
+  allyTeam: BriefTeam;
+  enemyTeam: BriefTeam;
+  participants: BriefParticipant[];
+  goldTimeline: BriefTimelinePoint[];
+  laneSplits: BriefLaneSplit[];
+  keyEvents: BriefEvent[];
+  highlights: BriefHighlight[];
+  maxGoldLead: number;
+  maxGoldDeficit: number;
+};
+
+export async function urbanRiotMatchBrief(
+  opts: UrbanRiotOpts,
+  matchId: string,
+  puuid?: string,
+  force = false,
+): Promise<PostMatchBriefResponse> {
+  const ctx = requireUrbanRiot(opts);
+  return (await urbanRiotGet(
+    `/riot/matches/${encodeURIComponent(matchId)}/brief`,
+    opts,
+    {
+      routing: ctx.routing,
+      puuid: puuid?.trim() || undefined,
+      force: force ? "true" : undefined,
+    },
+  )) as PostMatchBriefResponse;
+}
