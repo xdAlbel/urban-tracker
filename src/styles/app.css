@@ -5800,12 +5800,6 @@ html.is-overlay-window #root {
   gap: 0.85rem 1rem;
 }
 
-.brief-kpi-tip.game-tooltip-anchor {
-  display: block;
-  line-height: var(--leading-normal);
-  min-width: 0;
-}
-
 .brief-kpi-tile {
   display: flex;
   flex-direction: column;
@@ -6432,13 +6426,11 @@ html.is-overlay-window #root {
 .brief-compare-row {
   padding: 0.4rem 0.45rem;
   border-radius: 7px;
-  border-left: 2px solid transparent;
   background: transparent;
 }
 
 .brief-compare-row.is-me {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
-  border-left-color: var(--accent);
 }
 
 .brief-compare-player {

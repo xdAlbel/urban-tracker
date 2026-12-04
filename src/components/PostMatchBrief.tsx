@@ -953,35 +953,24 @@ export function PostMatchBrief({
               const g = brief.laningGanks;
               const allyLabel = g.isJungler ? "You" : "Ally JG";
               const enemyOutcome = g.isJungler ? "K" : "D";
-              const tipBody = g.isJungler
-                ? `Ganks across all lanes from 2:00 to ${g.phaseEndMin}:00 (kills and active lane presence)`
-                : `Jungler visits and gank kills in your lane from 2:00 to ${g.phaseEndMin}:00`;
               return (
-                <GameTooltip
-                  className="brief-kpi-tip"
-                  content={{
-                    title: `Laning Ganks (2:00 to ${g.phaseEndMin}:00)`,
-                    body: tipBody,
-                  }}
-                >
-                  <div className="brief-kpi-tile">
-                    <span className="brief-kpi-label muted">
-                      Laning Ganks (0-{g.phaseEndMin}m)
-                    </span>
-                    <strong className="brief-kpi-val">
-                      <span className="is-accent">{g.allyGanks}</span>
-                      <span className="muted"> / </span>
-                      <span className="is-danger">{g.enemyGanks}</span>
-                    </strong>
-                    <span className="brief-kpi-sub muted">
-                      {allyLabel}
-                      {g.allyGankKills > 0 ? ` (${g.allyGankKills}K)` : ""} | Enemy JG
-                      {g.enemyGankKills > 0
-                        ? ` (${g.enemyGankKills}${enemyOutcome})`
-                        : ""}
-                    </span>
-                  </div>
-                </GameTooltip>
+                <div className="brief-kpi-tile">
+                  <span className="brief-kpi-label muted">
+                    Laning Ganks (0-{g.phaseEndMin}m)
+                  </span>
+                  <strong className="brief-kpi-val">
+                    <span className="is-accent">{g.allyGanks}</span>
+                    <span className="muted"> / </span>
+                    <span className="is-danger">{g.enemyGanks}</span>
+                  </strong>
+                  <span className="brief-kpi-sub muted">
+                    {allyLabel}
+                    {g.allyGankKills > 0 ? ` (${g.allyGankKills}K)` : ""} | Enemy JG
+                    {g.enemyGankKills > 0
+                      ? ` (${g.enemyGankKills}${enemyOutcome})`
+                      : ""}
+                  </span>
+                </div>
               );
             })() : null}
           </div>
