@@ -430,6 +430,7 @@ export type UrbanCountersResponse = {
   patch: string;
   tier: string;
   counters: UrbanCounterEntry[];
+  strongAgainst?: UrbanCounterEntry[];
 };
 
 export async function urbanChampionMatchup(

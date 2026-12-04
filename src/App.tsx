@@ -367,6 +367,7 @@ function MainApp() {
               championId={viewedChampionId}
               settings={settings}
               patch={patch}
+              onOpenChampion={openChampion}
             />
           )}
           {nav === "settings" && (
