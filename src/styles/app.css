@@ -5825,26 +5825,6 @@ html.is-overlay-window #root {
   text-overflow: ellipsis;
 }
 
-/* Laning-phase ganks group */
-.brief-ganks-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding-top: 0.25rem;
-}
-
-.brief-ganks-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-weight: 600;
-}
-
-.brief-ganks-empty {
-  width: 100%;
-  background: color-mix(in srgb, var(--border) 60%, transparent);
-}
-
 /* Damage mix bar */
 .brief-dmg-split {
   display: flex;

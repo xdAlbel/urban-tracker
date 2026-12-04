@@ -948,67 +948,42 @@ export function PostMatchBrief({
                 {me.soloKills > 0 ? ` | ${me.soloKills} solo` : ""}
               </span>
             </div>
-          </div>
 
-          {brief.laningGanks ? (() => {
-            const g = brief.laningGanks;
-            const total = g.allyGanks + g.enemyGanks;
-            const allyPct =
-              total > 0 ? Math.round((g.allyGanks / total) * 100) : 50;
-            const enemyPct = total > 0 ? 100 - allyPct : 50;
-            const tipBody = g.isJungler
-              ? `Ganks across all lanes from 2:00 to ${g.phaseEndMin}:00 (kills and active lane presence)`
-              : `Jungler visits and gank kills in your lane from 2:00 to ${g.phaseEndMin}:00`;
-            return (
-              <div className="brief-ganks-group">
-                <div className="brief-dmg-split-head">
+            {brief.laningGanks ? (() => {
+              const g = brief.laningGanks;
+              const allyLabel = g.isJungler ? "You" : "Ally JG";
+              const enemyOutcome = g.isJungler ? "K" : "D";
+              const tipBody = g.isJungler
+                ? `Ganks across all lanes from 2:00 to ${g.phaseEndMin}:00 (kills and active lane presence)`
+                : `Jungler visits and gank kills in your lane from 2:00 to ${g.phaseEndMin}:00`;
+              return (
+                <div className="brief-kpi-tile">
                   <GameTooltip
                     content={{
                       title: `Laning Ganks (2:00 to ${g.phaseEndMin}:00)`,
                       body: tipBody,
                     }}
                   >
-                    <span className="muted">
-                      {g.isJungler ? "Laning Ganks (All Lanes)" : "Laning Ganks"} (0-{g.phaseEndMin}m)
+                    <span className="brief-kpi-label muted">
+                      Laning Ganks (0-{g.phaseEndMin}m)
                     </span>
                   </GameTooltip>
-                  <span className="brief-ganks-legend">
-                    <span className="is-accent">
-                      {g.isJungler ? "You" : "Ally JG"} <strong>{g.allyGanks}</strong>
-                      {g.allyGankKills > 0 ? ` (${g.allyGankKills}K)` : ""}
-                    </span>
-                    <span className="muted">|</span>
-                    <span className="is-danger">
-                      Enemy JG <strong>{g.enemyGanks}</strong>
-                      {g.enemyGankKills > 0
-                        ? ` (${g.enemyGankKills}${g.isJungler ? "K" : "D"})`
-                        : ""}
-                    </span>
+                  <strong className="brief-kpi-val">
+                    <span className="is-accent">{g.allyGanks}</span>
+                    <span className="muted"> / </span>
+                    <span className="is-danger">{g.enemyGanks}</span>
+                  </strong>
+                  <span className="brief-kpi-sub muted">
+                    {allyLabel}
+                    {g.allyGankKills > 0 ? ` (${g.allyGankKills}K)` : ""} | Enemy JG
+                    {g.enemyGankKills > 0
+                      ? ` (${g.enemyGankKills}${enemyOutcome})`
+                      : ""}
                   </span>
                 </div>
-                <div className="brief-duel-bar">
-                  {total > 0 ? (
-                    <>
-                      {g.allyGanks > 0 ? (
-                        <span
-                          className="brief-duel-bar-ally"
-                          style={{ width: `${allyPct}%` }}
-                        />
-                      ) : null}
-                      {g.enemyGanks > 0 ? (
-                        <span
-                          className="brief-duel-bar-enemy"
-                          style={{ width: `${enemyPct}%` }}
-                        />
-                      ) : null}
-                    </>
-                  ) : (
-                    <span className="brief-ganks-empty" />
-                  )}
-                </div>
-              </div>
-            );
-          })() : null}
+              );
+            })() : null}
+          </div>
 
           <div className="brief-dmg-split">
             <div className="brief-dmg-split-head">
