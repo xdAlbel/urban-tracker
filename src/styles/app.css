@@ -6587,6 +6587,10 @@ html.is-overlay-window #root {
 }
 
 /* Player Build & Runes Inspector */
+.brief-inspector-card > .champ-page-card-head {
+  align-items: center;
+}
+
 .brief-player-picker {
   display: flex;
   align-items: center;
@@ -6666,6 +6670,10 @@ html.is-overlay-window #root {
   max-width: none;
   width: 100%;
   gap: 6px 4px;
+}
+
+.brief-skill-board .champ-page-ability-key {
+  font-weight: 400;
 }
 
 .brief-skill-row-icon {
