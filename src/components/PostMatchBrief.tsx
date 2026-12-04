@@ -745,33 +745,18 @@ export function PostMatchBrief({
               </span>
             </div>
 
-            <div className="brief-hero-controls">
-              <button
-                type="button"
-                className="secondary brief-icon-btn"
-                onClick={() => setReloadNonce((n) => n + 1)}
-                disabled={loading}
-                title="Refresh brief"
-              >
-                <RefreshCw
-                  size={14}
-                  strokeWidth={2}
-                  className={loading ? "is-spinning" : undefined}
-                  aria-hidden
-                />
-                Refresh
-              </button>
-              {onDismiss ? (
+            {onDismiss ? (
+              <div className="brief-hero-controls">
                 <button
                   type="button"
                   className="secondary brief-close-btn"
                   onClick={onDismiss}
                 >
                   <X size={15} strokeWidth={2} aria-hidden />
-                  Close brief
+                  {dismissLabel}
                 </button>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="brief-hero-main">
@@ -884,7 +869,7 @@ export function PostMatchBrief({
 
       {/* PLAYER FOCUS ROW: YOUR BREAKDOWN + LANE DUEL */}
       <div className="brief-focus-grid">
-        <section className="champ-page-card brief-focus-card">
+        <section className="brief-section brief-focus-card">
           <div className="champ-page-card-head">
             <span className="champ-page-section-title">Your Performance</span>
             <span className="champ-page-card-stat muted">
@@ -986,7 +971,7 @@ export function PostMatchBrief({
           </div>
         </section>
 
-        <section className="champ-page-card brief-duel-card">
+        <section className="brief-section brief-duel-card">
           <div className="champ-page-card-head">
             <span className="champ-page-section-title">
               {opp ? `Lane Matchup (${me.role || "Direct"})` : "Your Runes & Setup"}
@@ -1148,7 +1133,7 @@ export function PostMatchBrief({
       </div>
 
       {/* TEAM OBJECTIVES & TOTALS STRIP */}
-      <section className="champ-page-card brief-teams-summary">
+      <section className="brief-teams-summary">
         <div className="brief-team-side">
           <div className="brief-team-side-head">
             <strong className={brief.allyTeam.win ? "is-accent" : "is-danger"}>
@@ -1262,7 +1247,7 @@ export function PostMatchBrief({
             { title: "Your Team", team: brief.allyTeam, list: allies, isAlly: true },
             { title: "Enemy Team", team: brief.enemyTeam, list: enemies, isAlly: false },
           ].map(({ title, team, list, isAlly }) => (
-            <section key={title} className="champ-page-card brief-board-card">
+            <section key={title} className="brief-board-card">
               <div className="champ-page-card-head">
                 <div className="champ-page-card-title-group">
                   <span className="champ-page-section-title">{title}</span>
@@ -1458,7 +1443,7 @@ export function PostMatchBrief({
       ) : null}
 
       {tab === "combat" ? (
-        <section className="champ-page-card brief-combat-card">
+        <section className="brief-section brief-combat-card">
           <div className="champ-page-card-head">
             <span className="champ-page-section-title">Combat Comparison</span>
             <div className="brief-metric-pills" role="tablist">
@@ -1603,7 +1588,7 @@ export function PostMatchBrief({
 
       {tab === "economy" ? (
         <div className="brief-eco-grid">
-          <section className="champ-page-card">
+          <section className="brief-section">
             <div className="champ-page-card-head">
               <span className="champ-page-section-title">Gold &amp; Farming</span>
               <span className="champ-page-card-stat muted">All 10 players</span>
@@ -1654,7 +1639,7 @@ export function PostMatchBrief({
             </div>
           </section>
 
-          <section className="champ-page-card">
+          <section className="brief-section">
             <div className="champ-page-card-head">
               <span className="champ-page-section-title">Vision &amp; Map Control</span>
               <span className="champ-page-card-stat muted">All 10 players</span>
@@ -1710,7 +1695,7 @@ export function PostMatchBrief({
       {tab === "timeline" ? (
         <div className="brief-timeline-wrap">
           <div className="brief-charts-grid">
-            <section className="champ-page-card">
+            <section className="brief-section">
               <div className="champ-page-card-head">
                 <span className="champ-page-section-title">Team Gold Advantage</span>
                 <span className="champ-page-card-stat muted">
@@ -1728,7 +1713,7 @@ export function PostMatchBrief({
             </section>
 
             {opp ? (
-              <section className="champ-page-card">
+              <section className="brief-section">
                 <div className="champ-page-card-head">
                   <span className="champ-page-section-title">
                     Lane Gold Diff ({me.championName} vs {opp.championName})
@@ -1740,7 +1725,7 @@ export function PostMatchBrief({
           </div>
 
           {brief.keyEvents.length > 0 ? (
-            <section className="champ-page-card">
+            <section className="brief-section">
               <div className="champ-page-card-head">
                 <span className="champ-page-section-title">Key Match Events</span>
                 <span className="champ-page-card-stat muted">
@@ -1772,7 +1757,7 @@ export function PostMatchBrief({
           ) : null}
 
           {inspected ? (
-            <section className="champ-page-card brief-inspector-card">
+            <section className="brief-section brief-inspector-card">
               <div className="champ-page-card-head">
                 <span className="champ-page-section-title">
                   Player Build &amp; Runes Inspector

@@ -174,7 +174,8 @@ function TeamColumn({
               <button
                 type="button"
                 className="match-row-team-name is-link"
-                onClick={() =>
+                onClick={(e) => {
+                  e.stopPropagation();
                   onSelectPlayer?.({
                     gameName: p.gameName,
                     tagLine: p.tagLine,
@@ -184,8 +185,8 @@ function TeamColumn({
                         ? `${p.gameName}#${p.tagLine}`
                         : p.name,
                     profileIconId: p.profileIconId,
-                  })
-                }
+                  });
+                }}
               >
                 {p.name}
               </button>
@@ -256,7 +257,23 @@ export function MatchRow({ match, onSelectPlayer, onOpenBrief }: Props) {
         : "is-loss";
 
   return (
-    <article className={`match-row ${resultClass}`}>
+    <article
+      className={`match-row ${resultClass}${onOpenBrief ? " is-clickable" : ""}`}
+      onClick={onOpenBrief}
+      onKeyDown={
+        onOpenBrief
+          ? (e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onOpenBrief();
+              }
+            }
+          : undefined
+      }
+      role={onOpenBrief ? "button" : undefined}
+      tabIndex={onOpenBrief ? 0 : undefined}
+    >
       <div className="match-row-main">
         <div className="match-row-top">
           <div className="match-row-champ-wrap">
@@ -399,16 +416,6 @@ export function MatchRow({ match, onSelectPlayer, onOpenBrief }: Props) {
           {(match.badges?.length ?? 0) > 0 && (
             <MatchRowBadges badges={match.badges!} />
           )}
-          {onOpenBrief ? (
-            <button
-              type="button"
-              className="match-row-brief-btn"
-              onClick={onOpenBrief}
-              title="Open full Post-Match Brief"
-            >
-              Brief
-            </button>
-          ) : null}
         </div>
       </div>
 
