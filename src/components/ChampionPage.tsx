@@ -730,7 +730,6 @@ export function ChampionPage({
       })
       .catch((e) => {
         if (cancelled) return;
-        setWinRate(null);
         setLoadError(String(e));
       })
       .finally(() => {
