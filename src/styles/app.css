@@ -5800,6 +5800,12 @@ html.is-overlay-window #root {
   gap: 0.85rem 1rem;
 }
 
+.brief-kpi-tip.game-tooltip-anchor {
+  display: block;
+  line-height: var(--leading-normal);
+  min-width: 0;
+}
+
 .brief-kpi-tile {
   display: flex;
   flex-direction: column;

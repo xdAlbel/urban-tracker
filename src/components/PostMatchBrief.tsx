@@ -957,30 +957,31 @@ export function PostMatchBrief({
                 ? `Ganks across all lanes from 2:00 to ${g.phaseEndMin}:00 (kills and active lane presence)`
                 : `Jungler visits and gank kills in your lane from 2:00 to ${g.phaseEndMin}:00`;
               return (
-                <div className="brief-kpi-tile">
-                  <GameTooltip
-                    content={{
-                      title: `Laning Ganks (2:00 to ${g.phaseEndMin}:00)`,
-                      body: tipBody,
-                    }}
-                  >
+                <GameTooltip
+                  className="brief-kpi-tip"
+                  content={{
+                    title: `Laning Ganks (2:00 to ${g.phaseEndMin}:00)`,
+                    body: tipBody,
+                  }}
+                >
+                  <div className="brief-kpi-tile">
                     <span className="brief-kpi-label muted">
                       Laning Ganks (0-{g.phaseEndMin}m)
                     </span>
-                  </GameTooltip>
-                  <strong className="brief-kpi-val">
-                    <span className="is-accent">{g.allyGanks}</span>
-                    <span className="muted"> / </span>
-                    <span className="is-danger">{g.enemyGanks}</span>
-                  </strong>
-                  <span className="brief-kpi-sub muted">
-                    {allyLabel}
-                    {g.allyGankKills > 0 ? ` (${g.allyGankKills}K)` : ""} | Enemy JG
-                    {g.enemyGankKills > 0
-                      ? ` (${g.enemyGankKills}${enemyOutcome})`
-                      : ""}
-                  </span>
-                </div>
+                    <strong className="brief-kpi-val">
+                      <span className="is-accent">{g.allyGanks}</span>
+                      <span className="muted"> / </span>
+                      <span className="is-danger">{g.enemyGanks}</span>
+                    </strong>
+                    <span className="brief-kpi-sub muted">
+                      {allyLabel}
+                      {g.allyGankKills > 0 ? ` (${g.allyGankKills}K)` : ""} | Enemy JG
+                      {g.enemyGankKills > 0
+                        ? ` (${g.enemyGankKills}${enemyOutcome})`
+                        : ""}
+                    </span>
+                  </div>
+                </GameTooltip>
               );
             })() : null}
           </div>
