@@ -625,7 +625,7 @@ export function PostMatchBrief({
 
   if (loading && !brief) {
     return (
-      <section className="panel brief-loading-panel">
+      <section className="brief-loading-panel">
         <div className="brief-loading-head">
           <div className="brief-loading-title">
             <RefreshCw size={18} strokeWidth={2} className="is-spinning" aria-hidden />
@@ -652,7 +652,7 @@ export function PostMatchBrief({
 
   if (error && !brief) {
     return (
-      <section className="panel brief-loading-panel">
+      <section className="brief-loading-panel">
         <div className="brief-loading-head">
           <h2>Post-Match Brief</h2>
         </div>

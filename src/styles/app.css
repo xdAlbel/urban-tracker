@@ -5515,7 +5515,12 @@ html.is-overlay-window #root {
 .brief-loading-panel {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+
+.brief-loading-panel p {
+  margin: 0;
 }
 
 .brief-loading-head {
