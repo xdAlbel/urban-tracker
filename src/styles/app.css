@@ -5774,6 +5774,18 @@ html.is-overlay-window #root {
   flex-wrap: wrap;
 }
 
+.brief-highlight-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  max-width: none;
+}
+
+.brief-highlight-detail {
+  font-weight: 500;
+  opacity: 0.78;
+}
+
 /* Player focus 2-col row */
 .brief-focus-grid {
   display: grid;

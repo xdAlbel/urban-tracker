@@ -842,7 +842,7 @@ export function PostMatchBrief({
                   content={{ title: h.label, body: h.detail }}
                 >
                   <span
-                    className={`match-badge-chip ${
+                    className={`match-badge-chip brief-highlight-badge ${
                       h.tone === "danger"
                         ? "is-neg"
                         : h.tone === "accent"
@@ -850,7 +850,8 @@ export function PostMatchBrief({
                           : "is-neutral"
                     }`}
                   >
-                    {h.label}
+                    <span>{h.label}</span>
+                    <span className="brief-highlight-detail">{h.detail}</span>
                   </span>
                 </GameTooltip>
               ))}
