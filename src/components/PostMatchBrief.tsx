@@ -289,29 +289,29 @@ function CompactRunes({ runes }: { runes: BriefRunes }) {
   return (
     <div className="build-suggest-runes brief-compact-runes">
       <div className="build-suggest-rune-tree is-primary">
-        <RuneIcon perkId={keystone} size={52} />
+        <RuneIcon perkId={keystone} size={42} />
         <div className="build-suggest-rune-subs">
           {primarySubs.map((id, i) => (
-            <RuneIcon key={`p-${id}-${i}`} perkId={id} size={36} />
+            <RuneIcon key={`p-${id}-${i}`} perkId={id} size={28} />
           ))}
         </div>
       </div>
       <div className="build-suggest-rune-tree is-secondary">
         {secondaryStyle > 0 ? (
-          <RuneIcon perkId={secondaryStyle} size={52} />
+          <RuneIcon perkId={secondaryStyle} size={42} />
         ) : (
           <span className="match-row-slot" />
         )}
         <div className="build-suggest-rune-subs">
           {secondaryPerks.map((id, i) => (
-            <RuneIcon key={`s-${id}-${i}`} perkId={id} size={36} />
+            <RuneIcon key={`s-${id}-${i}`} perkId={id} size={28} />
           ))}
         </div>
       </div>
       {shards.length > 0 ? (
         <div className="build-suggest-shards">
           {shards.map((id, i) => (
-            <RuneIcon key={`sh-${id}-${i}`} perkId={id} size={24} />
+            <RuneIcon key={`sh-${id}-${i}`} perkId={id} size={20} />
           ))}
         </div>
       ) : null}
@@ -356,7 +356,7 @@ function PlayerSkillMatrix({
         const mark = (
           <span className="champ-page-ability">
             {src ? (
-              <img src={src} alt={row} width={40} height={40} className="brief-skill-icon" />
+              <img src={src} alt={row} width={32} height={32} className="brief-skill-icon" />
             ) : (
               <span className="brief-skill-fallback">{row}</span>
             )}
