@@ -775,6 +775,23 @@ button.match-stats-recent-btn:hover .match-stats-recent-name {
   white-space: pre-wrap;
 }
 
+.rune-tip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rune-tip-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+}
+
+.rune-tip-entry strong {
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
 .match-row-list {
   display: flex;
   flex-direction: column;
@@ -5129,6 +5146,48 @@ html.is-overlay-window #root {
   color: var(--accent);
 }
 
+.champ-page-skills-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.36fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: stretch;
+  width: 100%;
+}
+
+.champ-page-skill-priority-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+}
+
+.champ-page-skill-priority-stats {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.champ-page-skill-priority-stats .skill-priority-wr.is-strong {
+  color: var(--accent);
+}
+
+.champ-page-card.is-skill-order .skill-order-board {
+  max-width: none;
+  width: 100%;
+}
+
+.skill-order-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 0.2rem;
+}
+
 .champ-page-quest {
   display: flex;
   align-items: flex-start;
@@ -5228,7 +5287,8 @@ html.is-overlay-window #root {
 }
 
 @media (max-width: 1024px) {
-  .champ-page-panel-top {
+  .champ-page-panel-top,
+  .champ-page-skills-grid {
     grid-template-columns: 1fr;
   }
 }

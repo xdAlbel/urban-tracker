@@ -424,9 +424,9 @@ export function GlobalSearch({
                             <span className="muted">#{p.tagLine}</span>
                           </span>
                           <span className="muted global-search-result-meta">
-                            Player · {searchRegionLabel(region)}
+                            Player | {searchRegionLabel(region)}
                             {p.summonerLevel
-                              ? ` · Lv ${p.summonerLevel}`
+                              ? ` | Lv ${p.summonerLevel}`
                               : ""}
                           </span>
                         </span>

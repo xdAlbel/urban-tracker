@@ -16,7 +16,7 @@ import { queueLabel } from "../lib/queueNames";
 import type { SummonerInfo } from "../lib/types";
 import type { UrbanBadgeAward } from "../lib/urbanApi";
 import type { MatchParticipant, MatchSummary } from "./MatchHistoryPanel";
-import { GameTooltip } from "./GameTooltip";
+import { GameTooltip, type TooltipContent } from "./GameTooltip";
 import { ROLE_ICONS } from "./TeamPlayerCell";
 
 type Props = {
@@ -52,6 +52,31 @@ function roleSlotContent(match: MatchSummary): {
   return {};
 }
 
+function secondaryRunesTip(
+  styleId: number | undefined,
+  perkIds: number[] | undefined,
+): TooltipContent | null {
+  const base = runeTip(styleId);
+  const perks = (perkIds ?? [])
+    .map((id) => runeTip(id))
+    .filter((t): t is { title: string; body?: string } => Boolean(t?.title));
+  if (!base && perks.length === 0) return null;
+  if (perks.length === 0) return base;
+  return {
+    title: base?.title ?? "Secondary runes",
+    body: (
+      <div className="rune-tip-list">
+        {perks.map((p, idx) => (
+          <div key={`${p.title}-${idx}`} className="rune-tip-entry">
+            <strong>{p.title}</strong>
+            {p.body ? <span>{p.body}</span> : null}
+          </div>
+        ))}
+      </div>
+    ),
+  };
+}
+
 function TipIcon({
   src,
   tip,
@@ -60,7 +85,7 @@ function TipIcon({
   alt = "",
 }: {
   src: string;
-  tip: { title: string; body?: string } | null;
+  tip: TooltipContent | null;
   className?: string;
   size: number;
   alt?: string;
@@ -314,7 +339,10 @@ export function MatchRow({ match, onSelectPlayer }: Props) {
               <TipIcon
                 className="match-row-rune"
                 src={secondary}
-                tip={runeTip(match.secondaryStyleId)}
+                tip={secondaryRunesTip(
+                  match.secondaryStyleId,
+                  match.secondaryPerkIds,
+                )}
                 size={22}
               />
             ) : (

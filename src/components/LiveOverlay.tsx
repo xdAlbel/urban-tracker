@@ -658,7 +658,7 @@ function StacksWidget({
               </span>
             </div>
             <div className="live-ov-stacks-curve">
-              next {s.targetGoal} · {s.etaLabel}
+              next {s.targetGoal} | {s.etaLabel}
             </div>
           </>
         )}

@@ -102,7 +102,7 @@ function RoleBars({ roles }: { roles: RoleStats[] }) {
             key={lane}
             title={
               games > 0
-                ? `${lane}: ${games} games · ${r!.wins}W-${r!.losses}L · ${r!.winRate}% WR`
+                ? `${lane}: ${games} games | ${r!.wins}W-${r!.losses}L | ${r!.winRate}% WR`
                 : `${lane}: no games`
             }
           >
@@ -257,7 +257,7 @@ export function MatchHistoryStats({ matches, onSelectPlayer }: Props) {
                     <span className="match-stats-recent-stats muted">
                       {p.games}G
                       {decided > 0
-                        ? ` · ${p.wins}W-${p.losses}L · ${p.winRate}%`
+                        ? ` | ${p.wins}W-${p.losses}L | ${p.winRate}%`
                         : ""}
                     </span>
                   </span>

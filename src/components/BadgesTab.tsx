@@ -273,7 +273,7 @@ function BadgeRankCard({ model }: { model: BadgeCardModel }) {
       <div className="badge-tip-body">
         {model.description && <p>{model.description}</p>}
         <p className="badge-tip-rank">
-          {label} · {lpText}
+          {label} | {lpText}
         </p>
         <p className="badge-tip-rank">
           {model.polarity === "negative"

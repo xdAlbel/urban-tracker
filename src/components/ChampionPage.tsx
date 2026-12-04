@@ -259,71 +259,101 @@ function SkillRowLabel({
   );
 }
 
-function SkillOrderSection({
+function SkillSection({
   path,
   championId,
 }: {
-  path: AssembledSkillPath;
+  path: AssembledSkillPath | null;
   championId: number;
 }) {
-  const slots = path.slots;
-  const priority = (path.priority ?? "")
+  const slots = path?.slots ?? [];
+  const priority = (path?.priority ?? "")
     .split(">")
     .map((s) => s.trim())
     .filter(Boolean);
+  const games = Math.max(0, Math.round(path?.games || 0));
 
-  if (priority.length === 0 && slots.length === 0) {
-    return <p className="muted">No skill data yet.</p>;
+  if (!path || (priority.length === 0 && slots.length === 0)) {
+    return (
+      <div className="champ-page-card is-skills">
+        <div className="champ-page-card-head">
+          <span className="champ-page-section-title">Skill order</span>
+        </div>
+        <p className="muted">No skill data yet.</p>
+      </div>
+    );
   }
 
   return (
-    <div className="skill-order-view champ-page-skill-order">
+    <div className="champ-page-skills-grid">
       {priority.length > 0 ? (
-        <div className="skill-priority-block">
-          <span className="champ-page-section-title">Skill priority</span>
-          <div className="skill-priority-row">
-            {priority.map((letter, i) => (
-              <span key={`${letter}-${i}`} className="skill-priority-part">
-                {i > 0 ? (
-                  <span className="skill-order-arrow" aria-hidden>
-                    ›
-                  </span>
-                ) : null}
-                <AbilityIcon
-                  championId={championId}
-                  slot={letter as "Q" | "W" | "E" | "R"}
-                  size={ICON_SIZE}
-                />
-              </span>
-            ))}
+        <div className="champ-page-card is-skill-priority">
+          <div className="champ-page-card-head">
+            <span className="champ-page-section-title">Skill priority</span>
+          </div>
+          <div className="champ-page-skill-priority-body">
+            <div className="skill-priority-row">
+              {priority.map((letter, i) => (
+                <span key={`${letter}-${i}`} className="skill-priority-part">
+                  {i > 0 ? (
+                    <span className="skill-order-arrow" aria-hidden>
+                      ›
+                    </span>
+                  ) : null}
+                  <AbilityIcon
+                    championId={championId}
+                    slot={letter as "Q" | "W" | "E" | "R"}
+                    size={44}
+                  />
+                </span>
+              ))}
+            </div>
+            {games > 0 ? (
+              <div className="champ-page-skill-priority-stats">
+                <span
+                  className={`skill-priority-wr${path.winRate >= 0.52 ? " is-strong" : ""}`}
+                >
+                  {pct(path.winRate)} WR
+                </span>
+                <span className="skill-priority-games muted">
+                  {games.toLocaleString()} games
+                </span>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
 
       {slots.length > 0 ? (
-        <div className="skill-path-block">
-          <span className="champ-page-section-title">Skill order</span>
-          <div
-            className="skill-order-board"
-            style={{
-              gridTemplateColumns: `auto repeat(${slots.length}, minmax(0, 1fr))`,
-            }}
-          >
-            {SKILL_ROWS.map((row) => [
-              <SkillRowLabel
-                key={`${row}-icon`}
-                championId={championId}
-                slot={row}
-              />,
-              ...slots.map((slot, col) => (
-                <div
-                  key={`${row}-${col}`}
-                  className={`skill-order-cell${slot === row ? " is-filled" : ""}`}
-                >
-                  {slot === row ? col + 1 : null}
-                </div>
-              )),
-            ])}
+        <div className="champ-page-card is-skill-order">
+          <div className="champ-page-card-head">
+            <span className="champ-page-section-title">Skill order</span>
+          </div>
+          <div className="champ-page-skill-order">
+            <div className="skill-order-scroll">
+              <div
+                className="skill-order-board"
+                style={{
+                  gridTemplateColumns: `auto repeat(${slots.length}, minmax(0, 1fr))`,
+                }}
+              >
+                {SKILL_ROWS.map((row) => [
+                  <SkillRowLabel
+                    key={`${row}-icon`}
+                    championId={championId}
+                    slot={row}
+                  />,
+                  ...slots.map((slot, col) => (
+                    <div
+                      key={`${row}-${col}`}
+                      className={`skill-order-cell${slot === row ? " is-filled" : ""}`}
+                    >
+                      {slot === row ? col + 1 : null}
+                    </div>
+                  )),
+                ])}
+              </div>
+            </div>
           </div>
         </div>
       ) : null}
@@ -624,15 +654,7 @@ function BuildLoadouts({
         uiRole={uiRole}
       />
 
-      <div className="champ-page-card is-skills">
-        <div className="champ-page-skills-body">
-          {skillPath ? (
-            <SkillOrderSection path={skillPath} championId={championId} />
-          ) : (
-            <p className="muted">No skill data yet.</p>
-          )}
-        </div>
-      </div>
+      <SkillSection path={skillPath} championId={championId} />
 
       <MatchupsCard
         title="Tough matchups"
@@ -904,7 +926,7 @@ export function ChampionPage({
                 const active = role === r.role;
                 const tip = {
                   title: ui,
-                  body: `${pct(r.winRate)} WR · ${pct(r.share)} share · ${r.games.toLocaleString()} games`,
+                  body: `${pct(r.winRate)} WR | ${pct(r.share)} share | ${r.games.toLocaleString()} games`,
                 };
                 return (
                   <GameTooltip key={r.role} content={tip}>

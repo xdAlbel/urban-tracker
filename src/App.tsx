@@ -83,6 +83,7 @@ function MainApp() {
   /** Block LCU auto-persists until disk settings are loaded (avoids wiping API key). */
   const [settingsReady, setSettingsReady] = useState(false);
   const [patch, setPatch] = useState<string | null>(null);
+  const [, setGameDataVersion] = useState(0);
   /** When set, Profile shows this player instead of the LCU summoner. */
   const [viewedSummoner, setViewedSummoner] = useState<SummonerInfo | null>(
     null,
@@ -265,6 +266,7 @@ function MainApp() {
           setDdragonDamageFallback(champs.data);
         }
         await loadDdragonGameData(v.version);
+        setGameDataVersion((n) => n + 1);
       } catch {
         /* ignore */
       }
@@ -292,7 +294,9 @@ function MainApp() {
             setDdragonDamageFallback(champs.data);
           }
         });
-        loadDdragonGameData(ev.payload.version).catch(() => undefined);
+        loadDdragonGameData(ev.payload.version)
+          .then(() => setGameDataVersion((n) => n + 1))
+          .catch(() => undefined);
       }
     });
 
