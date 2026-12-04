@@ -853,6 +853,15 @@ export type BriefHighlight = {
   tone: "accent" | "danger" | "neutral";
 };
 
+export type BriefLaningGanks = {
+  isJungler: boolean;
+  phaseEndMin: number;
+  allyGanks: number;
+  enemyGanks: number;
+  allyGankKills: number;
+  enemyGankKills: number;
+};
+
 export type PostMatchBriefResponse = {
   matchId: string;
   queueId: number;
@@ -869,6 +878,7 @@ export type PostMatchBriefResponse = {
   participants: BriefParticipant[];
   goldTimeline: BriefTimelinePoint[];
   laneSplits: BriefLaneSplit[];
+  laningGanks?: BriefLaningGanks | null;
   keyEvents: BriefEvent[];
   highlights: BriefHighlight[];
   maxGoldLead: number;
