@@ -613,6 +613,23 @@ export async function urbanRiotSummonerByPuuid(
   )) as Record<string, unknown>;
 }
 
+export async function urbanRiotRankedByPuuid(
+  opts: UrbanRiotOpts,
+  puuid: string,
+  force = false,
+): Promise<unknown[]> {
+  const ctx = requireUrbanRiot(opts);
+  const data = await urbanRiotGet(
+    `/riot/ranked/${encodeURIComponent(puuid)}`,
+    opts,
+    {
+      region: ctx.region,
+      ...(force ? { force: "1" } : {}),
+    },
+  );
+  return Array.isArray(data) ? data : [];
+}
+
 export async function urbanRiotChampionMasteries(
   opts: UrbanRiotOpts,
   puuid: string,

@@ -1391,17 +1391,6 @@ export function PostMatchBrief({
                             <span key={slot} className="brief-mini-item-empty" />
                           );
                         })}
-                        <button
-                          type="button"
-                          className="secondary brief-inspect-btn"
-                          onClick={() => {
-                            setInspectedPuuid(p.puuid);
-                            setTab("timeline");
-                          }}
-                          title="Inspect runes, build order, and skill order"
-                        >
-                          Build
-                        </button>
                       </div>
                     </div>
                   );

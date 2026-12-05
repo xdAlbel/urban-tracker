@@ -65,3 +65,73 @@ export function rankSortValue(rank: UrbanBadgeRank): number {
 export function compareRanksDesc(a: UrbanBadgeRank, b: UrbanBadgeRank): number {
   return rankSortValue(b) - rankSortValue(a);
 }
+
+export type RankedQueueDisplay = {
+  queueType: "RANKED_SOLO_5x5" | "RANKED_FLEX_SR";
+  label: "Solo/Duo" | "Flex";
+  tier: RankTier;
+  division: RankDivision | null;
+  tierLabel: string;
+  lp: number;
+  wins: number;
+  losses: number;
+  winRatePct: number;
+};
+
+const RANKED_QUEUE_META: Array<{
+  queueType: RankedQueueDisplay["queueType"];
+  label: RankedQueueDisplay["label"];
+}> = [
+  { queueType: "RANKED_SOLO_5x5", label: "Solo/Duo" },
+  { queueType: "RANKED_FLEX_SR", label: "Flex" },
+];
+
+function parseTier(raw: unknown): RankTier | null {
+  const upper = String(raw ?? "").trim().toUpperCase() as RankTier;
+  return TIER_ORDER.includes(upper) ? upper : null;
+}
+
+function parseDivision(raw: unknown): RankDivision | null {
+  const upper = String(raw ?? "").trim().toUpperCase() as RankDivision;
+  return DIV_ORDER.includes(upper) ? upper : null;
+}
+
+/** Extract Solo/Duo and Flex entries from Riot League-V4 response (Solo/Duo first). */
+export function parseRankedQueues(raw: unknown): RankedQueueDisplay[] {
+  if (!Array.isArray(raw)) return [];
+  const byQueue = new Map<string, Record<string, unknown>>();
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const qt = String(rec.queueType ?? "").trim();
+    if (qt) byQueue.set(qt, rec);
+  }
+
+  const out: RankedQueueDisplay[] = [];
+  for (const { queueType, label } of RANKED_QUEUE_META) {
+    const rec = byQueue.get(queueType);
+    if (!rec) continue;
+    const tier = parseTier(rec.tier);
+    if (!tier) continue;
+    const division = APEX.includes(tier) ? null : parseDivision(rec.rank);
+    const lpRaw = Number(rec.leaguePoints ?? 0);
+    const lp = Number.isFinite(lpRaw) ? Math.max(0, Math.round(lpRaw)) : 0;
+    const winsRaw = Number(rec.wins ?? 0);
+    const lossesRaw = Number(rec.losses ?? 0);
+    const wins = Number.isFinite(winsRaw) ? Math.max(0, Math.round(winsRaw)) : 0;
+    const losses = Number.isFinite(lossesRaw) ? Math.max(0, Math.round(lossesRaw)) : 0;
+    const total = wins + losses;
+    out.push({
+      queueType,
+      label,
+      tier,
+      division,
+      tierLabel: formatRankLabel(tier, division),
+      lp,
+      wins,
+      losses,
+      winRatePct: total > 0 ? Math.round((wins / total) * 100) : 0,
+    });
+  }
+  return out;
+}

@@ -7,6 +7,11 @@ import {
   profileIconUrl,
 } from "../lib/ddragon";
 import {
+  parseRankedQueues,
+  rankCrestUrl,
+  type RankedQueueDisplay,
+} from "../lib/rankAssets";
+import {
   SEARCH_REGIONS,
   canonicalizePlatformRegion,
   normalizeSearchRegion,
@@ -18,6 +23,7 @@ import { hasSummonerIdentity, mergeSummoner, summonerRiotId } from "../lib/types
 import {
   urbanRiotAccountByPuuid,
   urbanRiotLookupAccount,
+  urbanRiotRankedByPuuid,
   urbanRiotSummonerByPuuid,
 } from "../lib/urbanApi";
 import { BadgesTab } from "./BadgesTab";
@@ -261,6 +267,9 @@ export function ProfilePage({
   const [masteryVisited, setMasteryVisited] = useState(false);
   const [historyEpoch, setHistoryEpoch] = useState(0);
   const [historyBusy, setHistoryBusy] = useState(false);
+  const [rankedQueues, setRankedQueues] = useState<RankedQueueDisplay[]>([]);
+  const [rankRefreshNonce, setRankRefreshNonce] = useState(0);
+  const resolvedApiPuuidRef = useRef<{ key: string; puuid: string } | null>(null);
   const historyRef = useRef<MatchHistoryHandle>(null);
   const tabsSentinelRef = useRef<HTMLDivElement>(null);
   const tabsRowRef = useRef<HTMLDivElement>(null);
@@ -278,6 +287,9 @@ export function ProfilePage({
     setMasteryVisited(false);
     setHistoryEpoch(0);
     setHistoryBusy(false);
+    setRankedQueues([]);
+    setRankRefreshNonce(0);
+    resolvedApiPuuidRef.current = null;
     setTab("history");
   }
 
@@ -367,6 +379,65 @@ export function ProfilePage({
     };
   }, [summoner?.puuid, trustPuuid]);
 
+  // Load Solo/Duo + Flex ranked standing via Urban Riot League-V4 proxy.
+  useEffect(() => {
+    if (!hasSummonerIdentity(summoner)) return;
+    let cancelled = false;
+    const force = rankRefreshNonce > 0;
+
+    async function loadRanked() {
+      try {
+        const s = await api.getSettings();
+        const region = canonicalizePlatformRegion(
+          summoner?.region || s.region || defaultRegion || "euw1",
+        );
+        const riotOpts = {
+          baseUrl: URBAN_API_BASE_URL,
+          region,
+          routing: summoner?.region
+            ? routingForRegion(region)
+            : s.routing || routingForRegion(region),
+        };
+
+        let apiPuuid =
+          resolvedApiPuuidRef.current?.key === summonerKey
+            ? resolvedApiPuuidRef.current.puuid
+            : "";
+
+        if (!apiPuuid && trustPuuid) {
+          apiPuuid = summoner?.puuid?.trim() ?? "";
+        }
+
+        if (!apiPuuid) {
+          const id = summonerRiotId(summoner);
+          if (id) {
+            const account = await urbanRiotLookupAccount(
+              riotOpts,
+              id.gameName,
+              id.tagLine,
+            );
+            if (cancelled) return;
+            apiPuuid = String(account.puuid ?? "").trim();
+          }
+        }
+
+        if (!apiPuuid || cancelled) return;
+        resolvedApiPuuidRef.current = { key: summonerKey, puuid: apiPuuid };
+
+        const entries = await urbanRiotRankedByPuuid(riotOpts, apiPuuid, force);
+        if (cancelled) return;
+        setRankedQueues(parseRankedQueues(entries));
+      } catch {
+        /* Ranked display is optional */
+      }
+    }
+
+    void loadRanked();
+    return () => {
+      cancelled = true;
+    };
+  }, [summonerKey, trustPuuid, defaultRegion, rankRefreshNonce]);
+
   useEffect(() => {
     if (tab === "mastery") setMasteryVisited(true);
   }, [tab]);
@@ -438,6 +509,28 @@ export function ProfilePage({
                 <span className="profile-tag-line">#{riotId.tagLine}</span>
               )}
             </div>
+            {rankedQueues.length > 0 ? (
+              <div className="profile-ranks" aria-label="Ranked standing">
+                {rankedQueues.map((q) => (
+                  <div
+                    key={q.queueType}
+                    className="profile-rank-entry"
+                    title={`${q.label}: ${q.tierLabel} | ${q.lp} LP | ${q.wins}W ${q.losses}L (${q.winRatePct}% WR)`}
+                  >
+                    <img
+                      className="profile-rank-crest"
+                      src={rankCrestUrl(q.tier)}
+                      alt=""
+                      width={22}
+                      height={22}
+                    />
+                    <span className="profile-rank-queue">{q.label}</span>
+                    <span className="profile-rank-tier">{q.tierLabel}</span>
+                    <span className="profile-rank-lp">{q.lp} LP</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
       </section>
@@ -464,7 +557,10 @@ export function ProfilePage({
           <button
             type="button"
             className="secondary profile-history-refresh"
-            onClick={() => historyRef.current?.refresh()}
+            onClick={() => {
+              historyRef.current?.refresh();
+              setRankRefreshNonce((n) => n + 1);
+            }}
             disabled={historyBusy}
             title="Fetch latest matches from Riot (skips 60m cache)"
           >

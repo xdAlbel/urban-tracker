@@ -1783,6 +1783,53 @@ button.match-row-team-name.is-link:hover {
   letter-spacing: 0.02em;
 }
 
+.profile-ranks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.95rem;
+  margin-top: 0.45rem;
+}
+
+.profile-rank-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.86rem;
+  line-height: 1.2;
+}
+
+.profile-rank-entry + .profile-rank-entry {
+  padding-left: 0.95rem;
+  border-left: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+}
+
+.profile-rank-crest {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.profile-rank-queue {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.profile-rank-tier {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.profile-rank-lp {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--accent);
+}
+
 .player-avatar-wrap {
   flex-shrink: 0;
   width: 40px;
