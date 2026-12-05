@@ -1184,7 +1184,7 @@ button.match-row-team-name.is-link:hover {
   position: sticky;
   /* Eat .content's extra top padding so stuck tabs meet the titlebar. */
   top: -0.55rem;
-  z-index: 90;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
