@@ -23,6 +23,7 @@ import {
   urbanRiotMatch,
   urbanRiotMatchBrief,
   urbanRiotMatchIds,
+  urbanRiotMatchLpDeltas,
   type BriefParticipant,
   type BriefRunes,
   type BriefTimelinePoint,
@@ -389,6 +390,7 @@ export function PostMatchBrief({
 }: Props) {
   const [brief, setBrief] = useState<PostMatchBriefResponse | null>(null);
   const [badges, setBadges] = useState<UrbanBadgeAward[]>([]);
+  const [lpDelta, setLpDelta] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<BriefTab>("scoreboard");
@@ -436,6 +438,38 @@ export function PostMatchBrief({
               }
             })
             .catch(() => undefined);
+          if (
+            !cached.remake &&
+            (cached.queueId === 420 || cached.queueId === 440)
+          ) {
+            const mePart = cached.participants.find(
+              (p) => p.puuid === cached.myPuuid,
+            );
+            void urbanRiotMatchLpDeltas(
+              {
+                baseUrl: URBAN_API_BASE_URL,
+                region: effectiveRegion,
+                routing: effectiveRouting,
+              },
+              cached.myPuuid,
+              [
+                {
+                  matchId: cached.matchId,
+                  queueId: cached.queueId,
+                  win: mePart?.win,
+                  remake: cached.remake,
+                  playedAt: cached.gameStartTimestamp,
+                },
+              ],
+              false,
+            )
+              .then((res) => {
+                if (gen === genRef.current && res[cached.matchId] != null) {
+                  setLpDelta(res[cached.matchId]!.lpDelta);
+                }
+              })
+              .catch(() => undefined);
+          }
         }
         return;
       }
@@ -490,6 +524,36 @@ export function PostMatchBrief({
         setInspectedPuuid(data.myPuuid);
         setLoading(false);
         setError(null);
+
+        // Fetch/bind ranked LP delta when this is a ranked Solo/Duo or Flex match.
+        const lpPuuid = data.myPuuid || puuid;
+        if (
+          lpPuuid &&
+          !data.remake &&
+          (data.queueId === 420 || data.queueId === 440)
+        ) {
+          const mePart = data.participants.find((p) => p.puuid === lpPuuid);
+          void urbanRiotMatchLpDeltas(
+            riotOpts,
+            lpPuuid,
+            [
+              {
+                matchId: data.matchId,
+                queueId: data.queueId,
+                win: mePart?.win,
+                remake: data.remake,
+                playedAt: data.gameStartTimestamp,
+              },
+            ],
+            mode === "postgame",
+          )
+            .then((res) => {
+              if (gen === genRef.current && res[data.matchId] != null) {
+                setLpDelta(res[data.matchId]!.lpDelta);
+              }
+            })
+            .catch(() => undefined);
+        }
 
         // Fetch existing Urban Badges (tiny GET). Only evaluate raw Match-V5 once after a fresh game.
         const badgePuuid = data.myPuuid || puuid;
@@ -565,6 +629,7 @@ export function PostMatchBrief({
   useEffect(() => {
     setBrief(null);
     setBadges([]);
+    setLpDelta(null);
     setTab("scoreboard");
     void loadBrief(0, reloadNonce > 0);
     return () => {
@@ -737,6 +802,15 @@ export function PostMatchBrief({
               <span className={`brief-result-tag ${resultTone}`}>
                 {resultText}
               </span>
+              {lpDelta != null &&
+                !brief.remake &&
+                (brief.queueId === 420 || brief.queueId === 440) && (
+                  <span
+                    className={`match-row-lp brief-hero-lp ${lpDelta >= 0 ? "is-pos" : "is-neg"}`}
+                  >
+                    {lpDelta > 0 ? `+${lpDelta}` : lpDelta} LP
+                  </span>
+                )}
               {me.tag ? (
                 <span className="brief-rank-pill is-top">{me.tag}</span>
               ) : (

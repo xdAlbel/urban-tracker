@@ -576,6 +576,24 @@ async function urbanRiotGet(
   return res.json();
 }
 
+async function urbanRiotPost(
+  path: string,
+  opts: UrbanRiotOpts,
+  body: Record<string, unknown>,
+): Promise<unknown> {
+  const ctx = requireUrbanRiot(opts);
+  const res = await fetch(`${ctx.base}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...clientHeaders(ctx.apiKey),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
 export async function urbanRiotLookupAccount(
   opts: UrbanRiotOpts,
   gameName: string,
@@ -628,6 +646,39 @@ export async function urbanRiotRankedByPuuid(
     },
   );
   return Array.isArray(data) ? data : [];
+}
+
+export type UrbanMatchLpDelta = {
+  lpDelta: number;
+  tierAfter: string;
+  divisionAfter: string | null;
+  lpAfter: number;
+};
+
+export async function urbanRiotMatchLpDeltas(
+  opts: UrbanRiotOpts,
+  puuid: string,
+  matches: Array<{
+    matchId: string;
+    queueId: number;
+    win?: boolean;
+    remake?: boolean;
+    playedAt?: number;
+  }>,
+  force = false,
+): Promise<Record<string, UrbanMatchLpDelta>> {
+  const ctx = requireUrbanRiot(opts);
+  if (matches.length === 0) return {};
+  const data = (await urbanRiotPost(
+    `/riot/ranked/${encodeURIComponent(puuid)}/lp-deltas`,
+    opts,
+    {
+      region: ctx.region,
+      force,
+      matches,
+    },
+  )) as { deltas?: Record<string, UrbanMatchLpDelta> } | null;
+  return data?.deltas && typeof data.deltas === "object" ? data.deltas : {};
 }
 
 export async function urbanRiotChampionMasteries(

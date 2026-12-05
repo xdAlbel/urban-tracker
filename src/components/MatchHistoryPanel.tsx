@@ -20,6 +20,7 @@ import {
   urbanRiotLookupAccount,
   urbanRiotMatch,
   urbanRiotMatchIds,
+  urbanRiotMatchLpDeltas,
   type UrbanBadgeAward,
   type UrbanRiotOpts,
 } from "../lib/urbanApi";
@@ -84,6 +85,8 @@ export type MatchSummary = {
   healsOnTeammates?: number;
   /** True when this player dealt the most champion damage on their team. */
   mostDamageOnTeam?: boolean;
+  /** Exact LP delta for ranked games (420/440) when captured between snapshots. */
+  lpDelta?: number;
   goldEarned?: number;
   doubleKills?: number;
   tripleKills?: number;
@@ -549,17 +552,42 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
         });
       }
 
-      // Show history immediately - badge sync must not block the list
+      // Show history immediately - badge & LP delta sync must not block the list
       matchesRef.current = details;
       setMatches(details);
       onMatchesLoadedRef.current?.(details);
       setBusyState(false);
 
-      const withBadges = await applyBadges(id, details, rawMatches, false);
+      const rankedCandidates = details
+        .filter((m) => m.queue === 420 || m.queue === 440)
+        .map((m) => ({
+          matchId: m.matchId,
+          queueId: m.queue ?? 0,
+          win: m.win,
+          remake: m.remake,
+          playedAt: m.playedAt,
+        }));
+
+      const [withBadges, lpDeltas] = await Promise.all([
+        applyBadges(id, details, rawMatches, false),
+        rankedCandidates.length > 0
+          ? urbanRiotMatchLpDeltas(
+              riotOpts,
+              id,
+              rankedCandidates,
+              Boolean(opts.force),
+            ).catch(() => ({} as Record<string, { lpDelta: number }>))
+          : Promise.resolve({} as Record<string, { lpDelta: number }>),
+      ]);
       if (gen !== loadGen.current) return;
-      matchesRef.current = withBadges;
-      setMatches(withBadges);
-      onMatchesLoadedRef.current?.(withBadges);
+      const enriched = withBadges.map((m) =>
+        lpDeltas[m.matchId] != null
+          ? { ...m, lpDelta: lpDeltas[m.matchId]!.lpDelta }
+          : m,
+      );
+      matchesRef.current = enriched;
+      setMatches(enriched);
+      onMatchesLoadedRef.current?.(enriched);
     } catch (e) {
       if (gen !== loadGen.current) return;
       setError(friendlyRiotError(e));
@@ -624,16 +652,38 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
       setMatches(merged);
       onMatchesLoadedRef.current?.(merged);
 
-      const withBadges = await applyBadges(id, fresh, rawMatches, true);
+      const moreRanked = fresh
+        .filter((m) => m.queue === 420 || m.queue === 440)
+        .map((m) => ({
+          matchId: m.matchId,
+          queueId: m.queue ?? 0,
+          win: m.win,
+          remake: m.remake,
+          playedAt: m.playedAt,
+        }));
+
+      const [withBadges, moreLpDeltas] = await Promise.all([
+        applyBadges(id, fresh, rawMatches, true),
+        moreRanked.length > 0
+          ? urbanRiotMatchLpDeltas(riotOpts, id, moreRanked, false).catch(
+              () => ({} as Record<string, { lpDelta: number }>),
+            )
+          : Promise.resolve({} as Record<string, { lpDelta: number }>),
+      ]);
       if (gen !== loadGen.current) return;
       const badgeById = new Map(
         withBadges.map((m) => [m.matchId, m.badges] as const),
       );
-      const patched = matchesRef.current.map((m) =>
-        badgeById.has(m.matchId)
-          ? { ...m, badges: badgeById.get(m.matchId) }
-          : m,
-      );
+      const patched = matchesRef.current.map((m) => {
+        const hasBadge = badgeById.has(m.matchId);
+        const lp = moreLpDeltas[m.matchId]?.lpDelta;
+        if (!hasBadge && lp == null) return m;
+        return {
+          ...m,
+          ...(hasBadge ? { badges: badgeById.get(m.matchId) } : {}),
+          ...(lp != null ? { lpDelta: lp } : {}),
+        };
+      });
       matchesRef.current = patched;
       setMatches(patched);
       onMatchesLoadedRef.current?.(patched);

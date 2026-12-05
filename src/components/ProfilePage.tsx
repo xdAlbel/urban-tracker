@@ -521,8 +521,8 @@ export function ProfilePage({
                       className="profile-rank-crest"
                       src={rankCrestUrl(q.tier)}
                       alt=""
-                      width={22}
-                      height={22}
+                      width={28}
+                      height={28}
                     />
                     <span className="profile-rank-queue">{q.label}</span>
                     <span className="profile-rank-tier">{q.tierLabel}</span>

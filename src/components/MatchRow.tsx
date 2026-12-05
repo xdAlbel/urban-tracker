@@ -406,6 +406,15 @@ export function MatchRow({ match, onSelectPlayer, onOpenBrief }: Props) {
 
         <div className="match-row-meta">
           <span>{queueLabel(match.queue)}</span>
+          {(match.queue === 420 || match.queue === 440) &&
+            !match.remake &&
+            match.lpDelta != null && (
+              <span
+                className={`match-row-lp ${match.lpDelta >= 0 ? "is-pos" : "is-neg"}`}
+              >
+                {match.lpDelta > 0 ? `+${match.lpDelta}` : match.lpDelta} LP
+              </span>
+            )}
           <span>{formatDuration(match.gameDuration)}</span>
           <span>
             {match.visionScore != null ? `${match.visionScore} Vision` : "- Vision"}

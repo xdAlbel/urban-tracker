@@ -33,6 +33,7 @@ import {
   linkedSummonerSnapshot,
   mergeSummoner,
   normalizeLiveHudOverlay,
+  summonerRiotId,
   type AppSettings,
   type NavId,
   type SummonerInfo,
@@ -46,7 +47,11 @@ import {
   platformFromLcuRegion,
   routingForRegion,
 } from "./lib/regions";
-import { urbanRolePriors } from "./lib/urbanApi";
+import {
+  urbanRiotLookupAccount,
+  urbanRiotRankedByPuuid,
+  urbanRolePriors,
+} from "./lib/urbanApi";
 import { sessionKindFromPhase } from "./lib/lcuPhase";
 import { patchMajorMinor } from "./lib/patch";
 import { useLcuSession } from "./lib/useLcuSession";
@@ -97,6 +102,7 @@ function MainApp() {
   });
   const wasInGameRef = useRef(false);
   const lastPostGameIdRef = useRef<number | null>(null);
+  const lastRankedSnapGameRef = useRef<number | null>(null);
   const session = useLcuSession();
   /** Live LCU identity preferred; fall back to last linked Riot ID when offline. */
   const ownSummoner = useMemo(
@@ -116,6 +122,40 @@ function MainApp() {
   useEffect(() => {
     void checkForUpdateOnLaunch(setUpdatePhase);
   }, []);
+
+  // Snapshot current ranked LP once when entering a live game so post-game LP delta is exact.
+  useEffect(() => {
+    if (sessionKind !== "live") return;
+    const gameKey = session.lastGameId ?? -1;
+    if (lastRankedSnapGameRef.current === gameKey) return;
+    const riotId = summonerRiotId(ownSummoner);
+    if (!riotId) return;
+    lastRankedSnapGameRef.current = gameKey;
+
+    const platform = canonicalizePlatformRegion(
+      platformFromLcuRegion(session.platformRegion) || settings.region,
+    );
+    const riotOpts = {
+      baseUrl: URBAN_API_BASE_URL,
+      region: platform,
+      routing: routingForRegion(platform),
+    };
+    void urbanRiotLookupAccount(riotOpts, riotId.gameName, riotId.tagLine)
+      .then((acc) => {
+        const apiPuuid = String(acc.puuid ?? "").trim();
+        if (apiPuuid) {
+          return urbanRiotRankedByPuuid(riotOpts, apiPuuid, true);
+        }
+        return undefined;
+      })
+      .catch(() => undefined);
+  }, [
+    sessionKind,
+    session.lastGameId,
+    session.platformRegion,
+    ownSummoner,
+    settings.region,
+  ]);
 
   // Keep Session active as Post-Match Brief once a game finishes, until a new match starts.
   useEffect(() => {
