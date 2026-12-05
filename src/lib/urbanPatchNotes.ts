@@ -8,6 +8,21 @@ export type UrbanPatchNote = {
 /** Hardcoded Urban Alpha release notes (newest first). */
 export const URBAN_PATCH_NOTES: UrbanPatchNote[] = [
   {
+    tag: "v0.1.17",
+    title: "Urban Alpha v0.1.17",
+    date: "2026-12-05",
+    body: [
+      "Native Win32 Direct2D in-game HUD overlay for lower RAM usage, better in-game FPS, and clean shutdown",
+      "Post-Match Brief with timeline, lane matchup stats, runes, items, and skill order",
+      "Profile ranked display for Solo/Duo and Flex with LP and custom tooltips",
+      "Per-match LP delta tracking for ranked games",
+      "Support quest item upgrade recommendations in build paths and overlay",
+      "Tab spinners replace inline loading text across Profile tabs",
+      "Champions tab hides 1-game picks and features larger tier letters",
+      "Removed unused Region & Client section from Settings",
+    ].join("\n"),
+  },
+  {
     tag: "v0.1.12",
     title: "Urban Alpha v0.1.12",
     date: "2026-12-03",

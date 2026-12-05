@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cable, Swords, MonitorSmartphone } from "lucide-react";
-import { PLATFORM_REGIONS, ROUTINGS, routingForRegion } from "../lib/regions";
+import { Swords } from "lucide-react";
 import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
 import { OverlaySettingsPanel } from "./OverlaySettingsPanel";
@@ -20,10 +19,6 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
     setDraft(settings);
   }, [settings]);
   const [error, setError] = useState<string | null>(null);
-
-  function update<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
-    setDraft((d) => ({ ...d, [key]: value }));
-  }
 
   function patchLive<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
     const next = { ...draft, [key]: value };
@@ -62,100 +57,6 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
 
       <div className="settings-body">
       <div className="settings-stack">
-        <section
-          className="settings-category"
-          aria-labelledby="settings-connections"
-        >
-          <div className="settings-category-head">
-            <span className="settings-category-icon" aria-hidden>
-              <Cable size={18} strokeWidth={1.75} />
-            </span>
-            <div>
-              <h3 id="settings-connections">Region &amp; Client</h3>
-              <p className="muted">
-                Riot region and League client connection
-              </p>
-            </div>
-          </div>
-
-          <div className="settings-groups">
-            <div className="settings-group">
-              <h4 className="settings-group-title">Riot region</h4>
-              <div className="settings-fields">
-                <div className="form-row">
-                  <label className="settings-field">
-                    <span className="settings-field-label">Platform region</span>
-                    <select
-                      value={draft.region}
-                      onChange={(e) => {
-                        const region = e.target.value;
-                        setDraft((d) => ({
-                          ...d,
-                          region,
-                          routing: routingForRegion(region),
-                        }));
-                      }}
-                    >
-                      {PLATFORM_REGIONS.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="settings-field">
-                    <span className="settings-field-label">Routing</span>
-                    <select
-                      value={draft.routing}
-                      onChange={(e) => update("routing", e.target.value)}
-                    >
-                      {ROUTINGS.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div className="settings-group">
-              <h4 className="settings-group-title">
-                <MonitorSmartphone size={15} strokeWidth={1.75} aria-hidden />
-                Client
-              </h4>
-              <div className="settings-fields">
-                <label className="settings-field">
-                  <span className="settings-field-label">
-                    Live Client poll interval (ms)
-                  </span>
-                  <input
-                    type="number"
-                    min={250}
-                    step={50}
-                    value={draft.livePollMs}
-                    onChange={(e) =>
-                      update("livePollMs", Number(e.target.value) || 750)
-                    }
-                  />
-                </label>
-                <label className="settings-field">
-                  <span className="settings-field-label">League install path</span>
-                  <input
-                    type="text"
-                    value={draft.leagueInstallPath}
-                    onChange={(e) =>
-                      update("leagueInstallPath", e.target.value)
-                    }
-                    placeholder="C:\Riot Games\League of Legends"
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <section
           className="settings-category"
           aria-labelledby="settings-champ-select"
