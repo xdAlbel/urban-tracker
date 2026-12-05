@@ -50,6 +50,7 @@ type Props = {
   identity?: SummonerInfo | null;
   /** When true, identity.puuid is Match-V5 / Riot API - skip name#tag lookup. */
   trustPuuid?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 };
 
 function friendlyRiotError(err: unknown): string {
@@ -194,7 +195,11 @@ function MasteryTipBody({
   );
 }
 
-export function MasteryTab({ identity, trustPuuid = false }: Props) {
+export function MasteryTab({
+  identity,
+  trustPuuid = false,
+  onBusyChange,
+}: Props) {
   const [rows, setRows] = useState<ChampionMastery[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -202,6 +207,12 @@ export function MasteryTab({ identity, trustPuuid = false }: Props) {
   const identityKey = trustPuuid
     ? `puuid:${identity?.puuid ?? ""}`
     : `${riotId?.gameName ?? ""}#${riotId?.tagLine ?? ""}|${identity?.puuid ?? ""}`;
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+
+  useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
   useEffect(() => {
     if (!riotId && !identity?.puuid?.trim()) {
@@ -241,7 +252,7 @@ export function MasteryTab({ identity, trustPuuid = false }: Props) {
   }
 
   if (busy && rows.length === 0) {
-    return <p className="muted">Loading champion mastery...</p>;
+    return null;
   }
 
   if (error && rows.length === 0) {

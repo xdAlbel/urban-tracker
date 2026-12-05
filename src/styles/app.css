@@ -1250,6 +1250,9 @@ button.match-row-team-name.is-link:hover {
 }
 
 .profile-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
@@ -1258,6 +1261,11 @@ button.match-row-team-name.is-link:hover {
   font-size: 1.15rem;
   font-weight: 600;
   padding: 0.65rem 1rem 0.75rem;
+}
+
+.profile-tab-spinner {
+  flex-shrink: 0;
+  opacity: 0.85;
 }
 
 .profile-tabs button:hover {
@@ -1504,7 +1512,7 @@ button.match-row-team-name.is-link:hover {
 }
 
 .champ-tier-letter {
-  font-size: 1.35rem;
+  font-size: 1.85rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   line-height: 1;

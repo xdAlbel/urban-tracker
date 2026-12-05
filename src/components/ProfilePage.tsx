@@ -28,6 +28,7 @@ import {
 } from "../lib/urbanApi";
 import { BadgesTab } from "./BadgesTab";
 import { ChampionsTab } from "./ChampionsTab";
+import { GameTooltip } from "./GameTooltip";
 import { MasteryTab } from "./MasteryTab";
 import {
   MatchHistoryPanel,
@@ -267,6 +268,8 @@ export function ProfilePage({
   const [masteryVisited, setMasteryVisited] = useState(false);
   const [historyEpoch, setHistoryEpoch] = useState(0);
   const [historyBusy, setHistoryBusy] = useState(false);
+  const [masteryBusy, setMasteryBusy] = useState(false);
+  const [badgesBusy, setBadgesBusy] = useState(false);
   const [rankedQueues, setRankedQueues] = useState<RankedQueueDisplay[]>([]);
   const [rankRefreshNonce, setRankRefreshNonce] = useState(0);
   const resolvedApiPuuidRef = useRef<{ key: string; puuid: string } | null>(null);
@@ -287,6 +290,8 @@ export function ProfilePage({
     setMasteryVisited(false);
     setHistoryEpoch(0);
     setHistoryBusy(false);
+    setMasteryBusy(false);
+    setBadgesBusy(false);
     setRankedQueues([]);
     setRankRefreshNonce(0);
     resolvedApiPuuidRef.current = null;
@@ -512,10 +517,13 @@ export function ProfilePage({
             {rankedQueues.length > 0 ? (
               <div className="profile-ranks" aria-label="Ranked standing">
                 {rankedQueues.map((q) => (
-                  <div
+                  <GameTooltip
                     key={q.queueType}
                     className="profile-rank-entry"
-                    title={`${q.label}: ${q.tierLabel} | ${q.lp} LP | ${q.wins}W ${q.losses}L (${q.winRatePct}% WR)`}
+                    content={{
+                      title: `${q.label} | ${q.tierLabel}`,
+                      body: `${q.lp} LP | ${q.wins}W ${q.losses}L (${q.winRatePct}% WR)`,
+                    }}
                   >
                     <img
                       className="profile-rank-crest"
@@ -527,7 +535,7 @@ export function ProfilePage({
                     <span className="profile-rank-queue">{q.label}</span>
                     <span className="profile-rank-tier">{q.tierLabel}</span>
                     <span className="profile-rank-lp">{q.lp} LP</span>
-                  </div>
+                  </GameTooltip>
                 ))}
               </div>
             ) : null}
@@ -542,16 +550,31 @@ export function ProfilePage({
       />
       <div ref={tabsRowRef} className="profile-tabs-row">
         <nav className="profile-tabs" aria-label="Profile sections">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={tab === t.id ? "active" : ""}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
+          {TABS.map((t) => {
+            const spinning =
+              (t.id === "history" && historyBusy) ||
+              (t.id === "champions" && matchesLoading && matches.length === 0) ||
+              (t.id === "mastery" && masteryBusy) ||
+              (t.id === "badges" && (badgesBusy || historyEpoch < 1));
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={tab === t.id ? "active" : ""}
+                onClick={() => setTab(t.id)}
+              >
+                <span>{t.label}</span>
+                {spinning ? (
+                  <RefreshCw
+                    size={13}
+                    strokeWidth={2.2}
+                    className="profile-tab-spinner is-spinning"
+                    aria-hidden
+                  />
+                ) : null}
+              </button>
+            );
+          })}
         </nav>
         {tab === "history" && (
           <button
@@ -596,11 +619,19 @@ export function ProfilePage({
         </div>
         {masteryVisited && (
           <div className={tab === "mastery" ? undefined : "profile-tab-hidden"}>
-            <MasteryTab identity={profileIdentity} trustPuuid={trustPuuid} />
+            <MasteryTab
+              identity={profileIdentity}
+              trustPuuid={trustPuuid}
+              onBusyChange={setMasteryBusy}
+            />
           </div>
         )}
         <div className={tab === "badges" ? undefined : "profile-tab-hidden"}>
-          <BadgesTab identity={profileIdentity} refreshKey={historyEpoch} />
+          <BadgesTab
+            identity={profileIdentity}
+            refreshKey={historyEpoch}
+            onBusyChange={setBadgesBusy}
+          />
         </div>
         {tab === "tips" && <Placeholder label="Tips" />}
       </div>

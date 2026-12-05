@@ -24,6 +24,7 @@ type Props = {
   identity: SummonerInfo | null;
   /** Bump after match history badge sync so this tab reloads Urban data. */
   refreshKey?: number;
+  onBusyChange?: (busy: boolean) => void;
 };
 
 type BadgeCardModel = {
@@ -81,13 +82,23 @@ async function loadUrbanAccount(
   return null;
 }
 
-export function BadgesTab({ identity, refreshKey = 0 }: Props) {
+export function BadgesTab({
+  identity,
+  refreshKey = 0,
+  onBusyChange,
+}: Props) {
   const [catalog, setCatalog] = useState<UrbanBadge[]>([]);
   const [ranks, setRanks] = useState<UrbanBadgeRank[]>([]);
   const [awards, setAwards] = useState<UrbanBadgeAward[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasAccount, setHasAccount] = useState(false);
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+
+  useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
   const riotId = summonerRiotId(identity);
   const identityKey =
@@ -212,10 +223,6 @@ export function BadgesTab({ identity, refreshKey = 0 }: Props) {
 
   return (
     <div className="badges-tab">
-      {refreshKey < 1 && (
-        <p className="muted">Waiting for match history badge sync…</p>
-      )}
-      {refreshKey >= 1 && busy && <p className="muted">Loading badges…</p>}
       {error && <p className="error">{error}</p>}
       {refreshKey >= 1 && !busy && !error && hasAccount && earnedCount === 0 && (
         <p className="muted">

@@ -112,11 +112,11 @@ function ChampRow({ row }: { row: ChampionAgg }) {
 
 export function ChampionsTab({ matches, loading }: Props) {
   const usable = matches.filter((m) => m.champion && m.champion !== "-");
-  const rows = aggregateChampions(usable);
+  const rows = aggregateChampions(usable).filter((r) => r.games >= 2);
   const byTier = groupByTier(rows);
 
   if (loading && usable.length === 0) {
-    return <p className="muted">Loading champions from recent matches…</p>;
+    return null;
   }
 
   if (usable.length === 0) {
@@ -126,6 +126,10 @@ export function ChampionsTab({ matches, loading }: Props) {
         loading) - champions are ranked from those games.
       </p>
     );
+  }
+
+  if (rows.length === 0) {
+    return <p className="muted">No champions with 2+ recent games yet.</p>;
   }
 
   return (

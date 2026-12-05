@@ -409,7 +409,13 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
   function setBusyState(next: boolean) {
     busyRef.current = next;
     setBusy(next);
-    onBusyChangeRef.current?.(next);
+    onBusyChangeRef.current?.(next || loadingMoreRef.current);
+  }
+
+  function setLoadingMoreState(next: boolean) {
+    loadingMoreRef.current = next;
+    setLoadingMore(next);
+    onBusyChangeRef.current?.(busyRef.current || next);
   }
 
   async function resolvePuuid(opts: {
@@ -498,8 +504,7 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
   }) {
     const gen = ++loadGen.current;
     setBusyState(true);
-    setLoadingMore(false);
-    loadingMoreRef.current = false;
+    setLoadingMoreState(false);
     setError(null);
     setBadgeError(null);
     setMatches([]);
@@ -612,8 +617,7 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
     const id = puuid;
     const start = matchesRef.current.length;
     const gen = loadGen.current;
-    loadingMoreRef.current = true;
-    setLoadingMore(true);
+    setLoadingMoreState(true);
     setError(null);
     try {
       const riotOpts = await riotOptsFromSettings(identityRef.current?.region);
@@ -692,8 +696,7 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
       setError(friendlyRiotError(e));
     } finally {
       if (gen === loadGen.current) {
-        loadingMoreRef.current = false;
-        setLoadingMore(false);
+        setLoadingMoreState(false);
       }
     }
   }, [puuid, gameName, tagLine]);
@@ -791,7 +794,6 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
           {title ? <h2>{title}</h2> : <span />}
           {!hideRefreshButton && (
             <div className="match-history-header-actions">
-              {busy ? <span className="muted">Loading…</span> : null}
               <button
                 type="button"
                 className="secondary match-history-refresh"
@@ -893,11 +895,6 @@ export const MatchHistoryPanel = forwardRef<MatchHistoryHandle, Props>(
             className="match-history-sentinel"
             aria-hidden
           />
-          {loadingMore ? (
-            <p className="muted match-history-loading-more">
-              Loading older matches…
-            </p>
-          ) : null}
           {!hasMore && matches.length > MATCH_PAGE_SIZE ? (
             <p className="muted match-history-loading-more">
               End of recent match history
