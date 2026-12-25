@@ -596,8 +596,36 @@ export function assembleBuildSteps(
       ? pickOpts({ preferFirst: true, forceSpine: true })
       : pickOpts(),
   );
-  if (bootsOpts.length > 0) {
-    steps.push({ id: "boots", label: "Boots", options: bootsOpts });
+  const primaryBootId = bootsOpts[0]?.itemIds[0] ?? 0;
+  const primaryBootStat =
+    boots.find((b) => Number(b.key) === primaryBootId) ?? boots[0];
+  const bootMs = primaryBootStat?.avgCompletionMs;
+  const bootsLabel =
+    bootMs && Number.isFinite(bootMs) && bootMs > 0
+      ? (() => {
+          const sec = Math.round(bootMs / 1000);
+          return `Boots · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+        })()
+      : "Boots";
+  const bootsStep: BuildStep | null =
+    bootsOpts.length > 0
+      ? { id: "boots", label: bootsLabel, options: bootsOpts }
+      : null;
+
+  // Empirical boots position: 0 = before 1st, 1 = after 1st, 2 = after 2nd, 3 = after 3rd.
+  const inferredBootSlot = (() => {
+    if (typeof primaryBuild?.bootsAfterCoreIndex === "number") {
+      return Math.max(0, Math.min(3, primaryBuild.bootsAfterCoreIndex));
+    }
+    const firstMs = recs.firstItems?.[0]?.avgCompletionMs;
+    if (bootMs && firstMs) {
+      return bootMs < firstMs ? 0 : 1;
+    }
+    return 0;
+  })();
+
+  if (bootsStep && inferredBootSlot === 0) {
+    steps.push(bootsStep);
   }
 
   let supportCandidates = bootsRawOptions(supportUpgrades);
@@ -623,6 +651,7 @@ export function assembleBuildSteps(
   }
 
   const coreLabels = ["1st", "2nd", "3rd"] as const;
+  let bootsInserted = inferredBootSlot === 0;
   for (let i = 0; i < 3; i++) {
     const lockedId = lockedCores[i] ?? null;
     const spineId = lockedId || pathIdsRaw[i] || null;
@@ -643,12 +672,20 @@ export function assembleBuildSteps(
         forceSpine: Boolean(lockedId || spineId),
       }),
     );
-    if (stepOpts.length === 0) continue;
-    steps.push({
-      id: `core-${i + 1}`,
-      label: coreLabels[i]!,
-      options: stepOpts,
-    });
+    if (stepOpts.length > 0) {
+      steps.push({
+        id: `core-${i + 1}`,
+        label: coreLabels[i]!,
+        options: stepOpts,
+      });
+    }
+    if (bootsStep && !bootsInserted && inferredBootSlot === i + 1) {
+      steps.push(bootsStep);
+      bootsInserted = true;
+    }
+  }
+  if (bootsStep && !bootsInserted) {
+    steps.push(bootsStep);
   }
 
   for (const slot of sitSlots) {

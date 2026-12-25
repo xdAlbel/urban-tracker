@@ -18,6 +18,7 @@ import { canonicalizePlatformRegion, routingForRegion } from "../lib/regions";
 import type { AppSettings, SummonerInfo } from "../lib/types";
 import { summonerRiotId } from "../lib/types";
 import {
+  urbanChampionWinRate,
   urbanGetMatchBadges,
   urbanRiotLookupAccount,
   urbanRiotMatch,
@@ -29,8 +30,11 @@ import {
   type BriefTimelinePoint,
   type PostMatchBriefResponse,
   type UrbanBadgeAward,
+  type UrbanRoleBaselines,
   type UrbanRiotOpts,
 } from "../lib/urbanApi";
+import { patchMajorMinor } from "../lib/patch";
+import { getDdragonVersion } from "../lib/ddragon";
 import { GameTooltip } from "./GameTooltip";
 import { ItemIcon } from "./ItemIcon";
 import { RuneIcon } from "./RuneIcon";
@@ -648,6 +652,43 @@ export function PostMatchBrief({
     () => brief?.participants.find((p) => p.isMe) ?? brief?.participants[0] ?? null,
     [brief],
   );
+  const [roleBaselines, setRoleBaselines] = useState<UrbanRoleBaselines | null>(
+    null,
+  );
+
+  useEffect(() => {
+    setRoleBaselines(null);
+    if (!brief || !me || me.championId <= 0) return;
+    const p =
+      patchMajorMinor(brief.gameVersion) ?? patchMajorMinor(getDdragonVersion());
+    if (!p) return;
+    let cancelled = false;
+    const roleMap: Record<string, string> = {
+      TOP: "TOP",
+      JUNGLE: "JUNGLE",
+      MID: "MIDDLE",
+      ADC: "BOTTOM",
+      SUPPORT: "UTILITY",
+    };
+    const apiRole = roleMap[me.role] || "";
+    void urbanChampionWinRate(URBAN_API_BASE_URL, {
+      championId: me.championId,
+      patch: p,
+      tier: "EMERALD_PLUS",
+    })
+      .then((wr) => {
+        if (cancelled) return;
+        const matched =
+          (apiRole && wr.roles.find((r) => r.role === apiRole)) || wr.roles[0];
+        setRoleBaselines(matched?.baselines ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setRoleBaselines(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [brief, me]);
   const opp = useMemo(
     () =>
       brief?.laneOpponentPuuid
@@ -961,6 +1002,16 @@ export function PostMatchBrief({
               </strong>
               <span className="brief-kpi-sub muted">
                 {me.damageShare}% team | {me.damagePerMin.toLocaleString()} DPM
+                {roleBaselines ? (
+                  <>
+                    {" "}
+                    (
+                    {me.damagePerMin - roleBaselines.avgDamagePerMin >= 0
+                      ? `+${Math.round(me.damagePerMin - roleBaselines.avgDamagePerMin)}`
+                      : Math.round(me.damagePerMin - roleBaselines.avgDamagePerMin)}{" "}
+                    vs avg)
+                  </>
+                ) : null}
               </span>
             </div>
 
@@ -971,6 +1022,16 @@ export function PostMatchBrief({
               </strong>
               <span className="brief-kpi-sub muted">
                 {me.goldPerMin} GPM | {me.goldShare}% team | {me.damagePerGold} dmg/g
+                {roleBaselines ? (
+                  <>
+                    {" "}
+                    | CS/m{" "}
+                    {me.csPerMin - roleBaselines.avgCsPerMin >= 0
+                      ? `+${(me.csPerMin - roleBaselines.avgCsPerMin).toFixed(1)}`
+                      : (me.csPerMin - roleBaselines.avgCsPerMin).toFixed(1)}{" "}
+                    vs avg
+                  </>
+                ) : null}
               </span>
             </div>
 
@@ -990,6 +1051,16 @@ export function PostMatchBrief({
               <span className="brief-kpi-sub muted">
                 {me.visionPerMin}/m | {me.wardsPlaced}W / {me.wardsKilled}K |{" "}
                 {me.controlWardsBought} pinks
+                {roleBaselines ? (
+                  <>
+                    {" "}
+                    (
+                    {me.visionPerMin - roleBaselines.avgVisionPerMin >= 0
+                      ? `+${(me.visionPerMin - roleBaselines.avgVisionPerMin).toFixed(2)}`
+                      : (me.visionPerMin - roleBaselines.avgVisionPerMin).toFixed(2)}{" "}
+                    vs avg)
+                  </>
+                ) : null}
               </span>
             </div>
 

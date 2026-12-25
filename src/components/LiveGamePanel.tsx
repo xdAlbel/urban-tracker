@@ -45,11 +45,13 @@ import {
   getRolePriorsVersion,
   subscribeRolePriors,
 } from "../lib/rolePriors";
+import { teamAdApProfile } from "../lib/damageSplits";
 import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
 import {
   urbanChampionRecommendations,
+  type UrbanAdaptiveProfile,
   type UrbanChampionRecommendations,
 } from "../lib/urbanApi";
 import { GameTooltip } from "./GameTooltip";
@@ -968,6 +970,44 @@ export function LiveGamePanel({ settings: _settings, patch }: Props) {
                 ) : (
                   <BuildStepsView steps={buildSteps} />
                 )}
+                {(() => {
+                  const enemyIds = lanes
+                    .map((l) => l.enemy.champId ?? 0)
+                    .filter((id) => id > 0);
+                  const split = teamAdApProfile(enemyIds);
+                  const profile: UrbanAdaptiveProfile | null =
+                    split && split.ad >= 0.65
+                      ? "heavy_ad"
+                      : split && split.ap >= 0.6
+                        ? "heavy_ap"
+                        : null;
+                  const topBoot = profile ? recs.adaptiveBoots?.[profile]?.[0] : null;
+                  const bootId = topBoot
+                    ? Number(topBoot.meta?.itemId ?? topBoot.key.split(":")[1])
+                    : 0;
+                  if (!profile || !topBoot || !Number.isFinite(bootId) || bootId <= 0) {
+                    return null;
+                  }
+                  const label =
+                    profile === "heavy_ad" ? "Enemy Heavy AD" : "Enemy Heavy AP";
+                  const wrPct = Math.round(topBoot.winRate * 1000) / 10;
+                  return (
+                    <div
+                      className="muted"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                        marginTop: 6,
+                        fontSize: "0.82em",
+                      }}
+                    >
+                      <span>{label}:</span>
+                      <ItemIcon itemId={bootId} size={22} />
+                      <strong>{wrPct}% WR</strong>
+                    </div>
+                  );
+                })()}
               </div>
               <div className="loadout-group is-skills">
                 <p className="loadout-group-label">Skills</p>

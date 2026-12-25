@@ -37,12 +37,15 @@ import {
   mostUsedStat,
   urbanChampionCounters,
   urbanChampionRecommendations,
+  urbanChampionSynergies,
   urbanChampionWinRate,
   type UrbanChampionRecommendations,
   type UrbanChampionWinRate,
   type UrbanCounterEntry,
+  type UrbanDurationCurvePoint,
   type UrbanRankedStat,
   type UrbanRoleWinRate,
+  type UrbanSynergyEntry,
 } from "../lib/urbanApi";
 import { GameTooltip } from "./GameTooltip";
 import { ItemIcon } from "./ItemIcon";
@@ -509,6 +512,197 @@ function BuildTabPanel({
   );
 }
 
+function formatMsMinSec(ms: number | undefined): string {
+  if (!ms || !Number.isFinite(ms) || ms <= 0) return "";
+  const totalSec = Math.round(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function formatSigned(n: number): string {
+  return n >= 0 ? `+${n}` : String(n);
+}
+
+const BUCKET_LABELS: Record<UrbanDurationCurvePoint["bucket"], string> = {
+  "0_25": "<25m",
+  "25_30": "25–30m",
+  "30_35": "30–35m",
+  "35_plus": "35m+",
+};
+
+function PowerSpikeCard({
+  curve,
+}: {
+  curve?: UrbanDurationCurvePoint[];
+}) {
+  if (!curve || curve.length === 0) return null;
+  return (
+    <div className="champ-page-card">
+      <div className="champ-page-card-head">
+        <span className="champ-page-section-title">Win rate by game length</span>
+      </div>
+      <div className="champ-page-counters-row">
+        {curve.map((pt) => {
+          const tone = pt.winRate >= 0.51 ? "strong" : pt.winRate <= 0.49 ? "tough" : "";
+          return (
+            <div key={pt.bucket} className="champ-page-counter-card">
+              <div className="champ-page-counter-meta">
+                <strong>{BUCKET_LABELS[pt.bucket]}</strong>
+                <span className="champ-page-counter-stat muted">
+                  <span className={`champ-page-counter-wr${tone ? ` is-${tone}` : ""}`}>
+                    {pct(pt.winRate)}
+                  </span>
+                  <span>| {pt.games.toLocaleString()}g</span>
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function FirstItemAndAdaptiveCard({
+  recs,
+}: {
+  recs: UrbanChampionRecommendations | null;
+}) {
+  const firstItems = recs?.firstItems ?? [];
+  const adBoots = recs?.adaptiveBoots?.heavy_ad ?? [];
+  const apBoots = recs?.adaptiveBoots?.heavy_ap ?? [];
+  if (firstItems.length === 0 && adBoots.length === 0 && apBoots.length === 0) {
+    return null;
+  }
+  return (
+    <div className="champ-page-card">
+      <div className="champ-page-card-head">
+        <span className="champ-page-section-title">
+          First item rush &amp; adaptive boots
+        </span>
+      </div>
+      <div className="champ-page-counters-row">
+        {firstItems.slice(0, 3).map((st) => {
+          const itemId = Number(st.key);
+          if (!Number.isFinite(itemId) || itemId <= 0) return null;
+          const timing = formatMsMinSec(st.avgCompletionMs);
+          return (
+            <div key={`fi-${st.key}`} className="champ-page-counter-card">
+              <ItemIcon itemId={itemId} size={32} />
+              <div className="champ-page-counter-meta">
+                <strong>{timing ? `Avg ${timing}` : "1st item"}</strong>
+                <span className="champ-page-counter-stat muted">
+                  <span className="champ-page-counter-wr is-strong">
+                    {pct(st.winRate)}
+                  </span>
+                  <span>| {st.games.toLocaleString()}g</span>
+                </span>
+              </div>
+            </div>
+          );
+        })}
+        {adBoots[0] ? (() => {
+          const itemId = Number(adBoots[0].meta?.itemId ?? adBoots[0].key.split(":")[1]);
+          if (!Number.isFinite(itemId) || itemId <= 0) return null;
+          return (
+            <div key="boots-ad" className="champ-page-counter-card">
+              <ItemIcon itemId={itemId} size={32} />
+              <div className="champ-page-counter-meta">
+                <strong>vs Heavy AD</strong>
+                <span className="champ-page-counter-stat muted">
+                  <span className="champ-page-counter-wr is-strong">
+                    {pct(adBoots[0].winRate)}
+                  </span>
+                  <span>| {adBoots[0].games.toLocaleString()}g</span>
+                </span>
+              </div>
+            </div>
+          );
+        })() : null}
+        {apBoots[0] ? (() => {
+          const itemId = Number(apBoots[0].meta?.itemId ?? apBoots[0].key.split(":")[1]);
+          if (!Number.isFinite(itemId) || itemId <= 0) return null;
+          return (
+            <div key="boots-ap" className="champ-page-counter-card">
+              <ItemIcon itemId={itemId} size={32} />
+              <div className="champ-page-counter-meta">
+                <strong>vs Heavy AP</strong>
+                <span className="champ-page-counter-stat muted">
+                  <span className="champ-page-counter-wr is-strong">
+                    {pct(apBoots[0].winRate)}
+                  </span>
+                  <span>| {apBoots[0].games.toLocaleString()}g</span>
+                </span>
+              </div>
+            </div>
+          );
+        })() : null}
+      </div>
+    </div>
+  );
+}
+
+function SynergiesCard({
+  entries,
+  onOpenChampion,
+}: {
+  entries: UrbanSynergyEntry[];
+  onOpenChampion?: (championId: number) => void;
+}) {
+  if (entries.length === 0) return null;
+  return (
+    <div className="champ-page-card champ-page-counters">
+      <div className="champ-page-card-head">
+        <span className="champ-page-section-title">Best with (synergies)</span>
+      </div>
+      <div className="champ-page-counters-row">
+        {entries.map((s) => {
+          const name =
+            championDisplayNameFromId(s.allyChampionId) ??
+            String(s.allyChampionId);
+          const icon = championIconUrl(s.allyChampionId);
+          const deltaPct =
+            s.synergyDelta != null ? Math.round(s.synergyDelta * 1000) / 10 : null;
+          return (
+            <button
+              key={`${s.allyChampionId}-${s.allyRole}`}
+              type="button"
+              className="champ-page-counter-card"
+              onClick={() => onOpenChampion?.(s.allyChampionId)}
+            >
+              {icon ? (
+                <img src={icon} alt={name} width={36} height={36} />
+              ) : (
+                <span className="item-empty" />
+              )}
+              <div className="champ-page-counter-meta">
+                <strong>
+                  {name}{" "}
+                  <span className="muted" style={{ fontWeight: 400, fontSize: "0.8em" }}>
+                    {apiRoleToUiRole(s.allyRole)}
+                  </span>
+                </strong>
+                <span className="champ-page-counter-stat muted">
+                  <span className="champ-page-counter-wr is-strong">
+                    {pct(s.winRate)}
+                  </span>
+                  {deltaPct != null ? (
+                    <span>
+                      ({deltaPct >= 0 ? `+${deltaPct}%` : `${deltaPct}%`})
+                    </span>
+                  ) : null}
+                  <span>| {s.games.toLocaleString()}g</span>
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function MatchupsCard({
   title,
   entries,
@@ -532,7 +726,14 @@ function MatchupsCard({
             championDisplayNameFromId(c.enemyChampionId) ??
             String(c.enemyChampionId);
           const icon = championIconUrl(c.enemyChampionId);
-          return (
+          const tip =
+            c.gd14 != null
+              ? {
+                  title: `${name} @ 14m`,
+                  body: `GD@14: ${formatSigned(c.gd14)}g | CSD@14: ${c.csd14 != null ? formatSigned(c.csd14) : "—"} | XPD@14: ${c.xpd14 != null ? formatSigned(c.xpd14) : "—"}`,
+                }
+              : null;
+          const btn = (
             <button
               key={c.enemyChampionId}
               type="button"
@@ -550,10 +751,20 @@ function MatchupsCard({
                   <span className={`champ-page-counter-wr is-${tone}`}>
                     {pct(c.winRate)}
                   </span>
-                  <span>| {c.games.toLocaleString()} games</span>
+                  {c.gd14 != null ? (
+                    <span>| {formatSigned(c.gd14)}g@14</span>
+                  ) : null}
+                  <span>| {c.games.toLocaleString()}g</span>
                 </span>
               </div>
             </button>
+          );
+          return tip ? (
+            <GameTooltip key={c.enemyChampionId} content={tip}>
+              {btn}
+            </GameTooltip>
+          ) : (
+            btn
           );
         })}
       </div>
@@ -573,6 +784,8 @@ function BuildLoadouts({
   flashSlot,
   counters,
   strongAgainst,
+  synergies,
+  durationCurve,
   onOpenChampion,
 }: {
   loadouts: LoadoutBlock[];
@@ -586,6 +799,8 @@ function BuildLoadouts({
   flashSlot: FlashSlot;
   counters: UrbanCounterEntry[];
   strongAgainst: UrbanCounterEntry[];
+  synergies: UrbanSynergyEntry[];
+  durationCurve?: UrbanDurationCurvePoint[];
   onOpenChampion?: (championId: number) => void;
 }) {
   const active =
@@ -655,6 +870,10 @@ function BuildLoadouts({
 
       <SkillSection path={skillPath} championId={championId} />
 
+      <FirstItemAndAdaptiveCard recs={displayRecs} />
+
+      <PowerSpikeCard curve={durationCurve} />
+
       <MatchupsCard
         title="Tough matchups"
         entries={counters}
@@ -666,6 +885,11 @@ function BuildLoadouts({
         title="Strong against"
         entries={strongAgainst}
         tone="strong"
+        onOpenChampion={onOpenChampion}
+      />
+
+      <SynergiesCard
+        entries={synergies}
         onOpenChampion={onOpenChampion}
       />
     </section>
@@ -691,6 +915,7 @@ export function ChampionPage({
   const [loadouts, setLoadouts] = useState<LoadoutBlock[]>([]);
   const [counters, setCounters] = useState<UrbanCounterEntry[]>([]);
   const [strongAgainst, setStrongAgainst] = useState<UrbanCounterEntry[]>([]);
+  const [synergies, setSynergies] = useState<UrbanSynergyEntry[]>([]);
   const [activeBuildKey, setActiveBuildKey] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -706,6 +931,7 @@ export function ChampionPage({
     setLoadouts([]);
     setCounters([]);
     setStrongAgainst([]);
+    setSynergies([]);
     setActiveBuildKey(null);
   }, [championId]);
 
@@ -747,6 +973,7 @@ export function ChampionPage({
       setLoadouts([]);
       setCounters([]);
       setStrongAgainst([]);
+      setSynergies([]);
       setActiveBuildKey(null);
       return;
     }
@@ -815,6 +1042,24 @@ export function ChampionPage({
         if (!cancelled) {
           setCounters([]);
           setStrongAgainst([]);
+        }
+      });
+
+    void urbanChampionSynergies(baseUrl, {
+      championId,
+      patch: apiPatch,
+      role,
+      tier: "EMERALD_PLUS",
+      limit: 5,
+    })
+      .then((res) => {
+        if (!cancelled) {
+          setSynergies(res.synergies ?? []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSynergies([]);
         }
       });
 
@@ -954,14 +1199,41 @@ export function ChampionPage({
                 <strong>{pct(selectedRoleStats.winRate)}</strong>
                 <span className="muted"> WR</span>
               </span>
-              <span>
-                <strong>{pct(selectedRoleStats.share)}</strong>
-                <span className="muted"> share</span>
-              </span>
+              {selectedRoleStats.pickRate != null ? (
+                <span>
+                  <strong>{pct(selectedRoleStats.pickRate)}</strong>
+                  <span className="muted"> pick</span>
+                </span>
+              ) : (
+                <span>
+                  <strong>{pct(selectedRoleStats.share)}</strong>
+                  <span className="muted"> share</span>
+                </span>
+              )}
+              {winRate?.banRate != null ? (
+                <span>
+                  <strong>{pct(winRate.banRate)}</strong>
+                  <span className="muted"> ban</span>
+                </span>
+              ) : null}
               <span>
                 <strong>{selectedRoleStats.games.toLocaleString()}</strong>
                 <span className="muted"> games</span>
               </span>
+              {selectedRoleStats.baselines ? (
+                <span>
+                  <strong>
+                    {selectedRoleStats.baselines.avgKills}/
+                    {selectedRoleStats.baselines.avgDeaths}/
+                    {selectedRoleStats.baselines.avgAssists}
+                  </strong>
+                  <span className="muted">
+                    {" "}
+                    | {selectedRoleStats.baselines.avgCsPerMin} CS/m |{" "}
+                    {selectedRoleStats.baselines.avgDamagePerMin.toLocaleString()} DPM
+                  </span>
+                </span>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -986,6 +1258,8 @@ export function ChampionPage({
             }
             counters={counters}
             strongAgainst={strongAgainst}
+            synergies={synergies}
+            durationCurve={selectedRoleStats?.durationCurve}
             onOpenChampion={onOpenChampion}
           />
         ) : null}

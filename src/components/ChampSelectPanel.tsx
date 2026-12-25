@@ -445,10 +445,19 @@ function MatchupBar({ matchup }: { matchup: UrbanLaneMatchup | null }) {
   const theirs = 100 - mine;
   const favor =
     mine > theirs ? "is-ally-favor" : theirs > mine ? "is-enemy-favor" : "";
-  return (
+  const gd14Text =
+    matchup.gd14 != null
+      ? `${matchup.gd14 >= 0 ? "+" : ""}${matchup.gd14}g@14`
+      : null;
+  const bar = (
     <div className="lane-matchup">
       <span className={`lane-matchup-label${favor ? ` ${favor}` : ""}`}>
         {mine}/{theirs}
+        {gd14Text ? (
+          <span className="muted" style={{ marginLeft: 4, fontSize: "0.85em" }}>
+            ({gd14Text})
+          </span>
+        ) : null}
       </span>
       <div className="lane-matchup-line">
         <div
@@ -462,6 +471,19 @@ function MatchupBar({ matchup }: { matchup: UrbanLaneMatchup | null }) {
       </div>
     </div>
   );
+  if (matchup.gd14 != null) {
+    return (
+      <GameTooltip
+        content={{
+          title: "Lane @ 14m",
+          body: `GD@14: ${gd14Text} | CSD@14: ${matchup.csd14 != null ? `${matchup.csd14 >= 0 ? "+" : ""}${matchup.csd14}` : "—"} | XPD@14: ${matchup.xpd14 != null ? `${matchup.xpd14 >= 0 ? "+" : ""}${matchup.xpd14}` : "—"}`,
+        }}
+      >
+        {bar}
+      </GameTooltip>
+    );
+  }
+  return bar;
 }
 
 function RuneSuggestionRow({

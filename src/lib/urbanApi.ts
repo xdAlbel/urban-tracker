@@ -247,6 +247,7 @@ export type UrbanRankedStat = {
   wins: number;
   winRate: number;
   wilson: number;
+  avgCompletionMs?: number;
   patch?: string;
   meta?: {
     primaryStyle?: number;
@@ -256,8 +257,15 @@ export type UrbanRankedStat = {
     spells?: number[];
     slot?: number;
     itemId?: number;
+    profile?: string;
+    keystoneId?: number;
   };
 };
+
+export type UrbanAdaptiveProfile = "heavy_ad" | "heavy_ap" | "mixed";
+export type UrbanAdaptiveStatMap = Partial<
+  Record<UrbanAdaptiveProfile, UrbanRankedStat[]>
+>;
 
 /** Stat with the highest game count (top recommended option). */
 export function mostUsedStat(
@@ -276,6 +284,7 @@ export type UrbanPrimaryBuild = {
   starterKey?: string;
   supportUpgradeId?: number;
   bootsId?: number;
+  bootsAfterCoreIndex?: number | null;
 };
 
 export type UrbanChampionRecommendations = {
@@ -290,9 +299,14 @@ export type UrbanChampionRecommendations = {
   starters?: UrbanRankedStat[];
   supportUpgrades?: UrbanRankedStat[];
   boots?: UrbanRankedStat[];
+  firstItems?: UrbanRankedStat[];
+  keystones?: UrbanRankedStat[];
+  adaptiveBoots?: UrbanAdaptiveStatMap;
+  adaptiveSituational?: UrbanAdaptiveStatMap;
   corePaths?: UrbanRankedStat[];
   /** Joint 2–6 legendary sequences (API prefers these for primaryBuild). */
   fullPaths?: UrbanRankedStat[];
+  buildOrders?: UrbanRankedStat[];
   situational?: UrbanRankedStat[];
   skillPriorities?: UrbanRankedStat[];
   skillOrders?: UrbanRankedStat[];
@@ -350,6 +364,33 @@ export type UrbanLaneMatchup = {
   winRate: number | null;
   expectedWR: number;
   laneDelta: number | null;
+  laneGames14?: number | null;
+  gd14?: number | null;
+  csd14?: number | null;
+  xpd14?: number | null;
+  kills14?: number | null;
+  deaths14?: number | null;
+};
+
+export type UrbanRoleBaselines = {
+  avgKills: number;
+  avgDeaths: number;
+  avgAssists: number;
+  avgKda: number;
+  avgCsPerMin: number;
+  avgGoldPerMin: number;
+  avgDamagePerMin: number;
+  avgVisionPerMin: number;
+  avgTurretDamage: number;
+  avgDurationSec: number;
+  firstBloodRate: number;
+};
+
+export type UrbanDurationCurvePoint = {
+  bucket: "0_25" | "25_30" | "30_35" | "35_plus";
+  games: number;
+  wins: number;
+  winRate: number;
 };
 
 export type UrbanRoleWinRate = {
@@ -358,6 +399,9 @@ export type UrbanRoleWinRate = {
   wins: number;
   winRate: number;
   share: number;
+  pickRate?: number | null;
+  baselines?: UrbanRoleBaselines | null;
+  durationCurve?: UrbanDurationCurvePoint[];
 };
 
 /** Role-agnostic WR from champion_totals (sum wins/games across roles). */
@@ -368,7 +412,31 @@ export type UrbanChampionWinRate = {
   games: number;
   wins: number;
   winRate: number | null;
+  pickRate?: number | null;
+  banRate?: number | null;
+  bans?: number | null;
+  patchMatches?: number | null;
   roles: UrbanRoleWinRate[];
+};
+
+export type UrbanPatchLatest = {
+  patch: string | null;
+  tier: string;
+  matches: number;
+  lastMatchAt: string | null;
+  latestGameCreation: number | null;
+};
+
+export type UrbanTierListEntry = {
+  championId: number;
+  role: string;
+  games: number;
+  wins: number;
+  winRate: number;
+  pickRate: number;
+  banRate: number;
+  score: number;
+  tier: "S+" | "S" | "A" | "B" | "C" | "D";
 };
 
 export async function urbanChampionWinRates(
@@ -424,6 +492,10 @@ export type UrbanCounterEntry = {
   wins: number;
   winRate: number;
   wilson: number;
+  laneGames14?: number | null;
+  gd14?: number | null;
+  csd14?: number | null;
+  xpd14?: number | null;
 };
 
 export type UrbanCountersResponse = {
@@ -434,6 +506,119 @@ export type UrbanCountersResponse = {
   counters: UrbanCounterEntry[];
   strongAgainst?: UrbanCounterEntry[];
 };
+
+export type UrbanSynergyEntry = {
+  allyChampionId: number;
+  allyRole: string;
+  games: number;
+  wins: number;
+  winRate: number;
+  wilson: number;
+  expectedWR?: number | null;
+  synergyDelta?: number | null;
+};
+
+export type UrbanSynergiesResponse = {
+  championId: number;
+  role: string;
+  patch: string;
+  tier: string;
+  synergies: UrbanSynergyEntry[];
+};
+
+export type UrbanDuoSynergy = {
+  championId: number;
+  role: string;
+  allyChampionId: number;
+  allyRole: string;
+  patch: string;
+  tier: string;
+  games: number | null;
+  wins: number | null;
+  winRate: number | null;
+  expectedWR: number;
+  synergyDelta: number | null;
+};
+
+export async function urbanLatestPatch(
+  baseUrl: string,
+  tier = "EMERALD_PLUS",
+): Promise<UrbanPatchLatest> {
+  const params = new URLSearchParams({ tier });
+  const res = await fetch(`${normalizeBase(baseUrl)}/patches/latest?${params}`, {
+    headers: clientHeaders(),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as UrbanPatchLatest;
+}
+
+export async function urbanChampionTierList(
+  baseUrl: string,
+  opts: { patch: string; role?: string; tier?: string },
+): Promise<UrbanTierListEntry[]> {
+  const params = new URLSearchParams({
+    patch: opts.patch,
+    tier: opts.tier ?? "EMERALD_PLUS",
+  });
+  if (opts.role) params.set("role", opts.role);
+  const res = await fetch(
+    `${normalizeBase(baseUrl)}/champions/tierlist?${params}`,
+    { headers: clientHeaders() },
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  const data = (await res.json()) as { entries?: UrbanTierListEntry[] };
+  return data.entries ?? [];
+}
+
+export async function urbanChampionSynergies(
+  baseUrl: string,
+  opts: {
+    championId: number;
+    patch: string;
+    role: string;
+    tier?: string;
+    limit?: number;
+  },
+): Promise<UrbanSynergiesResponse> {
+  const params = new URLSearchParams({
+    patch: opts.patch,
+    role: opts.role,
+    tier: opts.tier ?? "EMERALD_PLUS",
+    limit: String(opts.limit ?? 5),
+  });
+  const res = await fetch(
+    `${normalizeBase(baseUrl)}/champions/${encodeURIComponent(String(opts.championId))}/synergies?${params}`,
+    { headers: clientHeaders() },
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as UrbanSynergiesResponse;
+}
+
+export async function urbanDuoSynergy(
+  baseUrl: string,
+  opts: {
+    championId: number;
+    allyChampionId: number;
+    role: string;
+    allyRole: string;
+    patch: string;
+    tier?: string;
+  },
+): Promise<UrbanDuoSynergy> {
+  const params = new URLSearchParams({
+    patch: opts.patch,
+    role: opts.role,
+    allyChampionId: String(opts.allyChampionId),
+    allyRole: opts.allyRole,
+    tier: opts.tier ?? "EMERALD_PLUS",
+  });
+  const res = await fetch(
+    `${normalizeBase(baseUrl)}/champions/${encodeURIComponent(String(opts.championId))}/synergy?${params}`,
+    { headers: clientHeaders() },
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as UrbanDuoSynergy;
+}
 
 export async function urbanChampionMatchup(
   baseUrl: string,
