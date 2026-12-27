@@ -23,6 +23,12 @@
   --ring-yellow: #e2b714;
   --ring-blue: #3b82f6;
 
+  /* —— Damage types (Match Detail baseline) —— */
+  --dmg-ad: var(--accent);
+  --dmg-ap: #6c8cff;
+  --dmg-ap-text: #7c9aff;
+  --dmg-true: #e8eef7;
+
   /* —— Layout —— */
   --sidebar-collapsed: 64px;
   --sidebar-expanded: 220px;

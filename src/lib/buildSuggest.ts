@@ -604,7 +604,7 @@ export function assembleBuildSteps(
     bootMs && Number.isFinite(bootMs) && bootMs > 0
       ? (() => {
           const sec = Math.round(bootMs / 1000);
-          return `Boots · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+          return `Boots | ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
         })()
       : "Boots";
   const bootsStep: BuildStep | null =

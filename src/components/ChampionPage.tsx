@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { URBAN_API_BASE_URL } from "../lib/apiConfig";
 import {
@@ -22,6 +22,7 @@ import {
   loadChampionAbilities,
   roleQuestIconUrl,
   roleQuestTip,
+  runeTip,
   spellTip,
   STAT_SHARD_ROWS,
 } from "../lib/ddragon";
@@ -59,17 +60,56 @@ type Props = {
   onOpenChampion?: (championId: number) => void;
 };
 
+type PageTab = "overview" | "matchups" | "trends";
+
 const ABILITY_SLOTS = ["P", "Q", "W", "E", "R"] as const;
+const SKILL_ROWS = ["Q", "W", "E", "R"] as const;
+const ICON_SIZE = 38;
+const STYLE_SIZE = 32;
+const SECONDARY_SIZE = 32;
+
+const BUCKET_LABELS: Record<UrbanDurationCurvePoint["bucket"], string> = {
+  "0_25": "0–25m",
+  "25_30": "25–30m",
+  "30_35": "30–35m",
+  "35_plus": "35m+",
+};
 
 function pct(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "—";
   return `${Math.round(n * 1000) / 10}%`;
 }
 
+function formatMsMinSec(ms: number | undefined): string {
+  if (!ms || !Number.isFinite(ms) || ms <= 0) return "";
+  const totalSec = Math.round(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function formatSigned(n: number): string {
+  return n >= 0 ? `+${n}` : String(n);
+}
+
+function wrTone(wr: number | null | undefined): "pos" | "neg" | "" {
+  if (wr == null || !Number.isFinite(wr)) return "";
+  if (wr >= 0.51) return "pos";
+  if (wr <= 0.49) return "neg";
+  return "";
+}
+
+function adaptiveItemId(stat: UrbanRankedStat): number {
+  const fromMeta = Number(stat.meta?.itemId);
+  if (Number.isFinite(fromMeta) && fromMeta > 0) return fromMeta;
+  const part = Number(stat.key.split(":")[1]);
+  return Number.isFinite(part) && part > 0 ? part : 0;
+}
+
 function AbilityIcon({
   championId,
   slot,
-  size = 40,
+  size = 38,
 }: {
   championId: number;
   slot: (typeof ABILITY_SLOTS)[number];
@@ -110,11 +150,6 @@ function AbilityIcon({
   );
   return tip ? <GameTooltip content={tip}>{mark}</GameTooltip> : mark;
 }
-
-const SKILL_ROWS = ["Q", "W", "E", "R"] as const;
-const ICON_SIZE = 40;
-const STYLE_SIZE = 34;
-const SECONDARY_SIZE = 34;
 
 function FullRunePage({ stat }: { stat: UrbanRankedStat }) {
   const perks = (stat.meta?.perks ?? []).filter((id) => id > 0);
@@ -178,7 +213,7 @@ function FullRunePage({ stat }: { stat: UrbanRankedStat }) {
                 <RuneIcon
                   key={`${rowIdx}-${id}`}
                   perkId={id}
-                  size={28}
+                  size={26}
                   active={picked === id}
                 />
               ))}
@@ -195,52 +230,50 @@ function PrimaryBuildRow({ steps }: { steps: BuildStep[] }) {
     return <p className="muted">No build data yet.</p>;
   }
   return (
-    <div className="build-steps champ-page-build-steps">
-      <div className="build-steps-row champ-page-build-row">
-        {steps.map((step, stepIdx) => {
-          const primary =
-            step.options.find((o) => o.recommended) ?? step.options[0];
-          if (!primary) return null;
-          const stacks =
-            step.starterPotionCount != null
-              ? starterDisplayStacks(primary.itemIds, step.starterPotionCount)
-              : primary.itemIds.map((id) => ({ id, count: 1 }));
-          const wrPct = Math.round((primary.winRate || 0) * 100);
-          const itemName = itemTip(primary.itemIds[0])?.title ?? "";
-          return (
-            <Fragment key={step.id}>
-              {stepIdx > 0 ? (
-                <span className="champ-page-build-arrow" aria-hidden>
-                  ›
+    <div className="champ-build-track">
+      {steps.map((step, stepIdx) => {
+        const primary =
+          step.options.find((o) => o.recommended) ?? step.options[0];
+        if (!primary) return null;
+        const stacks =
+          step.starterPotionCount != null
+            ? starterDisplayStacks(primary.itemIds, step.starterPotionCount)
+            : primary.itemIds.map((id) => ({ id, count: 1 }));
+        const wrPct = Math.round((primary.winRate || 0) * 100);
+        const itemName = itemTip(primary.itemIds[0])?.title ?? "";
+        return (
+          <Fragment key={step.id}>
+            {stepIdx > 0 ? (
+              <span className="champ-page-build-arrow" aria-hidden>
+                ›
+              </span>
+            ) : null}
+            <div className="champ-build-node">
+              <span className="champ-build-step-label muted">{step.label}</span>
+              <div className="build-step-option-icons">
+                {stacks.map(({ id, count }) => (
+                  <ItemIcon
+                    key={`${id}-${count}`}
+                    itemId={id}
+                    size={42}
+                    count={count}
+                  />
+                ))}
+              </div>
+              {itemName ? (
+                <span className="champ-page-build-name" title={itemName}>
+                  {itemName}
                 </span>
               ) : null}
-              <div className="champ-page-build-step">
-                <span className="build-step-label muted">{step.label}</span>
-                <div className="build-step-option-icons">
-                  {stacks.map(({ id, count }) => (
-                    <ItemIcon
-                      key={`${id}-${count}`}
-                      itemId={id}
-                      size={44}
-                      count={count}
-                    />
-                  ))}
-                </div>
-                {itemName ? (
-                  <span className="champ-page-build-name" title={itemName}>
-                    {itemName}
-                  </span>
-                ) : null}
-                <span
-                  className={`build-step-option-wr${wrPct >= 52 ? " is-strong" : " muted"}`}
-                >
-                  {wrPct}% WR
-                </span>
-              </div>
-            </Fragment>
-          );
-        })}
-      </div>
+              <span
+                className={`champ-build-wr${wrPct >= 52 ? " is-strong" : " muted"}`}
+              >
+                {wrPct}%
+              </span>
+            </div>
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
@@ -255,13 +288,13 @@ function SkillRowLabel({
   const tip = abilityTip(championId, slot);
   return (
     <div className="skill-order-row-icon">
-      <AbilityIcon championId={championId} slot={slot} size={ICON_SIZE} />
+      <AbilityIcon championId={championId} slot={slot} size={32} />
       <span className="skill-order-ability-name">{tip?.title || slot}</span>
     </div>
   );
 }
 
-function SkillSection({
+function SkillOrderMatrixCard({
   path,
   championId,
 }: {
@@ -269,96 +302,165 @@ function SkillSection({
   championId: number;
 }) {
   const slots = path?.slots ?? [];
-  const priority = (path?.priority ?? "")
-    .split(">")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const games = Math.max(0, Math.round(path?.games || 0));
-
-  if (!path || (priority.length === 0 && slots.length === 0)) {
-    return (
-      <div className="champ-page-card is-skills">
-        <div className="champ-page-card-head">
-          <span className="champ-page-section-title">Skill order</span>
-        </div>
-        <p className="muted">No skill data yet.</p>
-      </div>
-    );
-  }
-
+  if (slots.length === 0) return null;
   return (
-    <div className="champ-page-skills-grid">
-      {priority.length > 0 ? (
-        <div className="champ-page-card is-skill-priority">
-          <div className="champ-page-card-head">
-            <span className="champ-page-section-title">Skill priority</span>
-          </div>
-          <div className="champ-page-skill-priority-body">
-            <div className="skill-priority-row">
-              {priority.map((letter, i) => (
-                <span key={`${letter}-${i}`} className="skill-priority-part">
-                  {i > 0 ? (
-                    <span className="skill-order-arrow" aria-hidden>
-                      ›
-                    </span>
-                  ) : null}
-                  <AbilityIcon
-                    championId={championId}
-                    slot={letter as "Q" | "W" | "E" | "R"}
-                    size={ICON_SIZE}
-                  />
-                </span>
-              ))}
-            </div>
-            {games > 0 ? (
-              <div className="champ-page-skill-priority-stats">
-                <span
-                  className={`skill-priority-wr${path.winRate >= 0.52 ? " is-strong" : ""}`}
+    <div className="champ-page-card is-skill-order">
+      <div className="champ-page-card-head">
+        <span className="champ-page-section-title">Skill Order</span>
+        {path && path.games > 0 ? (
+          <span className="champ-page-card-stat muted">
+            <strong>{pct(path.winRate)}</strong> WR |{" "}
+            {Math.round(path.games).toLocaleString()} games
+          </span>
+        ) : null}
+      </div>
+      <div className="champ-page-skill-order">
+        <div className="skill-order-scroll">
+          <div
+            className="skill-order-board"
+            style={{
+              gridTemplateColumns: `auto repeat(${slots.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {SKILL_ROWS.map((row) => [
+              <SkillRowLabel
+                key={`${row}-icon`}
+                championId={championId}
+                slot={row}
+              />,
+              ...slots.map((slot, col) => (
+                <div
+                  key={`${row}-${col}`}
+                  className={`skill-order-cell${slot === row ? " is-filled" : ""}`}
                 >
-                  {pct(path.winRate)} WR
-                </span>
-                <span className="skill-priority-games muted">
-                  {games.toLocaleString()} games
-                </span>
-              </div>
-            ) : null}
+                  {slot === row ? col + 1 : null}
+                </div>
+              )),
+            ])}
           </div>
         </div>
-      ) : null}
+      </div>
+    </div>
+  );
+}
 
-      {slots.length > 0 ? (
-        <div className="champ-page-card is-skill-order">
-          <div className="champ-page-card-head">
-            <span className="champ-page-section-title">Skill order</span>
-          </div>
-          <div className="champ-page-skill-order">
-            <div className="skill-order-scroll">
-              <div
-                className="skill-order-board"
-                style={{
-                  gridTemplateColumns: `auto repeat(${slots.length}, minmax(0, 1fr))`,
-                }}
-              >
-                {SKILL_ROWS.map((row) => [
-                  <SkillRowLabel
-                    key={`${row}-icon`}
-                    championId={championId}
-                    slot={row}
-                  />,
-                  ...slots.map((slot, col) => (
-                    <div
-                      key={`${row}-${col}`}
-                      className={`skill-order-cell${slot === row ? " is-filled" : ""}`}
-                    >
-                      {slot === row ? col + 1 : null}
-                    </div>
-                  )),
-                ])}
+function MatchupRow({
+  championId,
+  subtitle,
+  roleIcon,
+  winRate,
+  games,
+  rightTag,
+  rightTone,
+  wrClass,
+  tooltip,
+  onClick,
+}: {
+  championId: number;
+  subtitle?: string;
+  roleIcon?: string;
+  winRate: number;
+  games: number;
+  rightTag?: string | null;
+  rightTone?: "pos" | "neg" | "";
+  wrClass: "pos" | "neg" | "accent" | "";
+  tooltip?: { title: string; body: string } | null;
+  onClick?: () => void;
+}) {
+  const name = championDisplayNameFromId(championId) ?? String(championId);
+  const icon = championIconUrl(championId);
+  const row = (
+    <button type="button" className="champ-list-row" onClick={onClick}>
+      {icon ? (
+        <img
+          src={icon}
+          alt={name}
+          width={30}
+          height={30}
+          className="champ-list-icon"
+        />
+      ) : (
+        <span className="champ-list-icon placeholder" />
+      )}
+      <div className="champ-list-name">
+        <span className="champ-list-name-line">
+          <strong>{name}</strong>
+          {roleIcon ? (
+            <img
+              src={roleIcon}
+              alt=""
+              width={15}
+              height={15}
+              className="champ-list-role-icon"
+            />
+          ) : null}
+        </span>
+        {subtitle ? <span className="muted">{subtitle}</span> : null}
+      </div>
+      <div className="champ-list-metrics">
+        {rightTag ? (
+          <span
+            className={`champ-list-tag${rightTone ? ` is-${rightTone}` : ""}`}
+          >
+            {rightTag}
+          </span>
+        ) : null}
+        <span className={`champ-list-wr${wrClass ? ` is-${wrClass}` : ""}`}>
+          {pct(winRate)}
+        </span>
+        <span className="champ-list-games muted">
+          {games.toLocaleString()}
+        </span>
+      </div>
+    </button>
+  );
+  return tooltip ? (
+    <GameTooltip content={tooltip} className="champ-list-tip">
+      {row}
+    </GameTooltip>
+  ) : (
+    row
+  );
+}
+
+function DurationBarChart({ curve }: { curve: UrbanDurationCurvePoint[] }) {
+  if (curve.length === 0) return null;
+  return (
+    <div className="champ-page-card">
+      <div className="champ-page-card-head">
+        <span className="champ-page-section-title">
+          Win Rate by Game Length
+        </span>
+      </div>
+      <div className="champ-curve-list">
+        {curve.map((pt) => {
+          const wrPct = Math.round(pt.winRate * 1000) / 10;
+          // Map 38%..62% into 0..100% bar width for clear visual differentiation.
+          const clamped = Math.max(38, Math.min(62, wrPct));
+          const fillPct = ((clamped - 38) / 24) * 100;
+          const tone = wrTone(pt.winRate);
+          return (
+            <div key={pt.bucket} className="champ-curve-row">
+              <span className="champ-curve-label">
+                {BUCKET_LABELS[pt.bucket]}
+              </span>
+              <div className="champ-curve-track">
+                <div className="champ-curve-midline" aria-hidden />
+                <div
+                  className={`champ-curve-fill${tone ? ` is-${tone}` : ""}`}
+                  style={{ width: `${fillPct}%` }}
+                />
               </div>
+              <span className={`champ-curve-wr${tone ? ` is-${tone}` : ""}`}>
+                {wrPct}%
+              </span>
+              <span className="champ-curve-games muted">
+                {pt.games.toLocaleString()}
+              </span>
             </div>
-          </div>
-        </div>
-      ) : null}
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -367,534 +469,8 @@ type LoadoutBlock = {
   key: string;
   label: string;
   recommended: boolean;
-  /** null until fetched (lazy for non-default builds). */
   recs: UrbanChampionRecommendations | null;
 };
-
-function BuildTabPanel({
-  recs,
-  loading,
-  flashSlot,
-  questSrc,
-  questTip,
-  uiRole,
-}: {
-  recs: UrbanChampionRecommendations | null;
-  loading?: boolean;
-  flashSlot: FlashSlot;
-  questSrc: string;
-  questTip: ReturnType<typeof roleQuestTip>;
-  uiRole: string;
-}) {
-  const topRune = recs ? mostUsedStat(recs.runes) : undefined;
-  const topSpell = recs
-    ? mostUsedStat(dedupeSummonerStats(recs.summoners ?? []))
-    : undefined;
-  const spells = topSpell
-    ? orderSpellsForFlashSlot(topSpell.meta?.spells ?? [], flashSlot)
-    : [];
-  const buildSteps = useMemo(
-    () => (recs ? resolveBuildPlan(recs, [], 1).steps : []),
-    [recs],
-  );
-
-  if (loading && !recs) {
-    return <p className="muted champ-page-panel-status">Loading build…</p>;
-  }
-  if (!recs) {
-    return <p className="muted champ-page-panel-status">No build data yet.</p>;
-  }
-
-  const primaryRuneStyle = topRune
-    ? getRuneStyle(Number(topRune.meta?.primaryStyle) || 0)
-    : undefined;
-  const secondaryRuneStyle = topRune
-    ? getRuneStyle(Number(topRune.meta?.subStyle) || 0)
-    : undefined;
-  const runePathSummary = [primaryRuneStyle?.name, secondaryRuneStyle?.name]
-    .filter(Boolean)
-    .join(" + ");
-
-  return (
-    <div className="champ-page-panel">
-      <div className="champ-page-panel-top">
-        <div className="champ-page-card is-runes">
-          <div className="champ-page-card-head">
-            <div className="champ-page-card-title-group">
-              <span className="champ-page-section-title">Runes</span>
-              {runePathSummary ? (
-                <span className="champ-page-card-sub">{runePathSummary}</span>
-              ) : null}
-            </div>
-            {topRune ? (
-              <span className="champ-page-card-stat muted">
-                <strong>{pct(topRune.winRate)}</strong> WR |{" "}
-                {topRune.games.toLocaleString()} games
-              </span>
-            ) : null}
-          </div>
-          {topRune ? (
-            <FullRunePage stat={topRune} />
-          ) : (
-            <p className="muted">No rune data yet.</p>
-          )}
-        </div>
-
-        <div className="champ-page-panel-side">
-          <div className="champ-page-card is-spells">
-            <div className="champ-page-card-head">
-              <span className="champ-page-section-title">Summoner Spells</span>
-              {topSpell ? (
-                <span className="champ-page-card-stat muted">
-                  <strong>{pct(topSpell.winRate)}</strong> WR |{" "}
-                  {topSpell.games.toLocaleString()} games
-                </span>
-              ) : null}
-            </div>
-            {spells.length >= 2 ? (
-              <div className="champ-page-spells-grid">
-                {spells.map((id, i) => {
-                  const key = i === 0 ? "D" : "F";
-                  const tip = spellTip(id);
-                  return (
-                    <div key={`${id}-${i}`} className="champ-page-spell-tile">
-                      <SpellIcon spellId={id} size={42} />
-                      <div className="champ-page-spell-meta">
-                        <strong>{tip?.title || `Spell ${key}`}</strong>
-                        <span className="muted">Key {key}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="muted">No summoner data yet.</p>
-            )}
-          </div>
-
-          {questSrc ? (
-            <div className="champ-page-card is-quest">
-              <div className="champ-page-card-head">
-                <span className="champ-page-section-title">Role Quest</span>
-              </div>
-              <div className="champ-page-quest">
-                <img
-                  src={questSrc}
-                  alt={`${uiRole} role quest`}
-                  width={ICON_SIZE}
-                  height={ICON_SIZE}
-                  className="champ-page-quest-icon"
-                />
-                <div className="champ-page-quest-copy">
-                  <span className="champ-page-quest-title">
-                    {questTip?.title || `${uiRole} Role Quest`}
-                  </span>
-                  {questTip?.body ? (
-                    <span className="champ-page-quest-body muted">
-                      {questTip.body}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="champ-page-card is-build">
-        <div className="champ-page-card-head">
-          <span className="champ-page-section-title">Item Build</span>
-          <span className="champ-page-card-stat muted">Recommended path</span>
-        </div>
-        <PrimaryBuildRow steps={buildSteps} />
-      </div>
-    </div>
-  );
-}
-
-function formatMsMinSec(ms: number | undefined): string {
-  if (!ms || !Number.isFinite(ms) || ms <= 0) return "";
-  const totalSec = Math.round(ms / 1000);
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-function formatSigned(n: number): string {
-  return n >= 0 ? `+${n}` : String(n);
-}
-
-const BUCKET_LABELS: Record<UrbanDurationCurvePoint["bucket"], string> = {
-  "0_25": "<25m",
-  "25_30": "25–30m",
-  "30_35": "30–35m",
-  "35_plus": "35m+",
-};
-
-function PowerSpikeCard({
-  curve,
-}: {
-  curve?: UrbanDurationCurvePoint[];
-}) {
-  if (!curve || curve.length === 0) return null;
-  return (
-    <div className="champ-page-card">
-      <div className="champ-page-card-head">
-        <span className="champ-page-section-title">Win rate by game length</span>
-      </div>
-      <div className="champ-page-counters-row">
-        {curve.map((pt) => {
-          const tone = pt.winRate >= 0.51 ? "strong" : pt.winRate <= 0.49 ? "tough" : "";
-          return (
-            <div key={pt.bucket} className="champ-page-counter-card">
-              <div className="champ-page-counter-meta">
-                <strong>{BUCKET_LABELS[pt.bucket]}</strong>
-                <span className="champ-page-counter-stat muted">
-                  <span className={`champ-page-counter-wr${tone ? ` is-${tone}` : ""}`}>
-                    {pct(pt.winRate)}
-                  </span>
-                  <span>| {pt.games.toLocaleString()}g</span>
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function FirstItemAndAdaptiveCard({
-  recs,
-}: {
-  recs: UrbanChampionRecommendations | null;
-}) {
-  const firstItems = recs?.firstItems ?? [];
-  const adBoots = recs?.adaptiveBoots?.heavy_ad ?? [];
-  const apBoots = recs?.adaptiveBoots?.heavy_ap ?? [];
-  if (firstItems.length === 0 && adBoots.length === 0 && apBoots.length === 0) {
-    return null;
-  }
-  return (
-    <div className="champ-page-card">
-      <div className="champ-page-card-head">
-        <span className="champ-page-section-title">
-          First item rush &amp; adaptive boots
-        </span>
-      </div>
-      <div className="champ-page-counters-row">
-        {firstItems.slice(0, 3).map((st) => {
-          const itemId = Number(st.key);
-          if (!Number.isFinite(itemId) || itemId <= 0) return null;
-          const timing = formatMsMinSec(st.avgCompletionMs);
-          return (
-            <div key={`fi-${st.key}`} className="champ-page-counter-card">
-              <ItemIcon itemId={itemId} size={32} />
-              <div className="champ-page-counter-meta">
-                <strong>{timing ? `Avg ${timing}` : "1st item"}</strong>
-                <span className="champ-page-counter-stat muted">
-                  <span className="champ-page-counter-wr is-strong">
-                    {pct(st.winRate)}
-                  </span>
-                  <span>| {st.games.toLocaleString()}g</span>
-                </span>
-              </div>
-            </div>
-          );
-        })}
-        {adBoots[0] ? (() => {
-          const itemId = Number(adBoots[0].meta?.itemId ?? adBoots[0].key.split(":")[1]);
-          if (!Number.isFinite(itemId) || itemId <= 0) return null;
-          return (
-            <div key="boots-ad" className="champ-page-counter-card">
-              <ItemIcon itemId={itemId} size={32} />
-              <div className="champ-page-counter-meta">
-                <strong>vs Heavy AD</strong>
-                <span className="champ-page-counter-stat muted">
-                  <span className="champ-page-counter-wr is-strong">
-                    {pct(adBoots[0].winRate)}
-                  </span>
-                  <span>| {adBoots[0].games.toLocaleString()}g</span>
-                </span>
-              </div>
-            </div>
-          );
-        })() : null}
-        {apBoots[0] ? (() => {
-          const itemId = Number(apBoots[0].meta?.itemId ?? apBoots[0].key.split(":")[1]);
-          if (!Number.isFinite(itemId) || itemId <= 0) return null;
-          return (
-            <div key="boots-ap" className="champ-page-counter-card">
-              <ItemIcon itemId={itemId} size={32} />
-              <div className="champ-page-counter-meta">
-                <strong>vs Heavy AP</strong>
-                <span className="champ-page-counter-stat muted">
-                  <span className="champ-page-counter-wr is-strong">
-                    {pct(apBoots[0].winRate)}
-                  </span>
-                  <span>| {apBoots[0].games.toLocaleString()}g</span>
-                </span>
-              </div>
-            </div>
-          );
-        })() : null}
-      </div>
-    </div>
-  );
-}
-
-function SynergiesCard({
-  entries,
-  onOpenChampion,
-}: {
-  entries: UrbanSynergyEntry[];
-  onOpenChampion?: (championId: number) => void;
-}) {
-  if (entries.length === 0) return null;
-  return (
-    <div className="champ-page-card champ-page-counters">
-      <div className="champ-page-card-head">
-        <span className="champ-page-section-title">Best with (synergies)</span>
-      </div>
-      <div className="champ-page-counters-row">
-        {entries.map((s) => {
-          const name =
-            championDisplayNameFromId(s.allyChampionId) ??
-            String(s.allyChampionId);
-          const icon = championIconUrl(s.allyChampionId);
-          const deltaPct =
-            s.synergyDelta != null ? Math.round(s.synergyDelta * 1000) / 10 : null;
-          return (
-            <button
-              key={`${s.allyChampionId}-${s.allyRole}`}
-              type="button"
-              className="champ-page-counter-card"
-              onClick={() => onOpenChampion?.(s.allyChampionId)}
-            >
-              {icon ? (
-                <img src={icon} alt={name} width={36} height={36} />
-              ) : (
-                <span className="item-empty" />
-              )}
-              <div className="champ-page-counter-meta">
-                <strong>
-                  {name}{" "}
-                  <span className="muted" style={{ fontWeight: 400, fontSize: "0.8em" }}>
-                    {apiRoleToUiRole(s.allyRole)}
-                  </span>
-                </strong>
-                <span className="champ-page-counter-stat muted">
-                  <span className="champ-page-counter-wr is-strong">
-                    {pct(s.winRate)}
-                  </span>
-                  {deltaPct != null ? (
-                    <span>
-                      ({deltaPct >= 0 ? `+${deltaPct}%` : `${deltaPct}%`})
-                    </span>
-                  ) : null}
-                  <span>| {s.games.toLocaleString()}g</span>
-                </span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function MatchupsCard({
-  title,
-  entries,
-  tone,
-  onOpenChampion,
-}: {
-  title: string;
-  entries: UrbanCounterEntry[];
-  tone: "tough" | "strong";
-  onOpenChampion?: (championId: number) => void;
-}) {
-  if (entries.length === 0) return null;
-  return (
-    <div className="champ-page-card champ-page-counters">
-      <div className="champ-page-card-head">
-        <span className="champ-page-section-title">{title}</span>
-      </div>
-      <div className="champ-page-counters-row">
-        {entries.map((c) => {
-          const name =
-            championDisplayNameFromId(c.enemyChampionId) ??
-            String(c.enemyChampionId);
-          const icon = championIconUrl(c.enemyChampionId);
-          const tip =
-            c.gd14 != null
-              ? {
-                  title: `${name} @ 14m`,
-                  body: `GD@14: ${formatSigned(c.gd14)}g | CSD@14: ${c.csd14 != null ? formatSigned(c.csd14) : "—"} | XPD@14: ${c.xpd14 != null ? formatSigned(c.xpd14) : "—"}`,
-                }
-              : null;
-          const btn = (
-            <button
-              key={c.enemyChampionId}
-              type="button"
-              className="champ-page-counter-card"
-              onClick={() => onOpenChampion?.(c.enemyChampionId)}
-            >
-              {icon ? (
-                <img src={icon} alt={name} width={36} height={36} />
-              ) : (
-                <span className="item-empty" />
-              )}
-              <div className="champ-page-counter-meta">
-                <strong>{name}</strong>
-                <span className="champ-page-counter-stat muted">
-                  <span className={`champ-page-counter-wr is-${tone}`}>
-                    {pct(c.winRate)}
-                  </span>
-                  {c.gd14 != null ? (
-                    <span>| {formatSigned(c.gd14)}g@14</span>
-                  ) : null}
-                  <span>| {c.games.toLocaleString()}g</span>
-                </span>
-              </div>
-            </button>
-          );
-          return tip ? (
-            <GameTooltip key={c.enemyChampionId} content={tip}>
-              {btn}
-            </GameTooltip>
-          ) : (
-            btn
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function BuildLoadouts({
-  loadouts,
-  activeKey,
-  onSelect,
-  tabLoading,
-  championId,
-  questSrc,
-  questTip,
-  uiRole,
-  flashSlot,
-  counters,
-  strongAgainst,
-  synergies,
-  durationCurve,
-  onOpenChampion,
-}: {
-  loadouts: LoadoutBlock[];
-  activeKey: string | null;
-  onSelect: (key: string) => void;
-  tabLoading: boolean;
-  championId: number;
-  questSrc: string;
-  questTip: ReturnType<typeof roleQuestTip>;
-  uiRole: string;
-  flashSlot: FlashSlot;
-  counters: UrbanCounterEntry[];
-  strongAgainst: UrbanCounterEntry[];
-  synergies: UrbanSynergyEntry[];
-  durationCurve?: UrbanDurationCurvePoint[];
-  onOpenChampion?: (championId: number) => void;
-}) {
-  const active =
-    loadouts.find((l) => l.key === activeKey) ?? loadouts[0] ?? null;
-  const [pinnedRecs, setPinnedRecs] =
-    useState<UrbanChampionRecommendations | null>(null);
-
-  useEffect(() => {
-    setPinnedRecs(null);
-  }, [championId, uiRole]);
-
-  useEffect(() => {
-    if (active?.recs) setPinnedRecs(active.recs);
-  }, [active?.recs]);
-
-  const displayRecs = active?.recs ?? pinnedRecs;
-  const waitingOnTab = Boolean(tabLoading && active && !active.recs);
-
-  const skillRecs =
-    (loadouts.find((l) => l.recommended)?.recs ??
-      loadouts.find((l) => l.recs)?.recs) ??
-    null;
-  const skillPath = useMemo(
-    () => (skillRecs ? assembleSkillPath(skillRecs) : null),
-    [skillRecs],
-  );
-
-  if (!active) return null;
-
-  return (
-    <section className="champ-page-builds">
-      <nav className="profile-tabs champ-page-rune-tabs" aria-label="Runes">
-        {loadouts.map((l) => {
-          const isActive = active.key === l.key;
-          return (
-            <button
-              key={l.key}
-              type="button"
-              className={isActive ? "active" : ""}
-              onClick={() => onSelect(l.key)}
-            >
-              {l.label}
-              {isActive && waitingOnTab ? (
-                <RefreshCw
-                  size={14}
-                  strokeWidth={2}
-                  aria-hidden
-                  className="is-spinning champ-page-rune-tab-spin"
-                />
-              ) : null}
-              {l.recommended ? (
-                <span className="champ-page-build-tab-rec">Rec</span>
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
-
-      <BuildTabPanel
-        recs={displayRecs}
-        loading={waitingOnTab && !displayRecs}
-        flashSlot={flashSlot}
-        questSrc={questSrc}
-        questTip={questTip}
-        uiRole={uiRole}
-      />
-
-      <SkillSection path={skillPath} championId={championId} />
-
-      <FirstItemAndAdaptiveCard recs={displayRecs} />
-
-      <PowerSpikeCard curve={durationCurve} />
-
-      <MatchupsCard
-        title="Tough matchups"
-        entries={counters}
-        tone="tough"
-        onOpenChampion={onOpenChampion}
-      />
-
-      <MatchupsCard
-        title="Strong against"
-        entries={strongAgainst}
-        tone="strong"
-        onOpenChampion={onOpenChampion}
-      />
-
-      <SynergiesCard
-        entries={synergies}
-        onOpenChampion={onOpenChampion}
-      />
-    </section>
-  );
-}
 
 export function ChampionPage({
   championId,
@@ -912,11 +488,14 @@ export function ChampionPage({
 
   const [winRate, setWinRate] = useState<UrbanChampionWinRate | null>(null);
   const [role, setRole] = useState<string | null>(null);
+  const [pageTab, setPageTab] = useState<PageTab>("overview");
   const [loadouts, setLoadouts] = useState<LoadoutBlock[]>([]);
   const [counters, setCounters] = useState<UrbanCounterEntry[]>([]);
   const [strongAgainst, setStrongAgainst] = useState<UrbanCounterEntry[]>([]);
   const [synergies, setSynergies] = useState<UrbanSynergyEntry[]>([]);
   const [activeBuildKey, setActiveBuildKey] = useState<string | null>(null);
+  const [pinnedRecs, setPinnedRecs] =
+    useState<UrbanChampionRecommendations | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [tabLoading, setTabLoading] = useState(false);
@@ -928,11 +507,13 @@ export function ChampionPage({
   useEffect(() => {
     setRole(null);
     setWinRate(null);
+    setPageTab("overview");
     setLoadouts([]);
     setCounters([]);
     setStrongAgainst([]);
     setSynergies([]);
     setActiveBuildKey(null);
+    setPinnedRecs(null);
   }, [championId]);
 
   useEffect(() => {
@@ -966,7 +547,6 @@ export function ChampionPage({
     };
   }, [championId, apiPatch]);
 
-  // Only fetch the default archetype up front; other builds load on tab select.
   useEffect(() => {
     const baseUrl = URBAN_API_BASE_URL;
     if (!baseUrl || !apiPatch || !role || championId <= 0) {
@@ -975,6 +555,7 @@ export function ChampionPage({
       setStrongAgainst([]);
       setSynergies([]);
       setActiveBuildKey(null);
+      setPinnedRecs(null);
       return;
     }
     let cancelled = false;
@@ -982,13 +563,13 @@ export function ChampionPage({
     setLoadError(null);
     setLoadouts([]);
     setActiveBuildKey(null);
+    setPinnedRecs(null);
 
     void urbanChampionRecommendations(baseUrl, {
       championId,
       patch: apiPatch,
       role,
       tier: "EMERALD_PLUS",
-      // Match live/overlay (limit affects primaryBuild spine composition).
       limit: 3,
     })
       .then((first) => {
@@ -1030,7 +611,7 @@ export function ChampionPage({
       patch: apiPatch,
       role,
       tier: "EMERALD_PLUS",
-      limit: 5,
+      limit: 8,
     })
       .then((res) => {
         if (!cancelled) {
@@ -1050,7 +631,7 @@ export function ChampionPage({
       patch: apiPatch,
       role,
       tier: "EMERALD_PLUS",
-      limit: 5,
+      limit: 6,
     })
       .then((res) => {
         if (!cancelled) {
@@ -1101,9 +682,18 @@ export function ChampionPage({
     return () => {
       cancelled = true;
     };
-    // Intentionally omit loadouts from deps — we only react to activeBuildKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeBuildKey, championId, apiPatch, role]);
+
+  const activeLoadout =
+    loadouts.find((l) => l.key === activeBuildKey) ?? loadouts[0] ?? null;
+
+  useEffect(() => {
+    if (activeLoadout?.recs) setPinnedRecs(activeLoadout.recs);
+  }, [activeLoadout?.recs]);
+
+  const displayRecs = activeLoadout?.recs ?? pinnedRecs;
+  const waitingOnTab = Boolean(tabLoading && activeLoadout && !activeLoadout.recs);
 
   const selectedRoleStats: UrbanRoleWinRate | null = useMemo(() => {
     if (!winRate || !role) return null;
@@ -1114,18 +704,66 @@ export function ChampionPage({
     if (!winRate?.roles.length) return [];
     const rank = new Map(API_ROLES.map((r, i) => [r, i]));
     return [...winRate.roles].sort(
-      (a, b) => (rank.get(a.role as (typeof API_ROLES)[number]) ?? 99) -
+      (a, b) =>
+        (rank.get(a.role as (typeof API_ROLES)[number]) ?? 99) -
         (rank.get(b.role as (typeof API_ROLES)[number]) ?? 99),
     );
   }, [winRate]);
 
+  const skillRecs =
+    (loadouts.find((l) => l.recommended)?.recs ??
+      loadouts.find((l) => l.recs)?.recs) ??
+    null;
+  const skillPath = useMemo(
+    () => (skillRecs ? assembleSkillPath(skillRecs) : null),
+    [skillRecs],
+  );
+  const buildSteps = useMemo(
+    () => (displayRecs ? resolveBuildPlan(displayRecs, [], 1).steps : []),
+    [displayRecs],
+  );
+
+  const flashSlot: FlashSlot = settings.preferredFlashSlot === "D" ? "D" : "F";
+  const topRune = displayRecs ? mostUsedStat(displayRecs.runes) : undefined;
+  const topSpell = displayRecs
+    ? mostUsedStat(dedupeSummonerStats(displayRecs.summoners ?? []))
+    : undefined;
+  const spells = topSpell
+    ? orderSpellsForFlashSlot(topSpell.meta?.spells ?? [], flashSlot)
+    : [];
+
+  const priorityLetters = (skillPath?.priority ?? "")
+    .split(">")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   const uiRole = role ? apiRoleToUiRole(role) : "";
   const questSrc = uiRole ? roleQuestIconUrl(uiRole, true) : "";
-  /* incomplete tip pulls ddragon item how-to / grant text */
   const questTip = uiRole ? roleQuestTip(uiRole, false) : null;
+
+  const adBoot = displayRecs?.adaptiveBoots?.heavy_ad?.[0] ?? null;
+  const apBoot = displayRecs?.adaptiveBoots?.heavy_ap?.[0] ?? null;
+  const adSit = displayRecs?.adaptiveSituational?.heavy_ad ?? [];
+  const apSit = displayRecs?.adaptiveSituational?.heavy_ap ?? [];
+  const firstItems = displayRecs?.firstItems ?? [];
+  const keystones = displayRecs?.keystones ?? [];
+  const durationCurve = selectedRoleStats?.durationCurve ?? [];
+
+  const hasTrends =
+    durationCurve.length > 0 ||
+    firstItems.length > 0 ||
+    keystones.length > 0 ||
+    Boolean(adBoot || apBoot || adSit.length || apSit.length);
+
+  const hasMatchups =
+    counters.length > 0 || strongAgainst.length > 0 || synergies.length > 0;
+
+  const baselines = selectedRoleStats?.baselines ?? null;
+  const overallWrTone = wrTone(selectedRoleStats?.winRate);
 
   return (
     <div className="champ-page">
+      {/* HERO BANNER */}
       <section className={`profile-header${splashUrl ? " has-splash" : ""}`}>
         {splashUrl ? (
           <div
@@ -1144,9 +782,50 @@ export function ChampionPage({
             )}
           </div>
           <div className="profile-header-meta champ-page-header-meta">
-            <div className="profile-riot-id">
+            <div className="champ-hero-title-row">
               <span className="profile-game-name">{displayName}</span>
+              {rolesInLaneOrder.length > 0 ? (
+                <div
+                  className="champ-page-roles"
+                  role="tablist"
+                  aria-label="Roles"
+                >
+                  {rolesInLaneOrder.map((r) => {
+                    const ui = apiRoleToUiRole(r.role);
+                    const icon = ROLE_ICONS[ui];
+                    const active = role === r.role;
+                    const tip = {
+                      title: ui,
+                      body: `${pct(r.winRate)} WR | ${pct(r.share)} role share | ${r.games.toLocaleString()} games`,
+                    };
+                    return (
+                      <GameTooltip key={r.role} content={tip}>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-label={ui}
+                          aria-selected={active}
+                          className={`champ-page-role-btn${active ? " is-active" : ""}`}
+                          onClick={() => setRole(r.role)}
+                        >
+                          {icon ? (
+                            <img src={icon} alt="" width={20} height={20} />
+                          ) : (
+                            <span>{ui[0]}</span>
+                          )}
+                        </button>
+                      </GameTooltip>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {apiPatch ? (
+                <span className="champ-hero-patch muted">
+                  Patch {apiPatch}
+                </span>
+              ) : null}
             </div>
+
             <div className="champ-page-abilities" aria-label="Abilities">
               <AbilityIcon championId={championId} slot="P" />
               <span className="champ-page-ability-sep" aria-hidden />
@@ -1160,80 +839,124 @@ export function ChampionPage({
       </section>
 
       <div className="champ-page-body">
-        <div className="champ-page-toolbar">
-          {rolesInLaneOrder.length > 0 ? (
-            <div className="champ-page-roles" role="tablist" aria-label="Roles">
-              {rolesInLaneOrder.map((r) => {
-                const ui = apiRoleToUiRole(r.role);
-                const icon = ROLE_ICONS[ui];
-                const active = role === r.role;
-                const tip = {
-                  title: ui,
-                  body: `${pct(r.winRate)} WR | ${pct(r.share)} share | ${r.games.toLocaleString()} games`,
-                };
+        {/* KPI SUMMARY STRIP */}
+        {selectedRoleStats ? (
+          <div className="champ-kpi-strip">
+            <div className="champ-kpi-card">
+              <span className="champ-kpi-label">Win Rate</span>
+              <strong
+                className={`champ-kpi-value${overallWrTone ? ` is-${overallWrTone}` : ""}`}
+              >
+                {pct(selectedRoleStats.winRate)}
+              </strong>
+              <span className="champ-kpi-sub muted">
+                {selectedRoleStats.games.toLocaleString()} games
+              </span>
+            </div>
+
+            <div className="champ-kpi-card">
+              <span className="champ-kpi-label">Presence</span>
+              <strong className="champ-kpi-value">
+                {selectedRoleStats.pickRate != null
+                  ? pct(selectedRoleStats.pickRate)
+                  : pct(selectedRoleStats.share)}
+              </strong>
+              <span className="champ-kpi-sub muted">
+                {selectedRoleStats.pickRate != null ? "Pick" : "Role share"}
+                {winRate?.banRate != null
+                  ? ` | ${pct(winRate.banRate)} Ban`
+                  : ""}
+              </span>
+            </div>
+
+            {baselines ? (
+              <>
+                <div className="champ-kpi-card">
+                  <span className="champ-kpi-label">Avg KDA</span>
+                  <strong className="champ-kpi-value">
+                    {baselines.avgKills} / {baselines.avgDeaths} /{" "}
+                    {baselines.avgAssists}
+                  </strong>
+                  <span className="champ-kpi-sub muted">
+                    {baselines.avgKda} KDA |{" "}
+                    {Math.round(baselines.firstBloodRate * 100)}% FB
+                  </span>
+                </div>
+
+                <div className="champ-kpi-card">
+                  <span className="champ-kpi-label">Farm &amp; Damage</span>
+                  <strong className="champ-kpi-value">
+                    {baselines.avgCsPerMin}{" "}
+                    <span className="champ-kpi-unit">CS/m</span>
+                  </strong>
+                  <span className="champ-kpi-sub muted">
+                    {baselines.avgDamagePerMin.toLocaleString()} DPM |{" "}
+                    {baselines.avgVisionPerMin} Vis/m
+                  </span>
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* NAVIGATION + ARCHETYPE BAR */}
+        <div className="champ-nav-bar">
+          <nav
+            className="profile-tabs champ-page-view-tabs"
+            aria-label="Champion sections"
+          >
+            <button
+              type="button"
+              className={pageTab === "overview" ? "active" : ""}
+              onClick={() => setPageTab("overview")}
+            >
+              Overview
+            </button>
+            {hasMatchups ? (
+              <button
+                type="button"
+                className={pageTab === "matchups" ? "active" : ""}
+                onClick={() => setPageTab("matchups")}
+              >
+                Matchups
+              </button>
+            ) : null}
+            {hasTrends ? (
+              <button
+                type="button"
+                className={pageTab === "trends" ? "active" : ""}
+                onClick={() => setPageTab("trends")}
+              >
+                Trends
+              </button>
+            ) : null}
+          </nav>
+
+          {loadouts.length > 1 && pageTab !== "matchups" ? (
+            <div className="champ-archetype-pills" role="tablist" aria-label="Build style">
+              {loadouts.map((l) => {
+                const isActive = activeLoadout?.key === l.key;
                 return (
-                  <GameTooltip key={r.role} content={tip}>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-label={ui}
-                      aria-selected={active}
-                      className={`champ-page-role-btn${active ? " is-active" : ""}`}
-                      onClick={() => setRole(r.role)}
-                    >
-                      {icon ? (
-                        <img src={icon} alt="" width={22} height={22} />
-                      ) : (
-                        <span>{ui[0]}</span>
-                      )}
-                    </button>
-                  </GameTooltip>
+                  <button
+                    key={l.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`champ-archetype-pill${isActive ? " is-active" : ""}`}
+                    onClick={() => setActiveBuildKey(l.key)}
+                  >
+                    {l.label}
+                    {isActive && waitingOnTab ? (
+                      <RefreshCw
+                        size={13}
+                        strokeWidth={2}
+                        aria-hidden
+                        className="is-spinning"
+                      />
+                    ) : null}
+                  </button>
                 );
               })}
-            </div>
-          ) : null}
-
-          {selectedRoleStats ? (
-            <div className="champ-page-meta">
-              <span>
-                <strong>{pct(selectedRoleStats.winRate)}</strong>
-                <span className="muted"> WR</span>
-              </span>
-              {selectedRoleStats.pickRate != null ? (
-                <span>
-                  <strong>{pct(selectedRoleStats.pickRate)}</strong>
-                  <span className="muted"> pick</span>
-                </span>
-              ) : (
-                <span>
-                  <strong>{pct(selectedRoleStats.share)}</strong>
-                  <span className="muted"> share</span>
-                </span>
-              )}
-              {winRate?.banRate != null ? (
-                <span>
-                  <strong>{pct(winRate.banRate)}</strong>
-                  <span className="muted"> ban</span>
-                </span>
-              ) : null}
-              <span>
-                <strong>{selectedRoleStats.games.toLocaleString()}</strong>
-                <span className="muted"> games</span>
-              </span>
-              {selectedRoleStats.baselines ? (
-                <span>
-                  <strong>
-                    {selectedRoleStats.baselines.avgKills}/
-                    {selectedRoleStats.baselines.avgDeaths}/
-                    {selectedRoleStats.baselines.avgAssists}
-                  </strong>
-                  <span className="muted">
-                    {" "}
-                    | {selectedRoleStats.baselines.avgCsPerMin} CS/m |{" "}
-                    {selectedRoleStats.baselines.avgDamagePerMin.toLocaleString()} DPM
-                  </span>
-                </span>
-              ) : null}
             </div>
           ) : null}
         </div>
@@ -1243,25 +966,582 @@ export function ChampionPage({
           <p className="muted">Loading recommendations…</p>
         ) : null}
 
-        {loadouts.length > 0 ? (
-          <BuildLoadouts
-            loadouts={loadouts}
-            activeKey={activeBuildKey}
-            onSelect={setActiveBuildKey}
-            tabLoading={tabLoading}
-            championId={championId}
-            questSrc={questSrc}
-            questTip={questTip}
-            uiRole={uiRole}
-            flashSlot={
-              settings.preferredFlashSlot === "D" ? "D" : "F"
-            }
-            counters={counters}
-            strongAgainst={strongAgainst}
-            synergies={synergies}
-            durationCurve={selectedRoleStats?.durationCurve}
-            onOpenChampion={onOpenChampion}
-          />
+        {/* OVERVIEW TAB */}
+        {pageTab === "overview" && displayRecs ? (
+          <div className="champ-tab-stack">
+            {/* 1. ITEM BUILD */}
+            <div className="champ-page-card is-build">
+              <div className="champ-page-card-head">
+                <span className="champ-page-section-title">Item Build</span>
+                {adBoot || apBoot ? (
+                  <div className="champ-adaptive-inline">
+                    {adBoot && adaptiveItemId(adBoot) > 0 ? (
+                      <span className="champ-adaptive-chip">
+                        <span className="muted">
+                          vs <span className="dmg-ad-text">AD</span>
+                        </span>
+                        <ItemIcon itemId={adaptiveItemId(adBoot)} size={22} />
+                        <strong>{pct(adBoot.winRate)}</strong>
+                      </span>
+                    ) : null}
+                    {apBoot && adaptiveItemId(apBoot) > 0 ? (
+                      <span className="champ-adaptive-chip">
+                        <span className="muted">
+                          vs <span className="dmg-ap-text">AP</span>
+                        </span>
+                        <ItemIcon itemId={adaptiveItemId(apBoot)} size={22} />
+                        <strong>{pct(apBoot.winRate)}</strong>
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+              <PrimaryBuildRow steps={buildSteps} />
+            </div>
+
+            {/* 2. RUNES + COMPACT SETUP COLUMN */}
+            <div className="champ-core-grid">
+              <div className="champ-page-card is-runes">
+                <div className="champ-page-card-head">
+                  <span className="champ-page-section-title">Runes</span>
+                  {topRune ? (
+                    <span className="champ-page-card-stat muted">
+                      <strong>{pct(topRune.winRate)}</strong> WR |{" "}
+                      {topRune.games.toLocaleString()} games
+                    </span>
+                  ) : null}
+                </div>
+                {topRune ? (
+                  <FullRunePage stat={topRune} />
+                ) : (
+                  <p className="muted">No rune data yet.</p>
+                )}
+              </div>
+
+              <div className="champ-page-card champ-setup-card">
+                {/* Summoners */}
+                <div className="champ-setup-block">
+                  <div className="champ-page-card-head">
+                    <span className="champ-page-section-title">Summoners</span>
+                    {topSpell ? (
+                      <span className="champ-page-card-stat muted">
+                        <strong>{pct(topSpell.winRate)}</strong> WR
+                      </span>
+                    ) : null}
+                  </div>
+                  {spells.length >= 2 ? (
+                    <div className="champ-page-spells-grid">
+                      {spells.map((id, i) => {
+                        const key = i === 0 ? "D" : "F";
+                        const tip = spellTip(id);
+                        return (
+                          <div
+                            key={`${id}-${i}`}
+                            className="champ-page-spell-tile"
+                          >
+                            <SpellIcon spellId={id} size={36} />
+                            <div className="champ-page-spell-meta">
+                              <strong>{tip?.title || `Spell ${key}`}</strong>
+                              <span className="muted">Key {key}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="muted">No summoner data yet.</p>
+                  )}
+                </div>
+
+                {/* Skill Priority */}
+                {priorityLetters.length > 0 ? (
+                  <div className="champ-setup-block is-divided">
+                    <div className="champ-page-card-head">
+                      <span className="champ-page-section-title">
+                        Skill Priority
+                      </span>
+                      {skillPath && skillPath.games > 0 ? (
+                        <span className="champ-page-card-stat muted">
+                          <strong>{pct(skillPath.winRate)}</strong> WR
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="champ-priority-inline">
+                      {priorityLetters.map((letter, i) => (
+                        <Fragment key={`${letter}-${i}`}>
+                          {i > 0 ? (
+                            <span className="skill-order-arrow" aria-hidden>
+                              ›
+                            </span>
+                          ) : null}
+                          <AbilityIcon
+                            championId={championId}
+                            slot={letter as "Q" | "W" | "E" | "R"}
+                            size={34}
+                          />
+                        </Fragment>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Role Quest (compact) */}
+                {questSrc ? (
+                  <div className="champ-setup-block is-divided">
+                    <div className="champ-quest-compact">
+                      {questTip ? (
+                        <GameTooltip content={questTip}>
+                          <img
+                            src={questSrc}
+                            alt={`${uiRole} role quest`}
+                            width={30}
+                            height={30}
+                            className="champ-page-quest-icon"
+                          />
+                        </GameTooltip>
+                      ) : (
+                        <img
+                          src={questSrc}
+                          alt={`${uiRole} role quest`}
+                          width={30}
+                          height={30}
+                          className="champ-page-quest-icon"
+                        />
+                      )}
+                      <div className="champ-quest-compact-copy">
+                        <span className="champ-page-section-title">
+                          Role Quest
+                        </span>
+                        <span className="champ-page-quest-title">
+                          {questTip?.title || `${uiRole} Role Quest`}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            {/* 3. SKILL ORDER */}
+            <SkillOrderMatrixCard path={skillPath} championId={championId} />
+
+            {/* 4. COMPACT MATCHUPS & SYNERGIES SNAPSHOT */}
+            {hasMatchups ? (
+              <div className="champ-snapshot-grid">
+                {counters.length > 0 ? (
+                  <div className="champ-page-card">
+                    <div className="champ-page-card-head">
+                      <span className="champ-page-section-title">
+                        Tough Matchups
+                      </span>
+                      <button
+                        type="button"
+                        className="champ-link-btn"
+                        onClick={() => setPageTab("matchups")}
+                      >
+                        <span>All</span>
+                        <ChevronRight size={16} strokeWidth={2.2} aria-hidden />
+                      </button>
+                    </div>
+                    <div className="champ-list">
+                      {counters.slice(0, 3).map((c) => (
+                        <MatchupRow
+                          key={c.enemyChampionId}
+                          championId={c.enemyChampionId}
+                          winRate={c.winRate}
+                          games={c.games}
+                          wrClass="neg"
+                          tooltip={
+                            c.gd14 != null
+                              ? {
+                                  title: "@ 14 min",
+                                  body: `GD@14: ${formatSigned(c.gd14)} | CSD@14: ${c.csd14 != null ? formatSigned(c.csd14) : "—"} | XPD@14: ${c.xpd14 != null ? formatSigned(c.xpd14) : "—"}`,
+                                }
+                              : null
+                          }
+                          onClick={() => onOpenChampion?.(c.enemyChampionId)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {strongAgainst.length > 0 ? (
+                  <div className="champ-page-card">
+                    <div className="champ-page-card-head">
+                      <span className="champ-page-section-title">
+                        Strong Against
+                      </span>
+                      <button
+                        type="button"
+                        className="champ-link-btn"
+                        onClick={() => setPageTab("matchups")}
+                      >
+                        <span>All</span>
+                        <ChevronRight size={16} strokeWidth={2.2} aria-hidden />
+                      </button>
+                    </div>
+                    <div className="champ-list">
+                      {strongAgainst.slice(0, 3).map((c) => (
+                        <MatchupRow
+                          key={c.enemyChampionId}
+                          championId={c.enemyChampionId}
+                          winRate={c.winRate}
+                          games={c.games}
+                          wrClass="pos"
+                          tooltip={
+                            c.gd14 != null
+                              ? {
+                                  title: "@ 14 min",
+                                  body: `GD@14: ${formatSigned(c.gd14)} | CSD@14: ${c.csd14 != null ? formatSigned(c.csd14) : "—"} | XPD@14: ${c.xpd14 != null ? formatSigned(c.xpd14) : "—"}`,
+                                }
+                              : null
+                          }
+                          onClick={() => onOpenChampion?.(c.enemyChampionId)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {synergies.length > 0 ? (
+                  <div className="champ-page-card">
+                    <div className="champ-page-card-head">
+                      <span className="champ-page-section-title">
+                        Best With
+                      </span>
+                      <button
+                        type="button"
+                        className="champ-link-btn"
+                        onClick={() => setPageTab("matchups")}
+                      >
+                        <span>All</span>
+                        <ChevronRight size={16} strokeWidth={2.2} aria-hidden />
+                      </button>
+                    </div>
+                    <div className="champ-list">
+                      {synergies.slice(0, 3).map((s) => {
+                        const dPct =
+                          s.synergyDelta != null
+                            ? Math.round(s.synergyDelta * 1000) / 10
+                            : null;
+                        const allyUiRole = apiRoleToUiRole(s.allyRole);
+                        return (
+                          <MatchupRow
+                            key={`${s.allyChampionId}-${s.allyRole}`}
+                            championId={s.allyChampionId}
+                            roleIcon={ROLE_ICONS[allyUiRole]}
+                            winRate={s.winRate}
+                            games={s.games}
+                            wrClass="accent"
+                            tooltip={{
+                              title: `Allied ${allyUiRole}`,
+                              body:
+                                dPct != null
+                                  ? `Duo WR: ${pct(s.winRate)} | Synergy Delta: ${dPct >= 0 ? "+" : ""}${dPct}% | ${s.games.toLocaleString()} games`
+                                  : `Duo WR: ${pct(s.winRate)} | ${s.games.toLocaleString()} games`,
+                            }}
+                            onClick={() => onOpenChampion?.(s.allyChampionId)}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* MATCHUPS TAB */}
+        {pageTab === "matchups" ? (
+          <div className="champ-tab-stack">
+            <div className="champ-two-col">
+              {counters.length > 0 ? (
+                <div className="champ-page-card">
+                  <div className="champ-page-card-head">
+                    <span className="champ-page-section-title">
+                      Tough Matchups
+                    </span>
+                    <span className="champ-page-card-stat muted">
+                      GD@14 | WR | Games
+                    </span>
+                  </div>
+                  <div className="champ-list">
+                    {counters.map((c) => (
+                      <MatchupRow
+                        key={c.enemyChampionId}
+                        championId={c.enemyChampionId}
+                        subtitle={
+                          c.csd14 != null
+                            ? `CSD@14 ${formatSigned(c.csd14)}`
+                            : undefined
+                        }
+                        winRate={c.winRate}
+                        games={c.games}
+                        rightTag={
+                          c.gd14 != null ? formatSigned(c.gd14) : null
+                        }
+                        rightTone={
+                          c.gd14 != null ? (c.gd14 >= 0 ? "pos" : "neg") : ""
+                        }
+                        wrClass="neg"
+                        onClick={() => onOpenChampion?.(c.enemyChampionId)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {strongAgainst.length > 0 ? (
+                <div className="champ-page-card">
+                  <div className="champ-page-card-head">
+                    <span className="champ-page-section-title">
+                      Strong Against
+                    </span>
+                    <span className="champ-page-card-stat muted">
+                      GD@14 | WR | Games
+                    </span>
+                  </div>
+                  <div className="champ-list">
+                    {strongAgainst.map((c) => (
+                      <MatchupRow
+                        key={c.enemyChampionId}
+                        championId={c.enemyChampionId}
+                        subtitle={
+                          c.csd14 != null
+                            ? `CSD@14 ${formatSigned(c.csd14)}`
+                            : undefined
+                        }
+                        winRate={c.winRate}
+                        games={c.games}
+                        rightTag={
+                          c.gd14 != null ? formatSigned(c.gd14) : null
+                        }
+                        rightTone={
+                          c.gd14 != null ? (c.gd14 >= 0 ? "pos" : "neg") : ""
+                        }
+                        wrClass="pos"
+                        onClick={() => onOpenChampion?.(c.enemyChampionId)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {synergies.length > 0 ? (
+              <div className="champ-page-card">
+                <div className="champ-page-card-head">
+                  <span className="champ-page-section-title">
+                    Best With (Allied Synergies)
+                  </span>
+                  <span className="champ-page-card-stat muted">
+                    Synergy Delta | Duo WR | Games
+                  </span>
+                </div>
+                <div className="champ-list is-two-col">
+                  {synergies.map((s) => {
+                    const dPct =
+                      s.synergyDelta != null
+                        ? Math.round(s.synergyDelta * 1000) / 10
+                        : null;
+                    const allyUiRole = apiRoleToUiRole(s.allyRole);
+                    return (
+                      <MatchupRow
+                        key={`${s.allyChampionId}-${s.allyRole}`}
+                        championId={s.allyChampionId}
+                        roleIcon={ROLE_ICONS[allyUiRole]}
+                        winRate={s.winRate}
+                        games={s.games}
+                        rightTag={
+                          dPct != null
+                            ? `${dPct >= 0 ? "+" : ""}${dPct}%`
+                            : null
+                        }
+                        rightTone={
+                          dPct != null ? (dPct >= 0 ? "pos" : "neg") : ""
+                        }
+                        wrClass="accent"
+                        onClick={() => onOpenChampion?.(s.allyChampionId)}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* TRENDS TAB */}
+        {pageTab === "trends" && hasTrends ? (
+          <div className="champ-tab-stack">
+            <DurationBarChart curve={durationCurve} />
+
+            <div className="champ-two-col">
+              {firstItems.length > 0 ? (
+                <div className="champ-page-card">
+                  <div className="champ-page-card-head">
+                    <span className="champ-page-section-title">
+                      First Item Rush
+                    </span>
+                    <span className="champ-page-card-stat muted">
+                      Avg Buy | WR | Games
+                    </span>
+                  </div>
+                  <div className="champ-list">
+                    {firstItems.map((st) => {
+                      const itemId = Number(st.key);
+                      if (!Number.isFinite(itemId) || itemId <= 0) return null;
+                      const name = itemTip(itemId)?.title ?? `Item ${itemId}`;
+                      const timing = formatMsMinSec(st.avgCompletionMs);
+                      const tone = wrTone(st.winRate);
+                      return (
+                        <div key={st.key} className="champ-list-row is-static">
+                          <ItemIcon itemId={itemId} size={32} />
+                          <div className="champ-list-name">
+                            <strong>{name}</strong>
+                          </div>
+                          <div className="champ-list-metrics">
+                            {timing ? (
+                              <span className="champ-list-tag">{timing}</span>
+                            ) : null}
+                            <span
+                              className={`champ-list-wr${tone ? ` is-${tone}` : ""}`}
+                            >
+                              {pct(st.winRate)}
+                            </span>
+                            <span className="champ-list-games muted">
+                              {st.games.toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {keystones.length > 0 ? (
+                <div className="champ-page-card">
+                  <div className="champ-page-card-head">
+                    <span className="champ-page-section-title">Keystones</span>
+                    <span className="champ-page-card-stat muted">
+                      WR | Games
+                    </span>
+                  </div>
+                  <div className="champ-list">
+                    {keystones.map((st) => {
+                      const perkId = Number(st.key);
+                      if (!Number.isFinite(perkId) || perkId <= 0) return null;
+                      const name = runeTip(perkId)?.title ?? `Rune ${perkId}`;
+                      const tone = wrTone(st.winRate);
+                      return (
+                        <div key={st.key} className="champ-list-row is-static">
+                          <RuneIcon perkId={perkId} size={32} active />
+                          <div className="champ-list-name">
+                            <strong>{name}</strong>
+                          </div>
+                          <div className="champ-list-metrics">
+                            <span
+                              className={`champ-list-wr${tone ? ` is-${tone}` : ""}`}
+                            >
+                              {pct(st.winRate)}
+                            </span>
+                            <span className="champ-list-games muted">
+                              {st.games.toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {adBoot || apBoot || adSit.length > 0 || apSit.length > 0 ? (
+              <div className="champ-two-col">
+                {adBoot || adSit.length > 0 ? (
+                  <div className="champ-page-card">
+                    <div className="champ-page-card-head">
+                      <span className="champ-page-section-title">
+                        vs Heavy <span className="dmg-ad-text">AD</span> Comp
+                      </span>
+                    </div>
+                    <div className="champ-list">
+                      {[...(adBoot ? [adBoot] : []), ...adSit].map((st) => {
+                        const itemId = adaptiveItemId(st);
+                        if (itemId <= 0) return null;
+                        const name = itemTip(itemId)?.title ?? `Item ${itemId}`;
+                        const tone = wrTone(st.winRate);
+                        return (
+                          <div
+                            key={`ad-${st.key}`}
+                            className="champ-list-row is-static"
+                          >
+                            <ItemIcon itemId={itemId} size={30} />
+                            <div className="champ-list-name">
+                              <strong>{name}</strong>
+                            </div>
+                            <div className="champ-list-metrics">
+                              <span
+                                className={`champ-list-wr${tone ? ` is-${tone}` : ""}`}
+                              >
+                                {pct(st.winRate)}
+                              </span>
+                              <span className="champ-list-games muted">
+                                {st.games.toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                {apBoot || apSit.length > 0 ? (
+                  <div className="champ-page-card">
+                    <div className="champ-page-card-head">
+                      <span className="champ-page-section-title">
+                        vs Heavy <span className="dmg-ap-text">AP</span> Comp
+                      </span>
+                    </div>
+                    <div className="champ-list">
+                      {[...(apBoot ? [apBoot] : []), ...apSit].map((st) => {
+                        const itemId = adaptiveItemId(st);
+                        if (itemId <= 0) return null;
+                        const name = itemTip(itemId)?.title ?? `Item ${itemId}`;
+                        const tone = wrTone(st.winRate);
+                        return (
+                          <div
+                            key={`ap-${st.key}`}
+                            className="champ-list-row is-static"
+                          >
+                            <ItemIcon itemId={itemId} size={30} />
+                            <div className="champ-list-name">
+                              <strong>{name}</strong>
+                            </div>
+                            <div className="champ-list-metrics">
+                              <span
+                                className={`champ-list-wr${tone ? ` is-${tone}` : ""}`}
+                              >
+                                {pct(st.winRate)}
+                              </span>
+                              <span className="champ-list-games muted">
+                                {st.games.toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </div>

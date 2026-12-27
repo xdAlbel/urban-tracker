@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Swords } from "lucide-react";
 import { api } from "../lib/tauri";
 import type { AppSettings } from "../lib/types";
-import { OverlaySettingsPanel } from "./OverlaySettingsPanel";
 import { PatchNotesPanel } from "./PatchNotesPanel";
 import { Toggle } from "./Toggle";
 
@@ -131,14 +130,6 @@ export function SettingsPanel({ settings, patch, onSettingsChange }: Props) {
             </div>
           </div>
         </section>
-
-        <OverlaySettingsPanel
-          settings={draft}
-          onSettingsChange={(next) => {
-            setDraft(next);
-            onSettingsChange(next);
-          }}
-        />
       </div>
       <PatchNotesPanel />
       </div>

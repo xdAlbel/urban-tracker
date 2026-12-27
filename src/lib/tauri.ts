@@ -30,6 +30,9 @@ export const api = {
       compatible: boolean;
       gameWindowFound: boolean;
       message: string | null;
+      screenWidth?: number;
+      screenHeight?: number;
+      resolutionSource?: "game" | "monitor";
     }>("overlay_compat"),
   showOverlay: (id: string, opts?: { pin?: boolean }) =>
     invoke<{

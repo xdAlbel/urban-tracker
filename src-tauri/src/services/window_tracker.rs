@@ -58,6 +58,9 @@ pub struct OverlayCompatStatus {
     pub compatible: bool,
     pub game_window_found: bool,
     pub message: Option<String>,
+    pub screen_width: i32,
+    pub screen_height: i32,
+    pub resolution_source: &'static str,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -148,6 +151,11 @@ pub fn overlay_compat_status(install_path: &str) -> OverlayCompatStatus {
         .map(|g| g.hwnd != 0)
         .unwrap_or_else(game_window_present_once);
 
+    let (anchor, resolution_source) = match current_anchor_rect() {
+        Some(rect) => (rect, "game"),
+        None => (native_overlay::primary_monitor_rect(), "monitor"),
+    };
+
     OverlayCompatStatus {
         window_mode: mode,
         compatible,
@@ -157,6 +165,9 @@ pub fn overlay_compat_status(install_path: &str) -> OverlayCompatStatus {
         } else {
             Some(BORDERLESS_NOTE.to_string())
         },
+        screen_width: anchor.width.max(640),
+        screen_height: anchor.height.max(480),
+        resolution_source,
     }
 }
 

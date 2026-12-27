@@ -1,5 +1,13 @@
 import type { LucideIcon } from "lucide-react";
-import { Gamepad2, Settings2 } from "lucide-react";
+import {
+  Award,
+  Gamepad2,
+  Layers,
+  Settings2,
+  Swords,
+  TrendingUp,
+  Trophy,
+} from "lucide-react";
 import type { NavId, SummonerInfo } from "../lib/types";
 import { PlayerCard } from "./PlayerCard";
 
@@ -18,6 +26,11 @@ type Props = {
 
 const ITEMS: { id: NavId; label: string; icon: LucideIcon }[] = [
   { id: "session", label: "Session", icon: Gamepad2 },
+  { id: "tierlist", label: "Tier List", icon: Trophy },
+  { id: "draftlab", label: "Draft Lab", icon: Swords },
+  { id: "climb", label: "Climb", icon: TrendingUp },
+  { id: "badges", label: "Badges", icon: Award },
+  { id: "overlays", label: "Overlays", icon: Layers },
   { id: "settings", label: "Settings", icon: Settings2 },
 ];
 

@@ -209,6 +209,10 @@ export type ChampionSearchHit = {
 };
 
 let championCatalog: ChampionSearchHit[] = [];
+
+export function getChampionCatalog(): ChampionSearchHit[] {
+  return championCatalog;
+}
 const championIdToDisplayName = new Map<number, string>();
 
 export function setChampionIdMap(

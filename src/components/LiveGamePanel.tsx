@@ -988,8 +988,7 @@ export function LiveGamePanel({ settings: _settings, patch }: Props) {
                   if (!profile || !topBoot || !Number.isFinite(bootId) || bootId <= 0) {
                     return null;
                   }
-                  const label =
-                    profile === "heavy_ad" ? "Enemy Heavy AD" : "Enemy Heavy AP";
+                  const isHeavyAd = profile === "heavy_ad";
                   const wrPct = Math.round(topBoot.winRate * 1000) / 10;
                   return (
                     <div
@@ -1002,7 +1001,16 @@ export function LiveGamePanel({ settings: _settings, patch }: Props) {
                         fontSize: "0.82em",
                       }}
                     >
-                      <span>{label}:</span>
+                      <span>
+                        Enemy Heavy{" "}
+                        <span
+                          className={isHeavyAd ? "dmg-ad-text" : "dmg-ap-text"}
+                          style={{ fontWeight: 600 }}
+                        >
+                          {isHeavyAd ? "AD" : "AP"}
+                        </span>
+                        :
+                      </span>
                       <ItemIcon itemId={bootId} size={22} />
                       <strong>{wrPct}% WR</strong>
                     </div>

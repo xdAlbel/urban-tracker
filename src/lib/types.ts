@@ -245,7 +245,17 @@ export type AppSettings = {
   linkedSummoner: SummonerInfo | null;
 };
 
-export type NavId = "session" | "settings" | "profile" | "champion" | "brief";
+export type NavId =
+  | "session"
+  | "tierlist"
+  | "draftlab"
+  | "climb"
+  | "badges"
+  | "overlays"
+  | "settings"
+  | "profile"
+  | "champion"
+  | "brief";
 
 export type SummonerInfo = {
   displayName?: string;

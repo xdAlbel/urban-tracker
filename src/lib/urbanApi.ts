@@ -570,6 +570,157 @@ export async function urbanChampionTierList(
   return data.entries ?? [];
 }
 
+export type UrbanPatchMoverEntry = {
+  championId: number;
+  role: string;
+  games: number;
+  prevGames: number;
+  winRate: number;
+  prevWinRate: number;
+  delta: number;
+};
+
+export type UrbanPatchMoversResponse = {
+  patch: string;
+  prevPatch: string | null;
+  tier: string;
+  role: string;
+  risers: UrbanPatchMoverEntry[];
+  fallers: UrbanPatchMoverEntry[];
+};
+
+export async function urbanPatchMovers(
+  baseUrl: string,
+  opts: { patch: string; role?: string; tier?: string; limit?: number },
+): Promise<UrbanPatchMoversResponse> {
+  const params = new URLSearchParams({
+    patch: opts.patch,
+    tier: opts.tier ?? "EMERALD_PLUS",
+    limit: String(opts.limit ?? 6),
+  });
+  if (opts.role) params.set("role", opts.role);
+  const res = await fetch(
+    `${normalizeBase(baseUrl)}/champions/movers?${params}`,
+    { headers: clientHeaders() },
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as UrbanPatchMoversResponse;
+}
+
+export type UrbanDuoPairKey = "BOTTOM_UTILITY" | "MIDDLE_JUNGLE" | "TOP_JUNGLE";
+
+export type UrbanTopDuoEntry = {
+  championId: number;
+  role: string;
+  allyChampionId: number;
+  allyRole: string;
+  games: number;
+  wins: number;
+  winRate: number;
+  wilson: number;
+  expectedWR: number;
+  synergyDelta: number;
+};
+
+export type UrbanTopDuosResponse = {
+  patch: string;
+  tier: string;
+  pair: UrbanDuoPairKey;
+  duos: UrbanTopDuoEntry[];
+};
+
+export async function urbanTopDuos(
+  baseUrl: string,
+  opts: { patch: string; pair: UrbanDuoPairKey; tier?: string; limit?: number },
+): Promise<UrbanTopDuosResponse> {
+  const params = new URLSearchParams({
+    patch: opts.patch,
+    pair: opts.pair,
+    tier: opts.tier ?? "EMERALD_PLUS",
+    limit: String(opts.limit ?? 30),
+  });
+  const res = await fetch(
+    `${normalizeBase(baseUrl)}/champions/duos?${params}`,
+    { headers: clientHeaders() },
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as UrbanTopDuosResponse;
+}
+
+export type UrbanPoolChampionAudit = {
+  championId: number;
+  games: number;
+  winRate: number;
+  pickRate: number;
+  blindPickScore: number;
+  physicalPct: number;
+  magicPct: number;
+  worstMatchups: Array<{
+    enemyChampionId: number;
+    winRate: number;
+    games: number;
+    gd14: number | null;
+  }>;
+  bestMatchups: Array<{
+    enemyChampionId: number;
+    winRate: number;
+    games: number;
+    gd14: number | null;
+  }>;
+};
+
+export type UrbanPoolThreatEntry = {
+  enemyChampionId: number;
+  enemyPickRate: number;
+  enemyWinRate: number;
+  bestPoolChampionId: number | null;
+  bestPoolWinRate: number | null;
+  avgPoolWinRate: number | null;
+  threatScore: number;
+};
+
+export type UrbanPoolRecommendedAdd = {
+  championId: number;
+  winRate: number;
+  games: number;
+  gapsCovered: number;
+  coveredEnemyIds: number[];
+};
+
+export type UrbanPoolAuditResponse = {
+  patch: string;
+  tier: string;
+  role: string;
+  pool: UrbanPoolChampionAudit[];
+  bestBans: UrbanPoolThreatEntry[];
+  coverageGaps: UrbanPoolThreatEntry[];
+  recommendedAdds: UrbanPoolRecommendedAdd[];
+  damageProfile: {
+    physicalPct: number;
+    magicPct: number;
+    truePct: number;
+    warning: string | null;
+  };
+};
+
+export async function urbanPoolAudit(
+  baseUrl: string,
+  opts: { patch: string; role: string; championIds: number[]; tier?: string },
+): Promise<UrbanPoolAuditResponse> {
+  const params = new URLSearchParams({
+    patch: opts.patch,
+    role: opts.role,
+    ids: opts.championIds.join(","),
+    tier: opts.tier ?? "EMERALD_PLUS",
+  });
+  const res = await fetch(
+    `${normalizeBase(baseUrl)}/pool/audit?${params}`,
+    { headers: clientHeaders() },
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as UrbanPoolAuditResponse;
+}
+
 export async function urbanChampionSynergies(
   baseUrl: string,
   opts: {

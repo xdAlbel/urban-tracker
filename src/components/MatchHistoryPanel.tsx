@@ -129,11 +129,11 @@ function friendlyRiotError(err: unknown): string {
   if (/RIOT_API_KEY is not configured/i.test(raw)) {
     return "Urban API has no Riot key configured (RIOT_API_KEY on the server).";
   }
+  if (/Unknown apikey|failed to decrypt|invalid\/expired api key|403/i.test(raw)) {
+    return "Riot rejected the request (server RIOT_API_KEY invalid/expired, or region/routing mismatch).";
+  }
   if (/Invalid or missing x-api-key|401/i.test(raw)) {
     return "Urban API rejected this client request.";
-  }
-  if (/failed to decrypt|invalid\/expired api key|403/i.test(raw)) {
-    return "Riot rejected the request (server RIOT_API_KEY invalid, or region/routing mismatch).";
   }
   return raw;
 }

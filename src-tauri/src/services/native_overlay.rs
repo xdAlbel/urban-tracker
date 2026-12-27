@@ -198,6 +198,22 @@ fn wake_overlay_thread(msg: u32) {
     }
 }
 
+pub fn primary_monitor_rect() -> AnchorRect {
+    #[cfg(windows)]
+    {
+        win32_impl::primary_monitor_rect()
+    }
+    #[cfg(not(windows))]
+    {
+        AnchorRect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        }
+    }
+}
+
 pub fn show(settings: OverlaySettings, anchor: Option<AnchorRect>) {
     if let Some(m) = OVERLAY.get() {
         if let Ok(mut g) = m.lock() {
@@ -469,7 +485,7 @@ mod win32_impl {
         static RUNTIME: RefCell<Option<OverlayRuntime>> = const { RefCell::new(None) };
     }
 
-    fn primary_monitor_rect() -> AnchorRect {
+    pub(super) fn primary_monitor_rect() -> AnchorRect {
         unsafe {
             let mon = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
             let mut info = MONITORINFO {

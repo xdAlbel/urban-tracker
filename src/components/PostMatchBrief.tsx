@@ -1118,10 +1118,10 @@ export function PostMatchBrief({
               <span className="muted">Damage mix</span>
               <span className="brief-dmg-split-legend">
                 <span className="is-phys">
-                  Phys {physPct}% ({formatCompact(me.physicalDamageDealtToChampions)})
+                  AD {physPct}% ({formatCompact(me.physicalDamageDealtToChampions)})
                 </span>
                 <span className="is-magic">
-                  Magic {magicPct}% ({formatCompact(me.magicDamageDealtToChampions)})
+                  AP {magicPct}% ({formatCompact(me.magicDamageDealtToChampions)})
                 </span>
                 <span className="is-true">
                   True {truePct}% ({formatCompact(me.trueDamageDealtToChampions)})

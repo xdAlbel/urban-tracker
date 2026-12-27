@@ -1,8 +1,13 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { BadgesTab } from "./components/BadgesTab";
 import { ChampionPage } from "./components/ChampionPage";
+import { ClimbJournalPage } from "./components/ClimbJournalPage";
+import { DraftLabPage } from "./components/DraftLabPage";
 import { GlobalSearch } from "./components/GlobalSearch";
+import { OverlaySettingsPanel } from "./components/OverlaySettingsPanel";
 import type { PostGameTarget } from "./components/PostMatchBrief";
+import { TierListPage } from "./components/TierListPage";
 
 const PostMatchBrief = lazy(() =>
   import("./components/PostMatchBrief").then((m) => ({
@@ -544,6 +549,44 @@ function MainApp() {
                 onOpenChampion={openChampion}
               />
             </Suspense>
+          )}
+          {nav === "tierlist" && (
+            <TierListPage patch={patch} onOpenChampion={openChampion} />
+          )}
+          {nav === "draftlab" && (
+            <DraftLabPage
+              patch={patch}
+              ownSummoner={ownSummoner}
+              settings={settings}
+              onOpenChampion={openChampion}
+            />
+          )}
+          {nav === "climb" && (
+            <ClimbJournalPage
+              summoner={ownSummoner}
+              settings={settings}
+              patch={patch}
+              onOpenBrief={openMatchBrief}
+            />
+          )}
+          {nav === "badges" && (
+            <div className="urban-page">
+              <header className="urban-page-head">
+                <h1 className="urban-page-title">Badges</h1>
+              </header>
+              <BadgesTab identity={ownSummoner} />
+            </div>
+          )}
+          {nav === "overlays" && (
+            <div className="urban-page">
+              <header className="urban-page-head">
+                <h1 className="urban-page-title">Overlay Studio</h1>
+              </header>
+              <OverlaySettingsPanel
+                settings={settings}
+                onSettingsChange={setSettings}
+              />
+            </div>
           )}
           {nav === "champion" && viewedChampionId != null && (
             <ChampionPage
